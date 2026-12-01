@@ -1,0 +1,4249 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  ListChecks,
+  MousePointerClick,
+  PanelLeft,
+  Plus,
+  Save,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
+import { LocalGovernmentCmsPageView } from "@/components/cms/LocalGovernmentCmsViews";
+import {
+  EditableBlock,
+  VisualEditProvider,
+} from "@/components/cms/VisualEditContext";
+import {
+  FriendlyColorPresetPicker,
+  FriendlyImagePicker,
+  FriendlyPageLinkSelect,
+  SimpleRichTextTip,
+} from "@/components/admin/LgVisualPickers";
+import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
+import { SITE_SETTINGS } from "@/config/reports/sectors";
+import type {
+  CmsChapterPage,
+  CmsFootnote,
+  CmsReport,
+  CmsSiteSettings,
+  CtaColours,
+  PublicReportPageResponse,
+  ResolvedThemeTokens,
+} from "@/lib/cmsApi";
+
+const FALLBACK_CTA_COLOURS: CtaColours = {
+  primaryBg: "#8AC900",
+  primaryText: "#252D02",
+  hoverBg: "#699A05",
+  hoverText: "#FFFFFF",
+  downloadBg: "#046D2A",
+  downloadText: "#FFFFFF",
+};
+
+type JsonObj = Record<string, unknown>;
+type ViewMode = "visual" | "split" | "form";
+
+export interface LgSectionDef {
+  id: string;
+  label: string;
+}
+
+function str(v: unknown, fallback = ""): string {
+  return typeof v === "string" ? v : fallback;
+}
+
+function arr<T = JsonObj>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
+function num(v: unknown, fallback = 0): number {
+  return typeof v === "number" ? v : fallback;
+}
+
+const TEMPLATE_DISPLAY_NAMES: Record<string, string> = {
+  transition: "Landing / Transition Page",
+  introduction: "Introduction & Report Structure",
+  about: "About Public Skills Australia",
+  methodology: "Methodology & Governance",
+  executive_summary: "Executive Summary",
+  drivers_of_change: "Drivers of Change & Megatrends",
+  industry_overview: "Industry-Sector Overview",
+  state_territory: "State & Territory Workforce Profile",
+  industry_profile: "Industry Profile & Charts",
+  workforce_insights: "Workforce Insights Overview",
+  insight_detail: "Workforce Insight Detail",
+  workforce_strategies: "2026 Proposed Workforce Strategies",
+  update_2025_strategies: "Update on 2025 Strategies",
+  existing_strategies: "Existing Industry-Sector Strategies",
+  federal_initiatives: "Federal Government Initiatives",
+  looking_forward: "Looking Forward (2027 & Beyond)",
+  downloads: "Downloads & Previous Reports",
+};
+
+export function getLgSectionsForPage(
+  pageType: string,
+  lgTemplate?: string
+): LgSectionDef[] {
+  const key = pageType === "transition" ? "transition" : lgTemplate || pageType;
+  switch (key) {
+    case "transition":
+      return [
+        { id: "hero", label: "Headline & Intro Prompt" },
+        { id: "intro_card", label: "Introduction Card" },
+        { id: "exec_card", label: "Executive Summary Card" },
+      ];
+    case "introduction":
+      return [
+        { id: "hero", label: "Hero & Action Buttons" },
+        { id: "glance", label: "At A Glance Stats" },
+        { id: "structure", label: "Report Structure Cards" },
+        { id: "banners", label: "About & Methodology Banners" },
+      ];
+    case "about":
+      return [
+        { id: "hero", label: "About Hero & Partnership" },
+        { id: "cards", label: "Core Functions Cards" },
+        { id: "commitment", label: "Our Commitment Box" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "methodology":
+      return [
+        { id: "hero", label: "Methodology Intro & Steps" },
+        { id: "representatives", label: "Key Representatives" },
+        { id: "research", label: "Council Engagement Stats" },
+        { id: "governance", label: "Governance Process" },
+        { id: "bottom_cards", label: "Data Sources & Thanks" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "executive_summary":
+      return [
+        { id: "hero", label: "Hero & Flow Graphics" },
+        { id: "drivers_banner", label: "Drivers of Change Banner" },
+        { id: "themes", label: "Workforce Themes & Insights" },
+        { id: "strategies", label: "2026 Proposed Strategies" },
+        { id: "looking_forward", label: "Looking Forward & Links" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "drivers_of_change":
+      return [
+        { id: "hero", label: "Drivers Intro & Diagram" },
+        { id: "drivers", label: "Four Key Drivers" },
+        { id: "megatrends", label: "Nine Megatrends" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "industry_overview":
+      return [
+        { id: "hero", label: "Overview Hero & Diagram" },
+        { id: "stats", label: "Industry Key Stats" },
+        { id: "workforce", label: "Multidisciplinary Workforce" },
+        { id: "callouts", label: "Profile Callouts" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "state_territory":
+      return [
+        { id: "header", label: "Profile Header" },
+        { id: "states", label: "State Profiles & Data" },
+        { id: "footnotes", label: "Council & Source Footnotes" },
+      ];
+    case "industry_profile":
+      return [
+        { id: "hero", label: "Profile Intro & Graphic" },
+        { id: "growth_chart", label: "Employment Growth Chart" },
+        { id: "training_chart", label: "VET Training Chart" },
+        { id: "assets", label: "Asset Management Cards" },
+      ];
+    case "workforce_insights":
+      return [
+        { id: "hero", label: "Insights Hero & Intro" },
+        { id: "themes", label: "Themes & Insight Cards" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "insight_detail":
+      return [
+        { id: "header", label: "Theme & Insight Headline" },
+        { id: "left_content", label: "Left Detail Content" },
+        { id: "right_content", label: "Right Insight / Shortages" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
+    case "workforce_strategies":
+      return [
+        { id: "nav_ctas", label: "Top Back/Next Buttons" },
+        { id: "hero", label: "Strategies Hero & Graphic" },
+        { id: "strategies", label: "Proposed Strategies Cards" },
+      ];
+    case "update_2025_strategies":
+      return [
+        { id: "nav_ctas", label: "Top Back/Next Buttons" },
+        { id: "hero", label: "2025 Challenges & Intro" },
+        { id: "projects", label: "2025 Project Cards" },
+      ];
+    case "existing_strategies":
+      return [
+        { id: "nav_ctas", label: "Top Back/Next Buttons" },
+        { id: "hero", label: "Existing Strategies Hero" },
+        { id: "strategies", label: "Existing Strategies List" },
+      ];
+    case "federal_initiatives":
+      return [
+        { id: "nav_ctas", label: "Top Back/Next Buttons" },
+        { id: "hero", label: "Federal Initiatives Hero" },
+        { id: "initiatives", label: "Federal Initiatives List" },
+      ];
+    case "looking_forward":
+      return [
+        { id: "nav_ctas", label: "Top Back Button" },
+        { id: "hero", label: "2027 & Beyond Hero" },
+        { id: "cards", label: "Line of Inquiry Cards" },
+        { id: "summary_box", label: "Summary Callout & Actions" },
+      ];
+    case "downloads":
+      return [
+        { id: "nav_ctas", label: "Top Back Button" },
+        { id: "hero", label: "Downloads Hero Header" },
+        { id: "full_report", label: "Full Report PDF Card" },
+        { id: "previous_reports", label: "Previous Reports Card" },
+      ];
+    default:
+      return [];
+  }
+}
+
+/* ── Small Shared Field Helpers ── */
+function FLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+      {children}
+    </label>
+  );
+}
+
+function TextInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-sm text-[#252D02] focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
+    />
+  );
+}
+
+function TextArea({
+  value,
+  onChange,
+  rows = 3,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  rows?: number;
+  placeholder?: string;
+}) {
+  return (
+    <textarea
+      rows={rows}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-sm text-[#252D02] focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
+    />
+  );
+}
+
+function StringArrayField({
+  label,
+  items,
+  onChange,
+  addLabel = "Add Item",
+  multiline = true,
+}: {
+  label: string;
+  items: string[];
+  onChange: (next: string[]) => void;
+  addLabel?: string;
+  multiline?: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <FLabel>{label}</FLabel>
+        <button
+          type="button"
+          onClick={() => onChange([...items, ""])}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F0F5DF] border border-[#B2DB79] text-[#416102] text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-3 h-3" /> {addLabel}
+        </button>
+      </div>
+      {items.map((item, i) => (
+        <div key={i} className="flex items-start gap-2">
+          <div className="flex-1">
+            {multiline ? (
+              <TextArea
+                rows={2}
+                value={item}
+                onChange={(v) => {
+                  const next = [...items];
+                  next[i] = v;
+                  onChange(next);
+                }}
+              />
+            ) : (
+              <TextInput
+                value={item}
+                onChange={(v) => {
+                  const next = [...items];
+                  next[i] = v;
+                  onChange(next);
+                }}
+              />
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => onChange(items.filter((_, idx) => idx !== i))}
+            className="p-2 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer mt-0.5"
+            title="Remove"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NavButtonPairFields({
+  label,
+  value,
+  pages,
+  advancedMode,
+  onChange,
+}: {
+  label: string;
+  value: JsonObj;
+  pages: CmsChapterPage[];
+  advancedMode: boolean;
+  onChange: (next: JsonObj) => void;
+}) {
+  return (
+    <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+      <FLabel>{label}</FLabel>
+      <div>
+        <FLabel>Button Label</FLabel>
+        <TextInput
+          value={str(value.label)}
+          onChange={(v) => onChange({ ...value, label: v })}
+          placeholder="Button label"
+        />
+      </div>
+      <FriendlyPageLinkSelect
+        label="Opens Page"
+        value={str(value.pageType)}
+        pages={pages}
+        advancedMode={advancedMode}
+        onChange={(pt) => onChange({ ...value, pageType: pt })}
+      />
+    </div>
+  );
+}
+
+function StrategiesListFields({
+  strategies,
+  advancedMode,
+  onChange,
+}: {
+  strategies: JsonObj[];
+  advancedMode: boolean;
+  onChange: (next: JsonObj[]) => void;
+}) {
+  const update = (idx: number, nextItem: JsonObj) => {
+    const copy = [...strategies];
+    copy[idx] = nextItem;
+    onChange(copy);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <FLabel>Proposed Strategies ({strategies.length})</FLabel>
+        <button
+          type="button"
+          onClick={() =>
+            onChange([
+              ...strategies,
+              {
+                badge: `STRATEGY ${strategies.length + 1}`,
+                borderColor: strategies.length % 2 === 0 ? "#9CAA54" : "#046D2A",
+                title: "New Workforce Strategy",
+                objective: "",
+                workforceInsight: "",
+                jscFunction: "",
+                approach: "",
+                deliverable: "",
+                anticipatedTiming: "",
+                keyStakeholders: [],
+              },
+            ])
+          }
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add Strategy
+        </button>
+      </div>
+      {strategies.map((st, si) => (
+        <div
+          key={si}
+          className="p-4 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <TextInput
+              value={str(st.badge)}
+              onChange={(v) => update(si, { ...st, badge: v })}
+              placeholder="STRATEGY 1"
+            />
+            <button
+              type="button"
+              onClick={() => onChange(strategies.filter((_, i) => i !== si))}
+              className="p-2 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+              title="Remove strategy"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+          <FriendlyColorPresetPicker
+            label="Top Accent Colour"
+            value={str(st.borderColor, si === 0 ? "#9CAA54" : "#046D2A")}
+            advancedMode={advancedMode}
+            onChange={(hex) => update(si, { ...st, borderColor: hex })}
+          />
+          <div>
+            <FLabel>Strategy Title</FLabel>
+            <TextInput
+              value={str(st.title)}
+              onChange={(v) => update(si, { ...st, title: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Objective</FLabel>
+            <TextArea
+              rows={2}
+              value={str(st.objective)}
+              onChange={(v) => update(si, { ...st, objective: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Workforce Insight Tag</FLabel>
+            <TextInput
+              value={str(st.workforceInsight)}
+              onChange={(v) => update(si, { ...st, workforceInsight: v })}
+            />
+          </div>
+          <div>
+            <FLabel>JSC Function</FLabel>
+            <TextInput
+              value={str(st.jscFunction)}
+              onChange={(v) => update(si, { ...st, jscFunction: v })}
+            />
+          </div>
+          {st.approachPartA !== undefined || st.approachPartB !== undefined ? (
+            <>
+              <div>
+                <FLabel>Approach – Part A</FLabel>
+                <TextArea
+                  rows={3}
+                  value={str(st.approachPartA)}
+                  onChange={(v) => update(si, { ...st, approachPartA: v })}
+                />
+              </div>
+              <div>
+                <FLabel>Approach – Part B</FLabel>
+                <TextArea
+                  rows={3}
+                  value={str(st.approachPartB)}
+                  onChange={(v) => update(si, { ...st, approachPartB: v })}
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <FLabel>Approach</FLabel>
+              <TextArea
+                rows={3}
+                value={str(st.approach)}
+                onChange={(v) => update(si, { ...st, approach: v })}
+              />
+            </div>
+          )}
+          {st.deliverablePartA !== undefined ||
+          st.deliverablePartB !== undefined ? (
+            <>
+              <div>
+                <FLabel>Deliverable – Part A</FLabel>
+                <TextArea
+                  rows={2}
+                  value={str(st.deliverablePartA)}
+                  onChange={(v) => update(si, { ...st, deliverablePartA: v })}
+                />
+              </div>
+              <div>
+                <FLabel>Deliverable – Part B</FLabel>
+                <TextArea
+                  rows={2}
+                  value={str(st.deliverablePartB)}
+                  onChange={(v) => update(si, { ...st, deliverablePartB: v })}
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <FLabel>Deliverable</FLabel>
+              <TextArea
+                rows={2}
+                value={str(st.deliverable)}
+                onChange={(v) => update(si, { ...st, deliverable: v })}
+              />
+            </div>
+          )}
+          {st.anticipatedTimingPartA !== undefined ||
+          st.anticipatedTimingPartB !== undefined ? (
+            <>
+              <div>
+                <FLabel>Timing – Part A</FLabel>
+                <TextInput
+                  value={str(st.anticipatedTimingPartA)}
+                  onChange={(v) =>
+                    update(si, { ...st, anticipatedTimingPartA: v })
+                  }
+                />
+              </div>
+              <div>
+                <FLabel>Timing – Part B</FLabel>
+                <TextInput
+                  value={str(st.anticipatedTimingPartB)}
+                  onChange={(v) =>
+                    update(si, { ...st, anticipatedTimingPartB: v })
+                  }
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <FLabel>Anticipated Timing</FLabel>
+              <TextInput
+                value={str(st.anticipatedTiming)}
+                onChange={(v) => update(si, { ...st, anticipatedTiming: v })}
+              />
+            </div>
+          )}
+          <StringArrayField
+            label="Key Stakeholders"
+            items={arr<string>(st.keyStakeholders)}
+            onChange={(nextK) => update(si, { ...st, keyStakeholders: nextK })}
+            addLabel="Add Stakeholder"
+            multiline={false}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ThemesListFields({
+  themes,
+  pages,
+  advancedMode,
+  onChange,
+}: {
+  themes: JsonObj[];
+  pages: CmsChapterPage[];
+  advancedMode: boolean;
+  onChange: (next: JsonObj[]) => void;
+}) {
+  const updateTheme = (idx: number, nextT: JsonObj) => {
+    const copy = [...themes];
+    copy[idx] = nextT;
+    onChange(copy);
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <FLabel>Workforce Themes ({themes.length})</FLabel>
+        <button
+          type="button"
+          onClick={() =>
+            onChange([
+              ...themes,
+              {
+                eyebrow: `THEME ${themes.length + 1}`,
+                title: "New Workforce Theme",
+                borderColor: themes.length % 2 === 0 ? "#9CAA54" : "#046D2A",
+                overviewParagraphs: [""],
+                insights: [],
+              },
+            ])
+          }
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add Theme
+        </button>
+      </div>
+      {themes.map((th, ti) => {
+        const insList = arr<JsonObj>(th.insights);
+        return (
+          <div
+            key={ti}
+            className="p-4 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <TextInput
+                value={str(th.eyebrow)}
+                onChange={(v) => updateTheme(ti, { ...th, eyebrow: v })}
+                placeholder="THEME 1 · 3 INSIGHTS"
+              />
+              <button
+                type="button"
+                onClick={() => onChange(themes.filter((_, i) => i !== ti))}
+                className="p-2 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <FLabel>Theme Title</FLabel>
+              <TextInput
+                value={str(th.title)}
+                onChange={(v) => updateTheme(ti, { ...th, title: v })}
+              />
+            </div>
+            <FriendlyColorPresetPicker
+              label="Theme Accent Colour"
+              value={str(th.borderColor, ti === 0 ? "#9CAA54" : "#046D2A")}
+              advancedMode={advancedMode}
+              onChange={(hex) => updateTheme(ti, { ...th, borderColor: hex })}
+            />
+            <StringArrayField
+              label="Theme Overview Paragraphs"
+              items={arr<string>(th.overviewParagraphs)}
+              onChange={(nextP) =>
+                updateTheme(ti, { ...th, overviewParagraphs: nextP })
+              }
+              addLabel="Add Paragraph"
+            />
+            <div className="space-y-2 pt-2 border-t border-[#E5E8DA]">
+              <div className="flex items-center justify-between">
+                <FLabel>Insight Cards ({insList.length})</FLabel>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateTheme(ti, {
+                      ...th,
+                      insights: [
+                        ...insList,
+                        {
+                          number: String(insList.length + 1),
+                          eyebrow: `Theme ${ti + 1}, Insight ${insList.length + 1}`,
+                          text: "",
+                          targetPageType: `theme${ti + 1}_insight_${insList.length + 1}`,
+                        },
+                      ],
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#B2DB79] text-[#416102] text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Add Insight
+                </button>
+              </div>
+              {insList.map((ins, ii) => (
+                <div
+                  key={ii}
+                  className="p-3 rounded-lg bg-white border border-[#E5E8DA] space-y-2"
+                >
+                  <div className="grid grid-cols-3 gap-2">
+                    <TextInput
+                      value={str(ins.number)}
+                      onChange={(v) => {
+                        const n = [...insList];
+                        n[ii] = { ...ins, number: v };
+                        updateTheme(ti, { ...th, insights: n });
+                      }}
+                      placeholder="#"
+                    />
+                    <div className="col-span-2 flex gap-1.5">
+                      <TextInput
+                        value={str(ins.eyebrow)}
+                        onChange={(v) => {
+                          const n = [...insList];
+                          n[ii] = { ...ins, eyebrow: v };
+                          updateTheme(ti, { ...th, insights: n });
+                        }}
+                        placeholder="Eyebrow"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateTheme(ti, {
+                            ...th,
+                            insights: insList.filter((_, x) => x !== ii),
+                          })
+                        }
+                        className="p-2 text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <TextArea
+                    rows={2}
+                    value={str(ins.text)}
+                    onChange={(v) => {
+                      const n = [...insList];
+                      n[ii] = { ...ins, text: v };
+                      updateTheme(ti, { ...th, insights: n });
+                    }}
+                    placeholder="Insight summary sentence"
+                  />
+                  <FriendlyPageLinkSelect
+                    label="Opens Insight Detail Page"
+                    value={str(ins.targetPageType)}
+                    pages={pages}
+                    advancedMode={advancedMode}
+                    onChange={(pt) => {
+                      const n = [...insList];
+                      n[ii] = { ...ins, targetPageType: pt };
+                      updateTheme(ti, { ...th, insights: n });
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChartFields({
+  chart,
+  onChange,
+}: {
+  chart: JsonObj;
+  onChange: (next: JsonObj) => void;
+}) {
+  const series = arr<JsonObj>(chart.series);
+  return (
+    <div className="space-y-3">
+      <div>
+        <FLabel>Chart Heading</FLabel>
+        <TextInput
+          value={str(chart.title)}
+          onChange={(v) => onChange({ ...chart, title: v })}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <FLabel>Minimum Scale</FLabel>
+          <TextInput
+            value={String(num(chart.min))}
+            onChange={(v) => onChange({ ...chart, min: Number(v) || 0 })}
+          />
+        </div>
+        <div>
+          <FLabel>Maximum Scale</FLabel>
+          <TextInput
+            value={String(num(chart.max))}
+            onChange={(v) => onChange({ ...chart, max: Number(v) || 0 })}
+          />
+        </div>
+      </div>
+      <div>
+        <FLabel>Year Labels (comma separated)</FLabel>
+        <TextInput
+          value={arr<string>(chart.years).join(", ")}
+          onChange={(v) =>
+            onChange({
+              ...chart,
+              years: v.split(",").map((s) => s.trim()),
+            })
+          }
+        />
+      </div>
+      {series.map((s, si) => (
+        <div
+          key={si}
+          className="p-3 rounded-xl bg-[#FAFAF0] border border-[#E5E8DA] space-y-2"
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <FLabel>Data Series Name</FLabel>
+              <TextInput
+                value={str(s.name)}
+                onChange={(v) => {
+                  const n = [...series];
+                  n[si] = { ...s, name: v };
+                  onChange({ ...chart, series: n });
+                }}
+              />
+            </div>
+            <div>
+              <FLabel>Bar Colour</FLabel>
+              <TextInput
+                value={str(s.color)}
+                onChange={(v) => {
+                  const n = [...series];
+                  n[si] = { ...s, color: v };
+                  onChange({ ...chart, series: n });
+                }}
+              />
+            </div>
+          </div>
+          <div>
+            <FLabel>Values (comma separated numbers)</FLabel>
+            <TextInput
+              value={arr<number>(s.values).join(", ")}
+              onChange={(v) => {
+                const n = [...series];
+                n[si] = {
+                  ...s,
+                  values: v.split(",").map((x) => Number(x.trim()) || 0),
+                };
+                onChange({ ...chart, series: n });
+              }}
+            />
+          </div>
+        </div>
+      ))}
+      <div>
+        <FLabel>Chart Source Citation</FLabel>
+        <TextArea
+          rows={2}
+          value={str(chart.sourceMarkdown)}
+          onChange={(v) => onChange({ ...chart, sourceMarkdown: v })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ── Transition Page Live Preview (Absolute waves clipped inside preview frame) ── */
+function LgTransitionVisualPreview({
+  report,
+  page,
+  siteSettings,
+  onSelectPageByType,
+}: {
+  report: CmsReport;
+  page: CmsChapterPage;
+  siteSettings: CmsSiteSettings | null;
+  onSelectPageByType: (pageType: string) => void;
+}) {
+  const tc = (page.content || {}) as JsonObj;
+  const logoUrl =
+    siteSettings?.logoDarkUrl ||
+    siteSettings?.logoLightUrl ||
+    SITE_SETTINGS.logoDarkUrl;
+  const introDesc =
+    str(tc.introCardDescription) ||
+    report.landingIntroDesc ||
+    "For readers who want the report background — how it was developed, the methodology and the full report structure.";
+  const execDesc =
+    str(tc.execCardDescription) ||
+    report.landingExecDesc ||
+    "Straight to the key insights and strategies — the workforce story on one page, built for large screens and briefings.";
+
+  return (
+    <div className="min-h-[680px] bg-[#F7F8F0] relative overflow-hidden flex flex-col justify-between font-sans antialiased text-[#252D02]">
+      <img
+        src="/images/wave-left.png"
+        alt=""
+        className="absolute bottom-0 left-0 pointer-events-none z-0 max-h-[340px] object-bottom-left select-none"
+      />
+      <img
+        src="/images/wave-right.png"
+        alt=""
+        className="absolute top-0 right-0 pointer-events-none z-0 max-h-[420px] object-top-right select-none"
+      />
+
+      <header className="w-full bg-[#FAFAF0] z-10 relative border-b border-gray200">
+        <div className="max-w-360 mx-auto px-6 sm:px-10 py-4 flex items-center justify-between">
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt={siteSettings?.title || "Public Skills Australia"}
+              className="h-9 w-auto object-contain"
+            />
+          ) : (
+            <span className="font-extrabold text-sm">Public Skills Australia</span>
+          )}
+          <span className="bg-lg-dark text-white text-xs font-bold px-3.5 py-1.5 rounded-full uppercase">
+            {report.sector?.badgeText || "Local Government"}
+          </span>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col items-center justify-start pt-10 pb-12 z-10 relative px-6">
+        <EditableBlock sectionId="hero" label="Headline & Prompt" className="w-full max-w-5xl mx-auto mb-8">
+          <div className="text-center space-y-5 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#046D2A]">
+              {str(tc.eyebrow, `${report.year} • PUBLIC SKILLS AUSTRALIA`)}
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-bold leading-tight text-gray800">
+              {str(tc.headline, report.title)}
+            </h1>
+            <p className="text-base sm:text-lg font-medium text-gray-600 max-w-3xl mx-auto">
+              {str(tc.promptText)}
+            </p>
+          </div>
+        </EditableBlock>
+
+        <div className="max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          <EditableBlock sectionId="intro_card" label="Introduction Card" className="flex flex-col">
+            <div
+              style={{ borderTopColor: "#85CC00" }}
+              className="bg-white rounded-2xl border border-gray200 border-t-12 p-8 flex flex-col justify-between flex-1"
+            >
+              <div>
+                <h2 className="text-2xl font-bold mb-4 text-[#046D2A]">
+                  {str(tc.introCardTitle, "Introduction")}
+                </h2>
+                <p className="text-xs leading-relaxed mb-8 text-gray600">
+                  {introDesc}
+                </p>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => onSelectPageByType("introduction")}
+                  className="font-bold text-sm px-6 py-2 rounded-full flex items-center gap-2 bg-[#85CC00] text-[#252D02]"
+                >
+                  {str(tc.introButtonLabel, "Explore the Introduction")} →
+                </button>
+              </div>
+            </div>
+          </EditableBlock>
+
+          <EditableBlock sectionId="exec_card" label="Executive Summary Card" className="flex flex-col">
+            <div
+              style={{ borderTopColor: "#046D2A" }}
+              className="bg-white rounded-2xl border border-gray200 border-t-12 p-8 flex flex-col justify-between flex-1"
+            >
+              <div>
+                <h2 className="text-2xl font-bold mb-4 text-[#046D2A]">
+                  {str(tc.execCardTitle, "Executive Summary")}
+                </h2>
+                <p className="text-xs leading-relaxed mb-8 text-gray600">
+                  {execDesc}
+                </p>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => onSelectPageByType("executive_summary")}
+                  className="font-bold text-sm px-6 py-2 rounded-full flex items-center gap-2 bg-[#046D2A] text-white"
+                >
+                  {str(tc.execButtonLabel, "Explore the Executive Summary")} →
+                </button>
+              </div>
+            </div>
+          </EditableBlock>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/* ── Focused Per-Section Form Renderer ── */
+export function LgSectionForm({
+  sectionId,
+  page,
+  pages,
+  advancedMode,
+  onChangePage,
+}: {
+  sectionId: string;
+  page: CmsChapterPage;
+  pages: CmsChapterPage[];
+  advancedMode: boolean;
+  onChangePage: (patch: Partial<CmsChapterPage>) => void;
+}) {
+  const [activeStateCode, setActiveStateCode] = useState("NSW");
+  const content = (page.content || {}) as JsonObj;
+  const tpl =
+    page.pageType === "transition"
+      ? "transition"
+      : str(content.lgTemplate, page.pageType);
+
+  const patch = (nextP: JsonObj) =>
+    onChangePage({ content: { ...content, ...nextP } });
+
+  if (sectionId === "footnotes") {
+    return (
+      <div className="space-y-3">
+        <SimpleRichTextTip />
+        <FootnotesSourcesEditor
+          footnotes={page.footnotes || []}
+          onChange={(nextFn: CmsFootnote[]) =>
+            onChangePage({ footnotes: nextFn })
+          }
+        />
+      </div>
+    );
+  }
+
+  /* ── TRANSITION ── */
+  if (tpl === "transition") {
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Top Eyebrow Text</FLabel>
+            <TextInput
+              value={str(content.eyebrow)}
+              onChange={(v) => patch({ eyebrow: v })}
+              placeholder="2026 • PUBLIC SKILLS AUSTRALIA"
+            />
+          </div>
+          <div>
+            <FLabel>Report Main Headline</FLabel>
+            <TextInput
+              value={str(content.headline)}
+              onChange={(v) => patch({ headline: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Introductory Prompt Paragraph</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.promptText)}
+              onChange={(v) => patch({ promptText: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "intro_card") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Card Title</FLabel>
+            <TextInput
+              value={str(content.introCardTitle, "Introduction")}
+              onChange={(v) => patch({ introCardTitle: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Card Description</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.introCardDescription)}
+              onChange={(v) => patch({ introCardDescription: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Button Label</FLabel>
+            <TextInput
+              value={str(content.introButtonLabel, "Explore the Introduction")}
+              onChange={(v) => patch({ introButtonLabel: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "exec_card") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Card Title</FLabel>
+            <TextInput
+              value={str(content.execCardTitle, "Executive Summary")}
+              onChange={(v) => patch({ execCardTitle: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Card Description</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.execCardDescription)}
+              onChange={(v) => patch({ execCardDescription: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Button Label</FLabel>
+            <TextInput
+              value={str(content.execButtonLabel, "Explore the Executive Summary")}
+              onChange={(v) => patch({ execButtonLabel: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+  }
+
+  /* ── INTRODUCTION ── */
+  if (tpl === "introduction") {
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Eyebrow Label</FLabel>
+            <TextInput
+              value={str(content.eyebrow)}
+              onChange={(v) => patch({ eyebrow: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Title Line 1</FLabel>
+            <TextInput
+              value={str(content.titleLine1)}
+              onChange={(v) => patch({ titleLine1: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Title Line 2</FLabel>
+            <TextInput
+              value={str(content.titleLine2)}
+              onChange={(v) => patch({ titleLine2: v })}
+            />
+          </div>
+          <StringArrayField
+            label="Introduction Paragraphs"
+            items={arr<string>(content.paragraphs)}
+            onChange={(np) => patch({ paragraphs: np })}
+            addLabel="Add Paragraph"
+          />
+          <div>
+            <FLabel>&ldquo;Previous Report&rdquo; Button URL</FLabel>
+            <TextInput
+              value={str(content.previousReportHref)}
+              onChange={(v) => patch({ previousReportHref: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "glance") {
+      const cells = arr<JsonObj>(content.glanceCells);
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Box Header</FLabel>
+            <TextInput
+              value={str(content.glanceTitle)}
+              onChange={(v) => patch({ glanceTitle: v })}
+            />
+          </div>
+          {cells.map((cell, ci) => {
+            const pair = arr<JsonObj>(cell.pair);
+            const updateCell = (nc: JsonObj) => {
+              const n = [...cells];
+              n[ci] = nc;
+              patch({ glanceCells: n });
+            };
+            if (pair.length > 0) {
+              return (
+                <div
+                  key={ci}
+                  className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+                >
+                  <FLabel>Paired Stat Box #{ci + 1}</FLabel>
+                  {pair.map((sub, si) => (
+                    <div key={si} className="grid grid-cols-3 gap-2">
+                      <TextInput
+                        value={String(num(sub.value))}
+                        onChange={(v) => {
+                          const np = [...pair];
+                          np[si] = { ...sub, value: Number(v) || 0 };
+                          updateCell({ ...cell, pair: np });
+                        }}
+                        placeholder="Number"
+                      />
+                      <div className="col-span-2">
+                        <TextInput
+                          value={str(sub.label).replace(/\n/g, " / ")}
+                          onChange={(v) => {
+                            const np = [...pair];
+                            np[si] = {
+                              ...sub,
+                              label: v.replace(/\s*\/\s*/g, "\n"),
+                            };
+                            updateCell({ ...cell, pair: np });
+                          }}
+                          placeholder="Label (use / for line break)"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            }
+            return (
+              <div
+                key={ci}
+                className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+              >
+                <FLabel>Stat Box #{ci + 1}</FLabel>
+                <div className="grid grid-cols-3 gap-2">
+                  <TextInput
+                    value={String(num(cell.value))}
+                    onChange={(v) =>
+                      updateCell({ ...cell, value: Number(v) || 0 })
+                    }
+                  />
+                  <div className="col-span-2">
+                    <TextInput
+                      value={str(cell.label).replace(/\n/g, " / ")}
+                      onChange={(v) =>
+                        updateCell({
+                          ...cell,
+                          label: v.replace(/\s*\/\s*/g, "\n"),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    if (sectionId === "structure") {
+      const cards = arr<JsonObj>(content.structureCards);
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Section Heading</FLabel>
+            <TextInput
+              value={str(content.structureHeading)}
+              onChange={(v) => patch({ structureHeading: v })}
+            />
+          </div>
+          {cards.map((card, ci) => {
+            const updateCard = (nc: JsonObj) => {
+              const n = [...cards];
+              n[ci] = nc;
+              patch({ structureCards: n });
+            };
+            return (
+              <div
+                key={ci}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+              >
+                <div>
+                  <FLabel>Card #{ci + 1} Title</FLabel>
+                  <TextInput
+                    value={str(card.title)}
+                    onChange={(v) => updateCard({ ...card, title: v })}
+                  />
+                </div>
+                <FriendlyImagePicker
+                  label="Card Icon"
+                  value={str(card.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateCard({ ...card, icon: url })}
+                />
+                <div>
+                  <FLabel>Description</FLabel>
+                  <TextArea
+                    rows={2}
+                    value={str(card.description)}
+                    onChange={(v) => updateCard({ ...card, description: v })}
+                  />
+                </div>
+                <div>
+                  <FLabel>Topic Pills (comma separated)</FLabel>
+                  <TextInput
+                    value={arr<string>(card.tags).join(", ")}
+                    onChange={(v) =>
+                      updateCard({
+                        ...card,
+                        tags: v
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                  />
+                </div>
+                <FriendlyPageLinkSelect
+                  label="Opens Page"
+                  value={str(card.pageType)}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  onChange={(pt) => updateCard({ ...card, pageType: pt })}
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    if (sectionId === "banners") {
+      const banners = arr<JsonObj>(content.featureBanners);
+      return (
+        <div className="space-y-4">
+          {banners.map((b, bi) => {
+            const updateB = (nb: JsonObj) => {
+              const n = [...banners];
+              n[bi] = nb;
+              patch({ featureBanners: n });
+            };
+            return (
+              <div
+                key={bi}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+              >
+                <div>
+                  <FLabel>Banner Title</FLabel>
+                  <TextInput
+                    value={str(b.title)}
+                    onChange={(v) => updateB({ ...b, title: v })}
+                  />
+                </div>
+                <div>
+                  <FLabel>Short Description</FLabel>
+                  <TextInput
+                    value={str(b.description)}
+                    onChange={(v) => updateB({ ...b, description: v })}
+                  />
+                </div>
+                <FriendlyImagePicker
+                  label="Banner Icon"
+                  value={str(b.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateB({ ...b, icon: url })}
+                />
+                <FriendlyPageLinkSelect
+                  label="View Button Opens"
+                  value={str(b.pageType)}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  onChange={(pt) => updateB({ ...b, pageType: pt })}
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+  }
+
+  /* ── ABOUT ── */
+  if (tpl === "about") {
+    const partnership = (content.partnership || {}) as JsonObj;
+    const cards = arr<JsonObj>(content.cards);
+    const commitment = (content.commitment || {}) as JsonObj;
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Introduction Text</FLabel>
+            <TextArea
+              rows={4}
+              value={str(content.intro)}
+              onChange={(v) => patch({ intro: v })}
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Background Wave Graphic"
+            value={str(content.waveImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ waveImage: url })}
+          />
+          <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+            <FLabel>Working in Partnership Callout</FLabel>
+            <TextInput
+              value={str(partnership.title)}
+              onChange={(v) =>
+                patch({ partnership: { ...partnership, title: v } })
+              }
+            />
+            <FriendlyImagePicker
+              label="Partnership Icon"
+              value={str(partnership.icon)}
+              advancedMode={advancedMode}
+              onChange={(url) =>
+                patch({ partnership: { ...partnership, icon: url } })
+              }
+            />
+            <TextArea
+              rows={3}
+              value={str(partnership.text)}
+              onChange={(v) =>
+                patch({ partnership: { ...partnership, text: v } })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "cards") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Section Heading</FLabel>
+            <TextInput
+              value={str(content.sectionHeading)}
+              onChange={(v) => patch({ sectionHeading: v })}
+            />
+          </div>
+          {cards.map((c, ci) => {
+            const updateC = (nc: JsonObj) => {
+              const n = [...cards];
+              n[ci] = nc;
+              patch({ cards: n });
+            };
+            return (
+              <div
+                key={ci}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+              >
+                <div>
+                  <FLabel>Card #{ci + 1} Title</FLabel>
+                  <TextInput
+                    value={str(c.title)}
+                    onChange={(v) => updateC({ ...c, title: v })}
+                  />
+                </div>
+                <FriendlyImagePicker
+                  label="Card Icon"
+                  value={str(c.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateC({ ...c, icon: url })}
+                />
+                <div>
+                  <FLabel>Description</FLabel>
+                  <TextArea
+                    rows={3}
+                    value={str(c.text)}
+                    onChange={(v) => updateC({ ...c, text: v })}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    if (sectionId === "commitment") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Commitment Title</FLabel>
+            <TextInput
+              value={str(commitment.title)}
+              onChange={(v) =>
+                patch({ commitment: { ...commitment, title: v } })
+              }
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Commitment Icon"
+            value={str(commitment.icon)}
+            advancedMode={advancedMode}
+            onChange={(url) =>
+              patch({ commitment: { ...commitment, icon: url } })
+            }
+          />
+          <div>
+            <FLabel>Statement Text</FLabel>
+            <TextArea
+              rows={4}
+              value={str(commitment.text)}
+              onChange={(v) =>
+                patch({ commitment: { ...commitment, text: v } })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+  }
+
+  /* ── METHODOLOGY ── */
+  if (tpl === "methodology") {
+    const steps = arr<JsonObj>(content.steps);
+    const reps = (content.representativesCard || {}) as JsonObj;
+    const research = (content.researchSection || {}) as JsonObj;
+    const gov = (content.governanceSection || {}) as JsonObj;
+    const bottomCards = arr<JsonObj>(content.bottomCards);
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <StringArrayField
+            label="Introduction Paragraphs"
+            items={arr<string>(content.introParagraphs)}
+            onChange={(np) => patch({ introParagraphs: np })}
+            addLabel="Add Paragraph"
+          />
+          <div className="space-y-3">
+            <FLabel>5 Methodology Steps</FLabel>
+            {steps.map((s, si) => {
+              const updateS = (ns: JsonObj) => {
+                const n = [...steps];
+                n[si] = ns;
+                patch({ steps: n });
+              };
+              return (
+                <div
+                  key={si}
+                  className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+                >
+                  <div className="grid grid-cols-2 gap-2">
+                    <TextInput
+                      value={str(s.stepLabel)}
+                      onChange={(v) => updateS({ ...s, stepLabel: v })}
+                      placeholder="STEP 1"
+                    />
+                    <TextInput
+                      value={str(s.title)}
+                      onChange={(v) => updateS({ ...s, title: v })}
+                      placeholder="Step Title"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {s.count !== undefined ? (
+                      <>
+                        <TextInput
+                          value={String(num(s.count))}
+                          onChange={(v) =>
+                            updateS({ ...s, count: Number(v) || 0 })
+                          }
+                          placeholder="Count"
+                        />
+                        <TextInput
+                          value={str(s.suffixText)}
+                          onChange={(v) => updateS({ ...s, suffixText: v })}
+                          placeholder="Suffix text"
+                        />
+                      </>
+                    ) : (
+                      <div className="col-span-2">
+                        <TextInput
+                          value={str(s.subtitle)}
+                          onChange={(v) => updateS({ ...s, subtitle: v })}
+                          placeholder="Subtitle"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <FriendlyImagePicker
+                    label="Step Icon"
+                    value={str(s.icon)}
+                    advancedMode={advancedMode}
+                    onChange={(url) => updateS({ ...s, icon: url })}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "representatives") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Box Title</FLabel>
+            <TextInput
+              value={str(reps.title)}
+              onChange={(v) =>
+                patch({ representativesCard: { ...reps, title: v } })
+              }
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Box Icon"
+            value={str(reps.icon)}
+            advancedMode={advancedMode}
+            onChange={(url) =>
+              patch({ representativesCard: { ...reps, icon: url } })
+            }
+          />
+          <div>
+            <FLabel>Intro Sentence</FLabel>
+            <TextArea
+              rows={2}
+              value={str(reps.intro)}
+              onChange={(v) =>
+                patch({ representativesCard: { ...reps, intro: v } })
+              }
+            />
+          </div>
+          <StringArrayField
+            label="Representative Organisations"
+            items={arr<string>(reps.items)}
+            onChange={(ni) =>
+              patch({ representativesCard: { ...reps, items: ni } })
+            }
+            addLabel="Add Representative"
+            multiline={false}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "research") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Secondary Research Overview</FLabel>
+            <TextArea
+              rows={4}
+              value={str(research.paragraph)}
+              onChange={(v) =>
+                patch({ researchSection: { ...research, paragraph: v } })
+              }
+            />
+          </div>
+          {arr<JsonObj>(research.stats).map((st, si) => (
+            <div
+              key={si}
+              className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] grid grid-cols-3 gap-2"
+            >
+              <TextInput
+                value={String(num(st.value))}
+                onChange={(v) => {
+                  const ns = [...arr<JsonObj>(research.stats)];
+                  ns[si] = { ...st, value: Number(v) || 0 };
+                  patch({ researchSection: { ...research, stats: ns } });
+                }}
+              />
+              <div className="col-span-2">
+                <TextInput
+                  value={str(st.label)}
+                  onChange={(v) => {
+                    const ns = [...arr<JsonObj>(research.stats)];
+                    ns[si] = { ...st, label: v };
+                    patch({ researchSection: { ...research, stats: ns } });
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <div>
+            <FLabel>Appendix Note</FLabel>
+            <TextInput
+              value={str(research.appendixText)}
+              onChange={(v) =>
+                patch({ researchSection: { ...research, appendixText: v } })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "governance") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Governance Section Heading</FLabel>
+            <TextInput
+              value={str(gov.heading)}
+              onChange={(v) =>
+                patch({ governanceSection: { ...gov, heading: v } })
+              }
+            />
+          </div>
+          {arr<JsonObj>(gov.stages).map((st, si) => (
+            <div
+              key={si}
+              className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+            >
+              <TextInput
+                value={str(st.title)}
+                onChange={(v) => {
+                  const ns = [...arr<JsonObj>(gov.stages)];
+                  ns[si] = { ...st, title: v };
+                  patch({ governanceSection: { ...gov, stages: ns } });
+                }}
+              />
+              <StringArrayField
+                label="Stage Paragraphs"
+                items={arr<string>(st.paragraphs)}
+                onChange={(np) => {
+                  const ns = [...arr<JsonObj>(gov.stages)];
+                  ns[si] = { ...st, paragraphs: np };
+                  patch({ governanceSection: { ...gov, stages: ns } });
+                }}
+                addLabel="Add Paragraph"
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (sectionId === "bottom_cards") {
+      return (
+        <div className="space-y-4">
+          {bottomCards.map((bc, bi) => {
+            const updateBc = (nbc: JsonObj) => {
+              const n = [...bottomCards];
+              n[bi] = nbc;
+              patch({ bottomCards: n });
+            };
+            return (
+              <div
+                key={bi}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+              >
+                <TextInput
+                  value={str(bc.title)}
+                  onChange={(v) => updateBc({ ...bc, title: v })}
+                />
+                <FriendlyImagePicker
+                  label="Card Icon"
+                  value={str(bc.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateBc({ ...bc, icon: url })}
+                />
+                <TextArea
+                  rows={4}
+                  value={str(bc.text)}
+                  onChange={(v) => updateBc({ ...bc, text: v })}
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+  }
+
+  /* ── EXECUTIVE SUMMARY ── */
+  if (tpl === "executive_summary") {
+    const driversBanner = (content.driversBanner || {}) as JsonObj;
+    const themesHeader = (content.themesHeader || {}) as JsonObj;
+    const strategiesHeader = (content.strategiesHeader || {}) as JsonObj;
+    const lfBanner = (content.lookingForwardBanner || {}) as JsonObj;
+    const supportingLinks = arr<JsonObj>(content.supportingLinks);
+
+    if (sectionId === "hero") {
+      const flows = arr<JsonObj>(content.flowImages);
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Introduction Text</FLabel>
+            <TextArea
+              rows={4}
+              value={str(content.intro)}
+              onChange={(v) => patch({ intro: v })}
+            />
+          </div>
+          <div className="space-y-2.5">
+            <FLabel>4 Process Flow Graphics</FLabel>
+            {flows.map((fl, fi) => (
+              <div
+                key={fi}
+                className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+              >
+                <FriendlyImagePicker
+                  label={`Flow Circle #${fi + 1} (${str(fl.alt)})`}
+                  value={str(fl.src)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => {
+                    const nf = [...flows];
+                    nf[fi] = { ...fl, src: url };
+                    patch({ flowImages: nf });
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "drivers_banner") {
+      return (
+        <div className="space-y-4">
+          <TextInput
+            value={str(driversBanner.title)}
+            onChange={(v) =>
+              patch({ driversBanner: { ...driversBanner, title: v } })
+            }
+            placeholder="Title"
+          />
+          <FriendlyImagePicker
+            label="Banner Icon"
+            value={str(driversBanner.icon)}
+            advancedMode={advancedMode}
+            onChange={(url) =>
+              patch({ driversBanner: { ...driversBanner, icon: url } })
+            }
+          />
+          <TextArea
+            rows={3}
+            value={str(driversBanner.description)}
+            onChange={(v) =>
+              patch({ driversBanner: { ...driversBanner, description: v } })
+            }
+          />
+          <TextInput
+            value={str(driversBanner.buttonLabel)}
+            onChange={(v) =>
+              patch({ driversBanner: { ...driversBanner, buttonLabel: v } })
+            }
+            placeholder="Button Label"
+          />
+          <FriendlyPageLinkSelect
+            label="Button Opens"
+            value={str(driversBanner.targetPageType)}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(pt) =>
+              patch({ driversBanner: { ...driversBanner, targetPageType: pt } })
+            }
+          />
+        </div>
+      );
+    }
+    if (sectionId === "themes") {
+      return (
+        <div className="space-y-5">
+          <SimpleRichTextTip />
+          <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+            <FLabel>Section Banner</FLabel>
+            <TextInput
+              value={str(themesHeader.title)}
+              onChange={(v) =>
+                patch({ themesHeader: { ...themesHeader, title: v } })
+              }
+            />
+            <FriendlyImagePicker
+              label="Section Icon"
+              value={str(themesHeader.icon)}
+              advancedMode={advancedMode}
+              onChange={(url) =>
+                patch({ themesHeader: { ...themesHeader, icon: url } })
+              }
+            />
+            <TextArea
+              rows={2}
+              value={str(themesHeader.description)}
+              onChange={(v) =>
+                patch({ themesHeader: { ...themesHeader, description: v } })
+              }
+            />
+            <TextInput
+              value={str(themesHeader.buttonLabel)}
+              onChange={(v) =>
+                patch({ themesHeader: { ...themesHeader, buttonLabel: v } })
+              }
+            />
+          </div>
+          <ThemesListFields
+            themes={arr<JsonObj>(content.themes)}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(nextT) => patch({ themes: nextT })}
+          />
+          <div>
+            <FLabel>Terminology Callout Note (below themes)</FLabel>
+            <TextArea
+              rows={2}
+              value={str(content.terminologyNote)}
+              onChange={(v) => patch({ terminologyNote: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "strategies") {
+      return (
+        <div className="space-y-5">
+          <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+            <FLabel>Strategies Banner Header</FLabel>
+            <TextInput
+              value={str(strategiesHeader.title)}
+              onChange={(v) =>
+                patch({ strategiesHeader: { ...strategiesHeader, title: v } })
+              }
+            />
+            <FriendlyImagePicker
+              label="Strategies Icon"
+              value={str(strategiesHeader.icon)}
+              advancedMode={advancedMode}
+              onChange={(url) =>
+                patch({ strategiesHeader: { ...strategiesHeader, icon: url } })
+              }
+            />
+            <TextArea
+              rows={2}
+              value={str(strategiesHeader.description)}
+              onChange={(v) =>
+                patch({
+                  strategiesHeader: { ...strategiesHeader, description: v },
+                })
+              }
+            />
+            <TextInput
+              value={str(strategiesHeader.buttonLabel)}
+              onChange={(v) =>
+                patch({
+                  strategiesHeader: { ...strategiesHeader, buttonLabel: v },
+                })
+              }
+            />
+          </div>
+          <StrategiesListFields
+            strategies={arr<JsonObj>(content.strategies)}
+            advancedMode={advancedMode}
+            onChange={(nextS) => patch({ strategies: nextS })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "looking_forward") {
+      return (
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+            <FLabel>2027 and Beyond Banner</FLabel>
+            <TextInput
+              value={str(lfBanner.title)}
+              onChange={(v) =>
+                patch({ lookingForwardBanner: { ...lfBanner, title: v } })
+              }
+            />
+            <FriendlyImagePicker
+              label="Banner Icon"
+              value={str(lfBanner.icon)}
+              advancedMode={advancedMode}
+              onChange={(url) =>
+                patch({ lookingForwardBanner: { ...lfBanner, icon: url } })
+              }
+            />
+            <TextArea
+              rows={3}
+              value={str(lfBanner.description)}
+              onChange={(v) =>
+                patch({
+                  lookingForwardBanner: { ...lfBanner, description: v },
+                })
+              }
+            />
+            <TextInput
+              value={str(lfBanner.buttonLabel)}
+              onChange={(v) =>
+                patch({
+                  lookingForwardBanner: { ...lfBanner, buttonLabel: v },
+                })
+              }
+            />
+          </div>
+          <div className="space-y-2.5">
+            <FLabel>Bottom Supporting Section Pills</FLabel>
+            {supportingLinks.map((lnk, li) => (
+              <div
+                key={li}
+                className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+              >
+                <TextInput
+                  value={str(lnk.label)}
+                  onChange={(v) => {
+                    const n = [...supportingLinks];
+                    n[li] = { ...lnk, label: v };
+                    patch({ supportingLinks: n });
+                  }}
+                />
+                <FriendlyPageLinkSelect
+                  label="Link Destination"
+                  value={str(lnk.pageType)}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  onChange={(pt) => {
+                    const n = [...supportingLinks];
+                    n[li] = { ...lnk, pageType: pt };
+                    patch({ supportingLinks: n });
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+  }
+
+  /* ── DRIVERS OF CHANGE ── */
+  if (tpl === "drivers_of_change") {
+    const drivers = arr<JsonObj>(content.drivers);
+    const megatrends = arr<JsonObj>(content.megatrends);
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Drivers Diagram Graphic"
+            value={str(content.diagramImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ diagramImage: url })}
+          />
+          <StringArrayField
+            label="Introduction Paragraphs"
+            items={arr<string>(content.introParagraphs)}
+            onChange={(np) => patch({ introParagraphs: np })}
+            addLabel="Add Paragraph"
+          />
+        </div>
+      );
+    }
+    if (sectionId === "drivers") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          {drivers.map((d, di) => {
+            const updateD = (nd: JsonObj) => {
+              const n = [...drivers];
+              n[di] = nd;
+              patch({ drivers: n });
+            };
+            return (
+              <div
+                key={di}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+              >
+                <TextInput
+                  value={str(d.number)}
+                  onChange={(v) => updateD({ ...d, number: v })}
+                  placeholder="DRIVER 1"
+                />
+                <TextInput
+                  value={str(d.shortTitle)}
+                  onChange={(v) => updateD({ ...d, shortTitle: v })}
+                  placeholder="Card Title"
+                />
+                <TextInput
+                  value={str(d.shortDesc)}
+                  onChange={(v) => updateD({ ...d, shortDesc: v })}
+                  placeholder="Card Short Preview"
+                />
+                <TextInput
+                  value={str(d.fullTitle)}
+                  onChange={(v) => updateD({ ...d, fullTitle: v })}
+                  placeholder="Expanded Title"
+                />
+                <TextArea
+                  rows={4}
+                  value={str(d.fullDesc)}
+                  onChange={(v) => updateD({ ...d, fullDesc: v })}
+                  placeholder="Full Explanation"
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    if (sectionId === "megatrends") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          {megatrends.map((m, mi) => {
+            const updateM = (nm: JsonObj) => {
+              const n = [...megatrends];
+              n[mi] = nm;
+              patch({ megatrends: n });
+            };
+            return (
+              <div
+                key={mi}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <TextInput
+                  value={str(m.title)}
+                  onChange={(v) => updateM({ ...m, title: v })}
+                />
+                <FriendlyImagePicker
+                  label="Megatrend Icon"
+                  value={str(m.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateM({ ...m, icon: url })}
+                />
+                <TextArea
+                  rows={2}
+                  value={str(m.desc)}
+                  onChange={(v) => updateM({ ...m, desc: v })}
+                />
+              </div>
+            );
+          })}
+          <div>
+            <FLabel>Closing Summary Note</FLabel>
+            <TextArea
+              rows={2}
+              value={str(content.closingParagraph)}
+              onChange={(v) => patch({ closingParagraph: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+  }
+
+  /* ── INDUSTRY OVERVIEW ── */
+  if (tpl === "industry_overview") {
+    const stats = arr<JsonObj>(content.stats);
+    const wf = (content.workforceSection || {}) as JsonObj;
+    const callouts = arr<JsonObj>(content.callouts);
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Overview Hero Graphic"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <div>
+            <FLabel>Introductory Narrative</FLabel>
+            <TextArea
+              rows={5}
+              value={str(content.intro)}
+              onChange={(v) => patch({ intro: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "stats") {
+      return (
+        <div className="space-y-3">
+          {stats.map((st, si) => {
+            const updateSt = (nst: JsonObj) => {
+              const n = [...stats];
+              n[si] = nst;
+              patch({ stats: n });
+            };
+            return (
+              <div
+                key={si}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <FLabel>Stat Box #{si + 1}</FLabel>
+                <FriendlyImagePicker
+                  label="Stat Icon"
+                  value={str(st.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateSt({ ...st, icon: url })}
+                />
+                {str(st.type) === "split" ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <TextInput
+                        value={String(num(st.targetA))}
+                        onChange={(v) =>
+                          updateSt({ ...st, targetA: Number(v) || 0 })
+                        }
+                        placeholder="First %"
+                      />
+                      <TextInput
+                        value={String(num(st.targetB))}
+                        onChange={(v) =>
+                          updateSt({ ...st, targetB: Number(v) || 0 })
+                        }
+                        placeholder="Second %"
+                      />
+                    </div>
+                    <TextInput
+                      value={str(st.line1)}
+                      onChange={(v) => updateSt({ ...st, line1: v })}
+                    />
+                    <TextInput
+                      value={str(st.line2)}
+                      onChange={(v) => updateSt({ ...st, line2: v })}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-2">
+                        <TextInput
+                          value={String(num(st.target))}
+                          onChange={(v) =>
+                            updateSt({ ...st, target: Number(v) || 0 })
+                          }
+                          placeholder="Number"
+                        />
+                      </div>
+                      <TextInput
+                        value={str(st.suffix)}
+                        onChange={(v) => updateSt({ ...st, suffix: v })}
+                        placeholder="Suffix (+/%)"
+                      />
+                    </div>
+                    <TextInput
+                      value={str(st.description)}
+                      onChange={(v) => updateSt({ ...st, description: v })}
+                    />
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    if (sectionId === "workforce") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <TextInput
+            value={str(wf.title)}
+            onChange={(v) => patch({ workforceSection: { ...wf, title: v } })}
+          />
+          <FriendlyImagePicker
+            label="Section Icon"
+            value={str(wf.icon)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ workforceSection: { ...wf, icon: url } })}
+          />
+          <div>
+            <FLabel>Left Column Paragraph</FLabel>
+            <TextArea
+              rows={4}
+              value={str(wf.leftParagraph)}
+              onChange={(v) =>
+                patch({ workforceSection: { ...wf, leftParagraph: v } })
+              }
+            />
+          </div>
+          <div>
+            <FLabel>Right Column Paragraph</FLabel>
+            <TextArea
+              rows={4}
+              value={str(wf.rightParagraph)}
+              onChange={(v) =>
+                patch({ workforceSection: { ...wf, rightParagraph: v } })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "callouts") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Lead Sentence Above Callouts</FLabel>
+            <TextInput
+              value={str(content.datapointsLead)}
+              onChange={(v) => patch({ datapointsLead: v })}
+            />
+          </div>
+          {callouts.map((co, ci) => {
+            const updateCo = (nco: JsonObj) => {
+              const n = [...callouts];
+              n[ci] = nco;
+              patch({ callouts: n });
+            };
+            return (
+              <div
+                key={ci}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <FLabel>Callout Card #{ci + 1}</FLabel>
+                <TextInput
+                  value={str(co.title)}
+                  onChange={(v) => updateCo({ ...co, title: v })}
+                />
+                <TextArea
+                  rows={3}
+                  value={str(co.description)}
+                  onChange={(v) => updateCo({ ...co, description: v })}
+                />
+                <TextInput
+                  value={str(co.buttonLabel)}
+                  onChange={(v) => updateCo({ ...co, buttonLabel: v })}
+                  placeholder="Button Label"
+                />
+                <FriendlyPageLinkSelect
+                  label="Button Opens"
+                  value={str(co.targetPageType)}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  onChange={(pt) => updateCo({ ...co, targetPageType: pt })}
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+  }
+
+  /* ── STATE AND TERRITORY PROFILE ── */
+  if (tpl === "state_territory") {
+    const statesMap = (content.statesData || {}) as Record<string, JsonObj>;
+    const stateCodes = Object.keys(statesMap);
+    const activeCode = statesMap[activeStateCode]
+      ? activeStateCode
+      : stateCodes[0] || "NSW";
+    const activeState = (statesMap[activeCode] || {}) as JsonObj;
+    const updateActiveState = (nextS: JsonObj) =>
+      patch({ statesData: { ...statesMap, [activeCode]: nextS } });
+
+    if (sectionId === "header") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <div>
+            <FLabel>ABS Data Source URL</FLabel>
+            <TextInput
+              value={str(content.absSourceUrl)}
+              onChange={(v) => patch({ absSourceUrl: v })}
+            />
+          </div>
+          <div>
+            <FLabel>ALGA Survey Source URL</FLabel>
+            <TextInput
+              value={str(content.algaSurveyUrl)}
+              onChange={(v) => patch({ algaSurveyUrl: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "states") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Choose State or Territory to Edit</FLabel>
+            <div className="flex flex-wrap gap-1.5">
+              {stateCodes.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setActiveStateCode(code)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                    activeCode === code
+                      ? "bg-[#8AC900] text-[#252D02] border-[#8AC900]"
+                      : "bg-white text-[#416102] border-[#E5E8DA]"
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          </div>
+          {activeCode && (
+            <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+              <div>
+                <FLabel>Jurisdiction Name</FLabel>
+                <TextInput
+                  value={str(activeState.name)}
+                  onChange={(v) =>
+                    updateActiveState({ ...activeState, name: v })
+                  }
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <FLabel>Employees</FLabel>
+                  <TextInput
+                    value={String(activeState.employees ?? "")}
+                    onChange={(v) =>
+                      updateActiveState({ ...activeState, employees: v })
+                    }
+                  />
+                </div>
+                <div>
+                  <FLabel>Councils Count</FLabel>
+                  <TextInput
+                    value={String(activeState.councils ?? "")}
+                    onChange={(v) =>
+                      updateActiveState({
+                        ...activeState,
+                        councils: Number(v) || 0,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+              <StringArrayField
+                label="Top 5 Occupational Shortages"
+                items={arr<string>(activeState.topShortages)}
+                onChange={(nextList) =>
+                  updateActiveState({ ...activeState, topShortages: nextList })
+                }
+                addLabel="Add Occupation"
+                multiline={false}
+              />
+              <StringArrayField
+                label="Local Government Specific Shortages"
+                items={arr<string>(activeState.lgSpecificShortages)}
+                onChange={(nextList) =>
+                  updateActiveState({
+                    ...activeState,
+                    lgSpecificShortages: nextList,
+                  })
+                }
+                addLabel="Add Shortage"
+                multiline={false}
+              />
+            </div>
+          )}
+        </div>
+      );
+    }
+  }
+
+  /* ── INDUSTRY PROFILE ── */
+  if (tpl === "industry_profile") {
+    const assetSec = (content.assetSection || {}) as JsonObj;
+    const assetCards = arr<JsonObj>(assetSec.cards);
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Hero Illustration"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <div>
+            <FLabel>Introduction Text</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.intro)}
+              onChange={(v) => patch({ intro: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "growth_chart") {
+      return (
+        <ChartFields
+          chart={(content.growthChart || {}) as JsonObj}
+          onChange={(nc) => patch({ growthChart: nc })}
+        />
+      );
+    }
+    if (sectionId === "training_chart") {
+      return (
+        <ChartFields
+          chart={(content.trainingChart || {}) as JsonObj}
+          onChange={(nc) => patch({ trainingChart: nc })}
+        />
+      );
+    }
+    if (sectionId === "assets") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Section Heading</FLabel>
+            <TextInput
+              value={str(assetSec.heading)}
+              onChange={(v) =>
+                patch({ assetSection: { ...assetSec, heading: v } })
+              }
+            />
+          </div>
+          {assetCards.map((ac, ai) => {
+            const updateAc = (nac: JsonObj) => {
+              const n = [...assetCards];
+              n[ai] = nac;
+              patch({ assetSection: { ...assetSec, cards: n } });
+            };
+            return (
+              <div
+                key={ai}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <FLabel>Asset Card #{ai + 1}</FLabel>
+                <FriendlyImagePicker
+                  label="Card Icon"
+                  value={str(ac.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateAc({ ...ac, icon: url })}
+                />
+                <TextInput
+                  value={str(ac.topLabel)}
+                  onChange={(v) => updateAc({ ...ac, topLabel: v })}
+                  placeholder="Top Text"
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <TextInput
+                    value={str(ac.prefix)}
+                    onChange={(v) => updateAc({ ...ac, prefix: v })}
+                    placeholder="Prefix ($)"
+                  />
+                  <TextInput
+                    value={String(num(ac.target))}
+                    onChange={(v) =>
+                      updateAc({ ...ac, target: Number(v) || 0 })
+                    }
+                    placeholder="Number"
+                  />
+                  <TextInput
+                    value={str(ac.suffix)}
+                    onChange={(v) => updateAc({ ...ac, suffix: v })}
+                    placeholder="Suffix (%)"
+                  />
+                </div>
+                <TextInput
+                  value={str(ac.bottomLabel)}
+                  onChange={(v) => updateAc({ ...ac, bottomLabel: v })}
+                  placeholder="Bottom Text"
+                />
+              </div>
+            );
+          })}
+          <div>
+            <FLabel>Source Citation</FLabel>
+            <TextArea
+              rows={2}
+              value={str(assetSec.sourceMarkdown)}
+              onChange={(v) =>
+                patch({ assetSection: { ...assetSec, sourceMarkdown: v } })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+  }
+
+  /* ── WORKFORCE INSIGHTS OVERVIEW ── */
+  if (tpl === "workforce_insights") {
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Page Heading</FLabel>
+            <TextInput
+              value={str(content.title)}
+              onChange={(v) => patch({ title: v })}
+            />
+          </div>
+          <FriendlyImagePicker
+            label="Hero Illustration"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <div>
+            <FLabel>Intro Sentence</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.intro)}
+              onChange={(v) => patch({ intro: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "themes") {
+      return (
+        <div className="space-y-3">
+          <SimpleRichTextTip />
+          <ThemesListFields
+            themes={arr<JsonObj>(content.themes)}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(nextT) => patch({ themes: nextT })}
+          />
+        </div>
+      );
+    }
+  }
+
+  /* ── INSIGHT DETAIL ── */
+  if (tpl === "insight_detail") {
+    if (sectionId === "header") {
+      return (
+        <div className="space-y-4">
+          <div>
+            <FLabel>Insight Label (Eyebrow)</FLabel>
+            <TextInput
+              value={str(content.eyebrow)}
+              onChange={(v) => patch({ eyebrow: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Theme Title</FLabel>
+            <TextInput
+              value={str(content.themeTitle)}
+              onChange={(v) => patch({ themeTitle: v })}
+            />
+          </div>
+          <div>
+            <FLabel>Insight Main Statement</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.headline)}
+              onChange={(v) => patch({ headline: v })}
+            />
+          </div>
+          <FriendlyColorPresetPicker
+            label="Theme Accent Colour"
+            value={str(content.accentBorderColor, "#9CAA54")}
+            advancedMode={advancedMode}
+            onChange={(hex) => patch({ accentBorderColor: hex })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "left_content") {
+      const leftCard = content.leftCard as JsonObj | undefined;
+      const topLeftCard = content.topLeftCard as JsonObj | undefined;
+      const leftCards = arr<JsonObj>(content.leftCards);
+      const bottomCards = arr<JsonObj>(content.bottomCards);
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          {leftCard && (
+            <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5">
+              <FLabel>Main Detail Card</FLabel>
+              <TextInput
+                value={str(leftCard.title)}
+                onChange={(v) => patch({ leftCard: { ...leftCard, title: v } })}
+              />
+              {leftCard.icon !== undefined && (
+                <FriendlyImagePicker
+                  label="Card Icon"
+                  value={str(leftCard.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) =>
+                    patch({ leftCard: { ...leftCard, icon: url } })
+                  }
+                />
+              )}
+              <TextArea
+                rows={5}
+                value={str(leftCard.paragraph)}
+                onChange={(v) =>
+                  patch({ leftCard: { ...leftCard, paragraph: v } })
+                }
+              />
+            </div>
+          )}
+          {topLeftCard && (
+            <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2">
+              <FLabel>Top Left Card</FLabel>
+              <TextInput
+                value={str(topLeftCard.title)}
+                onChange={(v) =>
+                  patch({ topLeftCard: { ...topLeftCard, title: v } })
+                }
+              />
+              <TextArea
+                rows={4}
+                value={str(topLeftCard.paragraph)}
+                onChange={(v) =>
+                  patch({ topLeftCard: { ...topLeftCard, paragraph: v } })
+                }
+              />
+            </div>
+          )}
+          {leftCards.map((lc, li) => (
+            <div
+              key={li}
+              className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+            >
+              <FLabel>Detail Card #{li + 1}</FLabel>
+              <TextInput
+                value={str(lc.title)}
+                onChange={(v) => {
+                  const n = [...leftCards];
+                  n[li] = { ...lc, title: v };
+                  patch({ leftCards: n });
+                }}
+              />
+              <TextArea
+                rows={5}
+                value={str(lc.paragraph)}
+                onChange={(v) => {
+                  const n = [...leftCards];
+                  n[li] = { ...lc, paragraph: v };
+                  patch({ leftCards: n });
+                }}
+              />
+            </div>
+          ))}
+          {bottomCards.map((bc, bi) => (
+            <div
+              key={bi}
+              className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+            >
+              <FLabel>Bottom Card #{bi + 1}</FLabel>
+              <TextInput
+                value={str(bc.title)}
+                onChange={(v) => {
+                  const n = [...bottomCards];
+                  n[bi] = { ...bc, title: v };
+                  patch({ bottomCards: n });
+                }}
+              />
+              <TextArea
+                rows={4}
+                value={str(bc.paragraph)}
+                onChange={(v) => {
+                  const n = [...bottomCards];
+                  n[bi] = { ...bc, paragraph: v };
+                  patch({ bottomCards: n });
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (sectionId === "right_content") {
+      const rightInsight = content.rightInsightCard as JsonObj | undefined;
+      const topRightInsight = content.topRightInsightCard as
+        | JsonObj
+        | undefined;
+      const rightInsights = arr<JsonObj>(content.rightInsightCards);
+      const sp = content.shortagePanel as JsonObj | undefined;
+      const rs = content.rightSection as JsonObj | undefined;
+      return (
+        <div className="space-y-4">
+          {(rightInsight || topRightInsight) && (() => {
+            const k = rightInsight
+              ? "rightInsightCard"
+              : "topRightInsightCard";
+            const obj = (rightInsight || topRightInsight) as JsonObj;
+            return (
+              <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
+                <FLabel>Industry Insight Callout</FLabel>
+                <TextInput
+                  value={str(obj.title)}
+                  onChange={(v) => patch({ [k]: { ...obj, title: v } })}
+                />
+                <FriendlyImagePicker
+                  label="Insight Icon"
+                  value={str(obj.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => patch({ [k]: { ...obj, icon: url } })}
+                />
+                <TextArea
+                  rows={4}
+                  value={str(obj.paragraph)}
+                  onChange={(v) => patch({ [k]: { ...obj, paragraph: v } })}
+                />
+                {Array.isArray(obj.bullets) && (
+                  <StringArrayField
+                    label="Service Bullet Points"
+                    items={arr<string>(obj.bullets)}
+                    onChange={(nb) => patch({ [k]: { ...obj, bullets: nb } })}
+                    addLabel="Add Service"
+                    multiline={false}
+                  />
+                )}
+              </div>
+            );
+          })()}
+          {rightInsights.map((rc, ri) => (
+            <div
+              key={ri}
+              className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+            >
+              <FLabel>Industry Insight Box #{ri + 1}</FLabel>
+              <TextInput
+                value={str(rc.title)}
+                onChange={(v) => {
+                  const n = [...rightInsights];
+                  n[ri] = { ...rc, title: v };
+                  patch({ rightInsightCards: n });
+                }}
+              />
+              <FriendlyImagePicker
+                label="Icon"
+                value={str(rc.icon)}
+                advancedMode={advancedMode}
+                onChange={(url) => {
+                  const n = [...rightInsights];
+                  n[ri] = { ...rc, icon: url };
+                  patch({ rightInsightCards: n });
+                }}
+              />
+              <TextArea
+                rows={4}
+                value={str(rc.paragraph)}
+                onChange={(v) => {
+                  const n = [...rightInsights];
+                  n[ri] = { ...rc, paragraph: v };
+                  patch({ rightInsightCards: n });
+                }}
+              />
+            </div>
+          ))}
+          {sp && (
+            <div className="space-y-3">
+              <TextInput
+                value={str(sp.title)}
+                onChange={(v) =>
+                  patch({ shortagePanel: { ...sp, title: v } })
+                }
+              />
+              <TextArea
+                rows={2}
+                value={str(sp.intro)}
+                onChange={(v) =>
+                  patch({ shortagePanel: { ...sp, intro: v } })
+                }
+              />
+              {arr<JsonObj>(sp.states).map((st, si) => (
+                <div
+                  key={si}
+                  className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+                >
+                  <TextInput
+                    value={str(st.name)}
+                    onChange={(v) => {
+                      const ns = [...arr<JsonObj>(sp.states)];
+                      ns[si] = { ...st, name: v };
+                      patch({ shortagePanel: { ...sp, states: ns } });
+                    }}
+                  />
+                  <StringArrayField
+                    label={`${str(st.name)} Occupations`}
+                    items={arr<string>(st.items)}
+                    onChange={(ni) => {
+                      const ns = [...arr<JsonObj>(sp.states)];
+                      ns[si] = { ...st, items: ni };
+                      patch({ shortagePanel: { ...sp, states: ns } });
+                    }}
+                    addLabel="Add Occupation"
+                    multiline={false}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {rs && (
+            <div className="space-y-3">
+              <div>
+                <FLabel>Right Section Heading</FLabel>
+                <TextInput
+                  value={str(rs.heading)}
+                  onChange={(v) =>
+                    patch({ rightSection: { ...rs, heading: v } })
+                  }
+                />
+              </div>
+              <div>
+                <FLabel>Intro Above Bullets</FLabel>
+                <TextArea
+                  rows={2}
+                  value={str(rs.listIntro)}
+                  onChange={(v) =>
+                    patch({ rightSection: { ...rs, listIntro: v } })
+                  }
+                />
+              </div>
+              <StringArrayField
+                label="Training Preference Bullets"
+                items={arr<string>(rs.bullets)}
+                onChange={(nb) =>
+                  patch({ rightSection: { ...rs, bullets: nb } })
+                }
+                addLabel="Add Bullet"
+              />
+              {rs.insightCard !== undefined && (
+                <div className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2">
+                  <FLabel>Embedded Industry Insight</FLabel>
+                  <TextInput
+                    value={str((rs.insightCard as JsonObj).title)}
+                    onChange={(v) =>
+                      patch({
+                        rightSection: {
+                          ...rs,
+                          insightCard: {
+                            ...(rs.insightCard as JsonObj),
+                            title: v,
+                          },
+                        },
+                      })
+                    }
+                  />
+                  <TextArea
+                    rows={3}
+                    value={str((rs.insightCard as JsonObj).paragraph)}
+                    onChange={(v) =>
+                      patch({
+                        rightSection: {
+                          ...rs,
+                          insightCard: {
+                            ...(rs.insightCard as JsonObj),
+                            paragraph: v,
+                          },
+                        },
+                      })
+                    }
+                  />
+                </div>
+              )}
+              <div>
+                <FLabel>Closing Paragraph</FLabel>
+                <TextArea
+                  rows={4}
+                  value={str(rs.closingParagraph)}
+                  onChange={(v) =>
+                    patch({ rightSection: { ...rs, closingParagraph: v } })
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+  }
+
+  /* ── WORKFORCE STRATEGIES ── */
+  if (tpl === "workforce_strategies") {
+    if (sectionId === "nav_ctas") {
+      return (
+        <div className="space-y-4">
+          <NavButtonPairFields
+            label="Back Button"
+            value={(content.prevCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ prevCta: v })}
+          />
+          <NavButtonPairFields
+            label="Next Button"
+            value={(content.nextCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ nextCta: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <TextInput
+            value={str(content.eyebrow)}
+            onChange={(v) => patch({ eyebrow: v })}
+            placeholder="Eyebrow"
+          />
+          <TextInput
+            value={str(content.titleLine1)}
+            onChange={(v) => patch({ titleLine1: v })}
+            placeholder="Title Line 1"
+          />
+          <TextInput
+            value={str(content.titleLine2)}
+            onChange={(v) => patch({ titleLine2: v })}
+            placeholder="Title Line 2"
+          />
+          <FriendlyImagePicker
+            label="Hero Graphic"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <TextArea
+            rows={3}
+            value={str(content.intro)}
+            onChange={(v) => patch({ intro: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "strategies") {
+      return (
+        <StrategiesListFields
+          strategies={arr<JsonObj>(content.strategies)}
+          advancedMode={advancedMode}
+          onChange={(nextS) => patch({ strategies: nextS })}
+        />
+      );
+    }
+  }
+
+  /* ── UPDATE ON 2025 STRATEGIES ── */
+  if (tpl === "update_2025_strategies") {
+    if (sectionId === "nav_ctas") {
+      return (
+        <div className="space-y-4">
+          <NavButtonPairFields
+            label="Back Button"
+            value={(content.prevCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ prevCta: v })}
+          />
+          <NavButtonPairFields
+            label="Next Button"
+            value={(content.nextCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ nextCta: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "hero") {
+      const challengeCards = arr<JsonObj>(content.challengeCards);
+      return (
+        <div className="space-y-4">
+          <TextInput
+            value={str(content.title)}
+            onChange={(v) => patch({ title: v })}
+          />
+          <TextArea
+            rows={2}
+            value={str(content.intro)}
+            onChange={(v) => patch({ intro: v })}
+          />
+          {challengeCards.map((c, ci) => {
+            const updateC = (nc: JsonObj) => {
+              const n = [...challengeCards];
+              n[ci] = nc;
+              patch({ challengeCards: n });
+            };
+            return (
+              <div
+                key={ci}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <FLabel>Challenge Card #{ci + 1}</FLabel>
+                <TextInput
+                  value={str(c.title)}
+                  onChange={(v) => updateC({ ...c, title: v })}
+                />
+                <FriendlyImagePicker
+                  label="Challenge Icon"
+                  value={str(c.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateC({ ...c, icon: url })}
+                />
+                <TextArea
+                  rows={2}
+                  value={str(c.text)}
+                  onChange={(v) => updateC({ ...c, text: v })}
+                />
+              </div>
+            );
+          })}
+          <div>
+            <FLabel>Closing Sentence Below Challenges</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.closingIntro)}
+              onChange={(v) => patch({ closingIntro: v })}
+            />
+          </div>
+        </div>
+      );
+    }
+    if (sectionId === "projects") {
+      const projects = arr<JsonObj>(content.projects);
+      return (
+        <div className="space-y-4">
+          {projects.map((p, pi) => {
+            const updateP = (np: JsonObj) => {
+              const n = [...projects];
+              n[pi] = np;
+              patch({ projects: n });
+            };
+            return (
+              <div
+                key={pi}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
+              >
+                <TextInput
+                  value={str(p.badge)}
+                  onChange={(v) => updateP({ ...p, badge: v })}
+                />
+                <FriendlyColorPresetPicker
+                  label="Top Accent Colour"
+                  value={str(p.borderColor, pi === 0 ? "#9CAA54" : "#046D2A")}
+                  advancedMode={advancedMode}
+                  onChange={(hex) => updateP({ ...p, borderColor: hex })}
+                />
+                <TextInput
+                  value={str(p.title)}
+                  onChange={(v) => updateP({ ...p, title: v })}
+                />
+                <StringArrayField
+                  label="Overview Paragraphs"
+                  items={arr<string>(p.introParagraphs)}
+                  onChange={(np) => updateP({ ...p, introParagraphs: np })}
+                  addLabel="Add Paragraph"
+                />
+                <div>
+                  <FLabel>Ministerial Priority 2026</FLabel>
+                  <TextArea
+                    rows={2}
+                    value={str(p.ministerialPriority)}
+                    onChange={(v) => updateP({ ...p, ministerialPriority: v })}
+                  />
+                </div>
+                <div>
+                  <FLabel>Public Skills Australia Strategic Plan</FLabel>
+                  <TextArea
+                    rows={2}
+                    value={str(p.strategicPlan)}
+                    onChange={(v) => updateP({ ...p, strategicPlan: v })}
+                  />
+                </div>
+                <div>
+                  <FLabel>Drivers Intro</FLabel>
+                  <TextInput
+                    value={str(p.driversIntro)}
+                    onChange={(v) => updateP({ ...p, driversIntro: v })}
+                  />
+                </div>
+                <StringArrayField
+                  label="Drivers Bullets"
+                  items={arr<string>(p.driversBullets)}
+                  onChange={(nb) => updateP({ ...p, driversBullets: nb })}
+                  addLabel="Add Driver"
+                  multiline={false}
+                />
+                <div>
+                  <FLabel>Next Steps</FLabel>
+                  <TextArea
+                    rows={3}
+                    value={str(p.nextSteps)}
+                    onChange={(v) => updateP({ ...p, nextSteps: v })}
+                  />
+                </div>
+                <div>
+                  <FLabel>Project Button Label</FLabel>
+                  <TextInput
+                    value={str(p.ctaLabel)}
+                    onChange={(v) => updateP({ ...p, ctaLabel: v })}
+                  />
+                </div>
+                <FriendlyPageLinkSelect
+                  label="Project Button Opens"
+                  value={str(p.ctaPageType)}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  onChange={(pt) => updateP({ ...p, ctaPageType: pt })}
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+  }
+
+  /* ── EXISTING STRATEGIES ── */
+  if (tpl === "existing_strategies") {
+    if (sectionId === "nav_ctas") {
+      return (
+        <div className="space-y-4">
+          <NavButtonPairFields
+            label="Back Button"
+            value={(content.prevCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ prevCta: v })}
+          />
+          <NavButtonPairFields
+            label="Next Button"
+            value={(content.nextCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ nextCta: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <TextInput
+            value={str(content.title)}
+            onChange={(v) => patch({ title: v })}
+          />
+          <FriendlyImagePicker
+            label="Hero Graphic"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <TextArea
+            rows={3}
+            value={str(content.intro)}
+            onChange={(v) => patch({ intro: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "strategies") {
+      const items = arr<JsonObj>(content.strategies);
+      return (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <FLabel>Strategies ({items.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  strategies: [
+                    ...items,
+                    {
+                      id: items.length + 1,
+                      code: `${String(items.length + 1).padStart(2, "0")}-NATIONAL`,
+                      title: "New Existing Strategy",
+                      subtitle: "",
+                      description: "",
+                      impactItems: [
+                        { title: "Consultation and engagement", description: "" },
+                        { title: "2025 Workforce Strategies", description: "" },
+                        { title: "2026 Workforce Strategies", description: "" },
+                      ],
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Strategy
+            </button>
+          </div>
+          {items.map((it, ii) => {
+            const updateIt = (nit: JsonObj) => {
+              const n = [...items];
+              n[ii] = nit;
+              patch({ strategies: n });
+            };
+            return (
+              <div
+                key={ii}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(it.code)}
+                    onChange={(v) => updateIt({ ...it, code: v })}
+                    placeholder="01-NATIONAL SURVEY"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        strategies: items.filter((_, x) => x !== ii),
+                      })
+                    }
+                    className="p-1.5 text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <TextInput
+                  value={str(it.title)}
+                  onChange={(v) => updateIt({ ...it, title: v })}
+                />
+                <TextInput
+                  value={str(it.subtitle)}
+                  onChange={(v) => updateIt({ ...it, subtitle: v })}
+                  placeholder="Organisation · Year"
+                />
+                <TextArea
+                  rows={3}
+                  value={str(it.description)}
+                  onChange={(v) => updateIt({ ...it, description: v })}
+                />
+                {arr<JsonObj>(it.impactItems).map((imp, imi) => (
+                  <div
+                    key={imi}
+                    className="p-2.5 rounded-lg bg-white border border-[#E5E8DA] space-y-1.5"
+                  >
+                    <TextInput
+                      value={str(imp.title)}
+                      onChange={(v) => {
+                        const ni = [...arr<JsonObj>(it.impactItems)];
+                        ni[imi] = { ...imp, title: v };
+                        updateIt({ ...it, impactItems: ni });
+                      }}
+                    />
+                    <TextArea
+                      rows={2}
+                      value={str(imp.description)}
+                      onChange={(v) => {
+                        const ni = [...arr<JsonObj>(it.impactItems)];
+                        ni[imi] = { ...imp, description: v };
+                        updateIt({ ...it, impactItems: ni });
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+  }
+
+  /* ── FEDERAL INITIATIVES ── */
+  if (tpl === "federal_initiatives") {
+    if (sectionId === "nav_ctas") {
+      return (
+        <div className="space-y-4">
+          <NavButtonPairFields
+            label="Back Button"
+            value={(content.prevCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ prevCta: v })}
+          />
+          <NavButtonPairFields
+            label="Next Button"
+            value={(content.nextCta || {}) as JsonObj}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChange={(v) => patch({ nextCta: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <TextInput
+            value={str(content.title)}
+            onChange={(v) => patch({ title: v })}
+          />
+          <FriendlyImagePicker
+            label="Hero Graphic"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <TextArea
+            rows={3}
+            value={str(content.intro)}
+            onChange={(v) => patch({ intro: v })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "initiatives") {
+      const items = arr<JsonObj>(content.initiatives);
+      return (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <FLabel>Initiatives ({items.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  initiatives: [
+                    ...items,
+                    {
+                      id: Date.now(),
+                      number: String(items.length + 1).padStart(2, "0"),
+                      title: "New Federal Initiative",
+                      subtitle: "",
+                      description: "",
+                      impactDescription: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Initiative
+            </button>
+          </div>
+          {items.map((it, ii) => {
+            const updateIt = (nit: JsonObj) => {
+              const n = [...items];
+              n[ii] = nit;
+              patch({ initiatives: n });
+            };
+            return (
+              <div
+                key={ii}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(it.number)}
+                    onChange={(v) => updateIt({ ...it, number: v })}
+                    placeholder="01"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        initiatives: items.filter((_, x) => x !== ii),
+                      })
+                    }
+                    className="p-1.5 text-red-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <TextInput
+                  value={str(it.title)}
+                  onChange={(v) => updateIt({ ...it, title: v })}
+                  placeholder="Title"
+                />
+                <TextInput
+                  value={str(it.subtitle)}
+                  onChange={(v) => updateIt({ ...it, subtitle: v })}
+                  placeholder="Organisation / Year"
+                />
+                <TextArea
+                  rows={3}
+                  value={str(it.description)}
+                  onChange={(v) => updateIt({ ...it, description: v })}
+                  placeholder="Description"
+                />
+                <TextArea
+                  rows={2}
+                  value={str(it.impactDescription)}
+                  onChange={(v) => updateIt({ ...it, impactDescription: v })}
+                  placeholder="How this informs PSA's work"
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+  }
+
+  /* ── LOOKING FORWARD ── */
+  if (tpl === "looking_forward") {
+    if (sectionId === "nav_ctas") {
+      return (
+        <NavButtonPairFields
+          label="Top Back Button"
+          value={(content.prevCta || {}) as JsonObj}
+          pages={pages}
+          advancedMode={advancedMode}
+          onChange={(v) => patch({ prevCta: v })}
+        />
+      );
+    }
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <SimpleRichTextTip />
+          <TextInput
+            value={str(content.eyebrow)}
+            onChange={(v) => patch({ eyebrow: v })}
+            placeholder="LOOKING FORWARD"
+          />
+          <TextInput
+            value={str(content.title)}
+            onChange={(v) => patch({ title: v })}
+          />
+          <FriendlyImagePicker
+            label="Hero Graphic"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+          <StringArrayField
+            label="Intro Paragraphs"
+            items={arr<string>(content.introParagraphs)}
+            onChange={(np) => patch({ introParagraphs: np })}
+            addLabel="Add Paragraph"
+          />
+        </div>
+      );
+    }
+    if (sectionId === "cards") {
+      const cards = arr<JsonObj>(content.cards);
+      return (
+        <div className="space-y-4">
+          {cards.map((c, ci) => {
+            const updateC = (nc: JsonObj) => {
+              const n = [...cards];
+              n[ci] = nc;
+              patch({ cards: n });
+            };
+            return (
+              <div
+                key={ci}
+                className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
+              >
+                <TextInput
+                  value={str(c.eyebrow)}
+                  onChange={(v) => updateC({ ...c, eyebrow: v })}
+                />
+                <FriendlyImagePicker
+                  label="Card Icon"
+                  value={str(c.icon)}
+                  advancedMode={advancedMode}
+                  onChange={(url) => updateC({ ...c, icon: url })}
+                />
+                <FriendlyColorPresetPicker
+                  label="Top Accent Colour"
+                  value={str(c.borderColor, ci < 2 ? "#9CAA54" : "#046D2A")}
+                  advancedMode={advancedMode}
+                  onChange={(hex) => updateC({ ...c, borderColor: hex })}
+                />
+                <TextArea
+                  rows={2}
+                  value={str(c.title)}
+                  onChange={(v) => updateC({ ...c, title: v })}
+                />
+                {c.description !== undefined && (
+                  <TextArea
+                    rows={3}
+                    value={str(c.description)}
+                    onChange={(v) => updateC({ ...c, description: v })}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    if (sectionId === "summary_box") {
+      return (
+        <div className="space-y-3">
+          <SimpleRichTextTip />
+          <div>
+            <FLabel>Highlighted Closing Box Text</FLabel>
+            <TextArea
+              rows={3}
+              value={str(content.summaryBoxText)}
+              onChange={(v) => patch({ summaryBoxText: v })}
+            />
+          </div>
+          <p className="text-xs text-[#535862]">
+            The Contact URL and report PDF download link below this box are
+            managed under <strong>Report Settings &amp; PDFs</strong>.
+          </p>
+        </div>
+      );
+    }
+  }
+
+  /* ── DOWNLOADS ── */
+  if (tpl === "downloads") {
+    if (sectionId === "nav_ctas") {
+      return (
+        <NavButtonPairFields
+          label="Top Back Button"
+          value={(content.prevCta || {}) as JsonObj}
+          pages={pages}
+          advancedMode={advancedMode}
+          onChange={(v) => patch({ prevCta: v })}
+        />
+      );
+    }
+    if (sectionId === "hero") {
+      return (
+        <div className="space-y-4">
+          <TextInput
+            value={str(content.eyebrow)}
+            onChange={(v) => patch({ eyebrow: v })}
+          />
+          <TextInput
+            value={str(content.title)}
+            onChange={(v) => patch({ title: v })}
+          />
+          <FriendlyImagePicker
+            label="Downloads Hero Graphic"
+            value={str(content.heroImage)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ heroImage: url })}
+          />
+        </div>
+      );
+    }
+    if (sectionId === "full_report") {
+      const full = (content.fullReport || {}) as JsonObj;
+      return (
+        <div className="space-y-3">
+          <TextInput
+            value={str(full.badge)}
+            onChange={(v) => patch({ fullReport: { ...full, badge: v } })}
+            placeholder="FULL REPORT"
+          />
+          <FriendlyImagePicker
+            label="Full Report Icon"
+            value={str(full.icon)}
+            advancedMode={advancedMode}
+            onChange={(url) => patch({ fullReport: { ...full, icon: url } })}
+          />
+          <TextInput
+            value={str(full.title)}
+            onChange={(v) => patch({ fullReport: { ...full, title: v } })}
+          />
+          <TextArea
+            rows={3}
+            value={str(full.description)}
+            onChange={(v) =>
+              patch({ fullReport: { ...full, description: v } })
+            }
+          />
+          <TextInput
+            value={str(full.buttonLabel)}
+            onChange={(v) =>
+              patch({ fullReport: { ...full, buttonLabel: v } })
+            }
+          />
+          <TextInput
+            value={str(full.url)}
+            onChange={(v) => patch({ fullReport: { ...full, url: v } })}
+            placeholder="PDF URL"
+          />
+        </div>
+      );
+    }
+    if (sectionId === "previous_reports") {
+      const prev = arr<JsonObj>(content.previousReports);
+      return (
+        <div className="space-y-3">
+          <div>
+            <FLabel>Card Header</FLabel>
+            <TextInput
+              value={str(content.previousHeading)}
+              onChange={(v) => patch({ previousHeading: v })}
+            />
+          </div>
+          {prev.map((pr, pi) => (
+            <div
+              key={pi}
+              className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
+            >
+              <TextInput
+                value={str(pr.year)}
+                onChange={(v) => {
+                  const n = [...prev];
+                  n[pi] = { ...pr, year: v };
+                  patch({ previousReports: n });
+                }}
+                placeholder="Year"
+              />
+              <TextInput
+                value={str(pr.title)}
+                onChange={(v) => {
+                  const n = [...prev];
+                  n[pi] = { ...pr, title: v };
+                  patch({ previousReports: n });
+                }}
+                placeholder="Report Title"
+              />
+              <TextInput
+                value={str(pr.url)}
+                onChange={(v) => {
+                  const n = [...prev];
+                  n[pi] = { ...pr, url: v };
+                  patch({ previousReports: n });
+                }}
+                placeholder="PDF Link"
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+  }
+
+  return (
+    <p className="text-xs text-[#535862]">
+      Select any highlighted block in the preview to edit its content.
+    </p>
+  );
+}
+
+/* ── Main Interactive Visual Preview + Click-to-Edit Studio ── */
+export default function LgVisualPageEditor({
+  report,
+  pages,
+  page,
+  siteSettings,
+  saving,
+  isDirty,
+  sidebarCollapsed,
+  onToggleSidebar,
+  onChangePage,
+  onSavePage,
+  onDeletePage,
+  onSelectPageByType,
+}: {
+  report: CmsReport;
+  pages: CmsChapterPage[];
+  page: CmsChapterPage;
+  siteSettings: CmsSiteSettings | null;
+  saving: boolean;
+  isDirty: boolean;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
+  onChangePage: (patch: Partial<CmsChapterPage>) => void;
+  onSavePage: () => void;
+  onDeletePage: () => void;
+  onSelectPageByType: (pageType: string) => void;
+}) {
+  const [viewMode, setViewMode] = useState<ViewMode>("visual");
+  const [advancedMode, setAdvancedMode] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
+  const [rawText, setRawText] = useState(() =>
+    JSON.stringify(page.content || {}, null, 2)
+  );
+  const [rawError, setRawError] = useState<string | null>(null);
+
+  const lgTemplate = str(page.content?.lgTemplate);
+  const sections = useMemo(
+    () => getLgSectionsForPage(page.pageType, lgTemplate),
+    [page.pageType, lgTemplate]
+  );
+
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+
+  // Keep activeSectionId valid when switching chapters
+  const resolvedActiveSection = useMemo(() => {
+    if (activeSectionId && sections.some((s) => s.id === activeSectionId)) {
+      return activeSectionId;
+    }
+    if (viewMode === "split" && sections.length > 0) {
+      return sections[0].id;
+    }
+    return null;
+  }, [activeSectionId, sections, viewMode]);
+
+  const handleSelectSection = (id: string) => {
+    setShowRawJson(false);
+    setActiveSectionId(id);
+    if (typeof document !== "undefined") {
+      const target = document.querySelector(`[data-visual-section="${id}"]`);
+      target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  };
+
+  const activeIdx = sections.findIndex((s) => s.id === resolvedActiveSection);
+  const activeDef = activeIdx >= 0 ? sections[activeIdx] : null;
+
+  const liveData: PublicReportPageResponse = useMemo(() => {
+    const sector = report.sector || {
+      id: report.sectorId,
+      code: "local-government",
+      slug: "local-government",
+      name: "Local Government",
+      badgeText: "Local Government",
+      shortCode: "LG",
+      primaryColor: "#046D2A",
+      secondaryColor: "#9CAA54",
+      accentColor: "#8AC900",
+      surfaceTint: "#F0F5DF",
+      borderTint: "#E5E8DA",
+      headerBg: "#252D02",
+      subtitle: "Councils and Regional Authorities across Australia",
+      defaultCoverImage: "/images/reports/sector-card-local-government.png",
+      subSectors: [],
+    };
+    const resolvedTheme: ResolvedThemeTokens = {
+      paletteMode: page.paletteMode || "SECTOR",
+      subSectorCode: page.subSectorCode,
+      headerBg: sector.headerBg,
+      primaryColor: sector.primaryColor,
+      secondaryColor: sector.secondaryColor,
+      accentColor: sector.accentColor,
+      surfaceTint: sector.surfaceTint,
+      borderTint: sector.borderTint,
+      notesColor: "#598303",
+      pageBg: "#FAF8F4",
+      cta: siteSettings?.ctaColours || FALLBACK_CTA_COLOURS,
+    };
+    return {
+      siteSettings: siteSettings || {
+        title: "Public Skills Australia — Workforce Insights Reports",
+        description: "",
+        logoLightUrl: SITE_SETTINGS.logoLightUrl,
+        logoDarkUrl: SITE_SETTINGS.logoDarkUrl,
+        introVideoUrl: "",
+        psaBrandPalette: {},
+        ctaColours: FALLBACK_CTA_COLOURS,
+        homePageConfig: {},
+      },
+      report,
+      sector,
+      page,
+      resolvedTheme,
+      navigation: pages
+        .filter((p) => p.pageType !== "transition")
+        .map((p) => ({
+          id: p.id,
+          pageType: p.pageType,
+          title: p.title,
+          slug: p.slug,
+          sortOrder: p.sortOrder,
+          paletteMode: p.paletteMode,
+        })),
+    };
+  }, [report, page, pages, siteSettings]);
+
+  const friendlyTemplateTitle =
+    TEMPLATE_DISPLAY_NAMES[
+      page.pageType === "transition" ? "transition" : lgTemplate || page.pageType
+    ] || page.title;
+
+  const previewHref =
+    page.pageType !== "transition"
+      ? `/reports/cms/${report.slug}/${page.pageType}?preview=1`
+      : `/reports/cms/${report.slug}?preview=1`;
+
+  return (
+    <div className="space-y-4">
+      {/* Studio Control Toolbar */}
+      <div className="bg-white rounded-2xl border border-[#E5E8DA] p-4 space-y-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-[#FAFAF0] hover:bg-[#F0F5DF] text-xs font-bold text-[#252D02] cursor-pointer"
+              title={sidebarCollapsed ? "Show chapter list" : "Expand canvas"}
+            >
+              <PanelLeft className="w-4 h-4 text-[#598303]" />
+              <span className="hidden sm:inline">
+                {sidebarCollapsed ? "Show Chapters" : "Hide Chapters"}
+              </span>
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase text-[#598303] truncate">
+                  {friendlyTemplateTitle}
+                </span>
+                {isDirty && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold">
+                    Unsaved changes
+                  </span>
+                )}
+              </div>
+              <h2 className="text-base sm:text-lg font-extrabold text-[#252D02] truncate">
+                {page.title}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* 3-Way View Mode Toggle */}
+            <div className="inline-flex items-center bg-[#FAFAF0] p-1 rounded-full border border-[#E5E8DA]">
+              {(
+                [
+                  ["visual", "Visual Canvas", MousePointerClick],
+                  ["split", "Split Screen", Columns2],
+                  ["form", "Form Only", ListChecks],
+                ] as const
+              ).map(([mode, lbl, Icon]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setViewMode(mode);
+                    if (mode === "split" && !activeSectionId && sections[0]) {
+                      setActiveSectionId(sections[0].id);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    viewMode === mode
+                      ? "bg-[#8AC900] text-[#252D02]"
+                      : "text-[#535862] hover:text-[#252D02]"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{lbl}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Simple vs Advanced Mode */}
+            <button
+              type="button"
+              onClick={() => {
+                const nextAdv = !advancedMode;
+                setAdvancedMode(nextAdv);
+                if (!nextAdv) setShowRawJson(false);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${
+                advancedMode
+                  ? "bg-[#252D02] text-white border-[#252D02]"
+                  : "bg-white text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+              }`}
+              title="Toggle technical fields & Raw JSON"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{advancedMode ? "Advanced" : "Simple"}</span>
+            </button>
+
+            <Link
+              href={previewHref}
+              target="_blank"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#FAFAF0] text-xs font-bold text-[#252D02] no-underline"
+            >
+              <span>Full Preview</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onSavePage}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "Saving..." : "Save Chapter"}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Editable Section Quick-Jump Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E8DA]">
+          <span className="text-[11px] font-bold uppercase text-[#535862] mr-1">
+            Editable Blocks:
+          </span>
+          {sections.map((sec) => {
+            const active = resolvedActiveSection === sec.id && !showRawJson;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => handleSelectSection(sec.id)}
+                className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
+                  active
+                    ? "bg-[#046D2A] text-white border-[#046D2A]"
+                    : "bg-[#FAFAF0] text-[#416102] border-[#E5E8DA] hover:border-[#8AC900]"
+                }`}
+              >
+                {sec.label}
+              </button>
+            );
+          })}
+          {advancedMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setRawText(JSON.stringify(page.content || {}, null, 2));
+                setRawError(null);
+                setShowRawJson((v) => !v);
+              }}
+              className={`ml-auto px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                showRawJson
+                  ? "bg-[#252D02] text-white border-[#252D02]"
+                  : "bg-white text-[#535862] border-[#E5E8DA]"
+              }`}
+            >
+              {showRawJson ? "Back to Fields" : "Raw JSON"}
+            </button>
+          )}
+        </div>
+
+        {/* Advanced Page Meta Bar */}
+        {advancedMode && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#FAFAF0] border border-[#E5E8DA]">
+            <div>
+              <FLabel>Chapter Title</FLabel>
+              <TextInput
+                value={page.title}
+                onChange={(v) => onChangePage({ title: v })}
+              />
+            </div>
+            <div>
+              <FLabel>Colour Rule</FLabel>
+              <select
+                value={page.paletteMode}
+                onChange={(e) =>
+                  onChangePage({
+                    paletteMode: e.target.value as CmsChapterPage["paletteMode"],
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-xs bg-white"
+              >
+                <option value="GLOBAL_PSA">GLOBAL_PSA (PSA Green)</option>
+                <option value="SECTOR">SECTOR ({report.sector?.shortCode})</option>
+                <option value="SUB_SECTOR">SUB_SECTOR</option>
+              </select>
+            </div>
+            <div className="flex items-end justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => onChangePage({ isVisible: !page.isVisible })}
+                className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                  page.isVisible
+                    ? "bg-white border-[#B2DB79] text-[#416102]"
+                    : "bg-amber-50 border-amber-200 text-amber-800"
+                }`}
+              >
+                {page.isVisible ? (
+                  <>
+                    <Eye className="w-3.5 h-3.5" /> Visible
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" /> Hidden
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onDeletePage}
+                className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                title="Delete chapter page"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Main Studio Body */}
+      {showRawJson && advancedMode ? (
+        <div className="bg-white rounded-2xl border border-[#E5E8DA] p-6 space-y-3">
+          <FLabel>Advanced Raw JSON Content</FLabel>
+          <textarea
+            rows={22}
+            value={rawText}
+            onChange={(e) => {
+              const val = e.target.value;
+              setRawText(val);
+              try {
+                const parsed = JSON.parse(val) as JsonObj;
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                  setRawError(null);
+                  onChangePage({ content: parsed });
+                } else {
+                  setRawError("Root JSON value must be an object.");
+                }
+              } catch (err) {
+                setRawError(
+                  err instanceof Error ? err.message : "Invalid JSON syntax"
+                );
+              }
+            }}
+            className="w-full p-3 rounded-xl border border-[#E5E8DA] font-mono text-xs bg-[#FAFAF0]"
+          />
+          {rawError && (
+            <p className="text-xs font-bold text-red-600">{rawError}</p>
+          )}
+        </div>
+      ) : viewMode === "form" ? (
+        <div className="space-y-4">
+          {sections.map((sec) => (
+            <div
+              key={sec.id}
+              className="bg-white rounded-2xl border border-[#E5E8DA] p-5 space-y-4"
+            >
+              <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#046D2A] border-b border-[#E5E8DA] pb-2">
+                {sec.label}
+              </h3>
+              <LgSectionForm
+                sectionId={sec.id}
+                page={page}
+                pages={pages}
+                advancedMode={advancedMode}
+                onChangePage={onChangePage}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col xl:flex-row gap-5 items-start relative">
+          {/* Live Real Block Preview Frame */}
+          <div
+            data-cms-report-root
+            className="flex-1 min-w-0 w-full rounded-2xl border border-[#D8D4CC] bg-[#FAF8F4] overflow-hidden shadow-sm"
+          >
+            <div className="bg-[#252D02] text-white px-4 py-2 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#8AC900] inline-block" />
+                <span className="font-bold">Live Visual Preview</span>
+                <span className="text-white/70 hidden sm:inline">
+                  — Click any outlined block to edit its content
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-[#B2DB79]">
+                {report.year} · {friendlyTemplateTitle}
+              </span>
+            </div>
+
+            <VisualEditProvider
+              enabled
+              activeSectionId={resolvedActiveSection}
+              onSelectSection={handleSelectSection}
+            >
+              {page.pageType === "transition" ? (
+                <LgTransitionVisualPreview
+                  report={report}
+                  page={page}
+                  siteSettings={siteSettings}
+                  onSelectPageByType={onSelectPageByType}
+                />
+              ) : (
+                <div className="p-4 sm:p-6">
+                  <LocalGovernmentCmsPageView
+                    data={liveData}
+                    content={page.content || {}}
+                    shellSlug={`cms/${report.slug}`}
+                    onNavigate={onSelectPageByType}
+                  />
+                </div>
+              )}
+            </VisualEditProvider>
+          </div>
+
+          {/* Click-to-Edit Slide-Over / Docked Inspector Panel */}
+          {(viewMode === "split" || resolvedActiveSection) && activeDef && (
+            <aside className="fixed inset-y-0 right-0 z-50 w-full max-w-[440px] bg-white shadow-2xl border-l border-[#E5E8DA] flex flex-col xl:static xl:z-auto xl:w-[430px] xl:shrink-0 xl:rounded-2xl xl:border xl:shadow-sm xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]">
+              <div className="px-5 py-4 border-b border-[#E5E8DA] flex items-center justify-between gap-2 bg-[#FAFAF0] xl:rounded-t-2xl">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#598303]">
+                    Editing Block {activeIdx + 1} of {sections.length}
+                  </div>
+                  <h3 className="text-base font-extrabold text-[#252D02] truncate">
+                    {activeDef.label}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={activeIdx <= 0}
+                    onClick={() =>
+                      activeIdx > 0 && handleSelectSection(sections[activeIdx - 1].id)
+                    }
+                    className="p-1.5 rounded-lg border border-[#E5E8DA] bg-white text-[#252D02] disabled:opacity-30 cursor-pointer"
+                    title="Previous block"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={activeIdx >= sections.length - 1}
+                    onClick={() =>
+                      activeIdx < sections.length - 1 &&
+                      handleSelectSection(sections[activeIdx + 1].id)
+                    }
+                    className="p-1.5 rounded-lg border border-[#E5E8DA] bg-white text-[#252D02] disabled:opacity-30 cursor-pointer"
+                    title="Next block"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  {viewMode === "visual" && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveSectionId(null)}
+                      className="p-1.5 rounded-lg border border-[#E5E8DA] bg-white text-[#535862] hover:text-[#252D02] cursor-pointer ml-1"
+                      title="Close editor"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                <LgSectionForm
+                  sectionId={activeDef.id}
+                  page={page}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  onChangePage={onChangePage}
+                />
+              </div>
+
+              <div className="px-5 py-3 border-t border-[#E5E8DA] bg-[#FAFAF0] flex items-center justify-between gap-2 xl:rounded-b-2xl">
+                {viewMode === "visual" ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSectionId(null)}
+                    className="px-4 py-2 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02] cursor-pointer"
+                  >
+                    Done Editing Block
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-[#535862] font-medium">
+                    Changes preview live on left
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={onSavePage}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-xs font-bold cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? "Saving..." : "Save Chapter"}</span>
+                </button>
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

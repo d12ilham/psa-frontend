@@ -37,11 +37,13 @@ export default function AdminShell({
   title,
   subtitle,
   actions,
+  fullWidth = false,
   children,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  fullWidth?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -202,7 +204,13 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-8 max-w-[1440px] w-full mx-auto">
+        <main
+          className={
+            fullWidth
+              ? "flex-1 p-4 sm:p-6 w-full max-w-none"
+              : "flex-1 p-4 sm:p-8 max-w-[1440px] w-full mx-auto"
+          }
+        >
           {children}
         </main>
       </div>

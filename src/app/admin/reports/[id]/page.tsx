@@ -4,17 +4,20 @@ import React, { use, useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import TemplateEditor from "@/components/admin/TemplateEditors";
+import LgVisualPageEditor from "@/components/admin/LgVisualPageEditor";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import {
   createChapterPage,
   deleteChapterPage,
   getAdminReport,
+  getPublicSiteSettings,
   reorderChapterPages,
   updateAdminReport,
   updateChapterPage,
   type CmsChapterPage,
   type CmsFootnote,
   type CmsReport,
+  type CmsSiteSettings,
 } from "@/lib/cmsApi";
 import {
   ArrowLeft,
@@ -38,7 +41,10 @@ export default function EditReportPage({
   const { id } = use(params);
   const [report, setReport] = useState<CmsReport | null>(null);
   const [pages, setPages] = useState<CmsChapterPage[]>([]);
+  const [siteSettings, setSiteSettings] = useState<CmsSiteSettings | null>(null);
   const [selectedTab, setSelectedTab] = useState<"settings" | string>("settings");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [dirtyPageIds, setDirtyPageIds] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState("");
   const [error, setError] = useState("");
@@ -50,9 +56,13 @@ export default function EditReportPage({
 
   const load = async () => {
     try {
-      const data = await getAdminReport(id);
+      const [data, settings] = await Promise.all([
+        getAdminReport(id),
+        getPublicSiteSettings().catch(() => null),
+      ]);
       setReport(data);
       setPages(data.pages || []);
+      if (settings) setSiteSettings(settings);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load report");
     }
@@ -68,6 +78,12 @@ export default function EditReportPage({
   };
 
   const selectedPage = pages.find((p) => p.id === selectedTab) || null;
+  const isLgVisualEditable = Boolean(
+    report?.sector?.code === "local-government" &&
+      selectedPage &&
+      (selectedPage.pageType === "transition" ||
+        selectedPage.content?.renderMode === "lg_static_template")
+  );
 
   const handleSaveSettings = async () => {
     if (!report) return;
@@ -109,6 +125,11 @@ export default function EditReportPage({
         footnotes: selectedPage.footnotes,
       });
       setPages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      setDirtyPageIds((prev) => {
+        const next = new Set(prev);
+        next.delete(updated.id);
+        return next;
+      });
       showToast(`Saved "${updated.title}"`);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to save page");
@@ -157,10 +178,16 @@ export default function EditReportPage({
     setPages((prev) =>
       prev.map((p) => (p.id === selectedPage.id ? { ...p, ...patch } : p))
     );
+    setDirtyPageIds((prev) => {
+      const next = new Set(prev);
+      next.add(selectedPage.id);
+      return next;
+    });
   };
 
   return (
     <AdminShell
+      fullWidth={isLgVisualEditable}
       title={report ? report.title : "Edit Report"}
       subtitle={
         report
@@ -206,84 +233,100 @@ export default function EditReportPage({
       {report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Chapter List Sidebar */}
-          <div className="lg:col-span-4 xl:col-span-3 space-y-3">
-            <button
-              type="button"
-              onClick={() => setSelectedTab("settings")}
-              className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left text-sm font-bold cursor-pointer ${
-                selectedTab === "settings"
-                  ? "bg-[#252D02] text-white border-[#252D02]"
-                  : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#FAFAF0]"
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-              <span>Report Settings &amp; PDFs</span>
-            </button>
+          {!(sidebarCollapsed && isLgVisualEditable) && (
+            <div className="lg:col-span-4 xl:col-span-3 space-y-3">
+              <button
+                type="button"
+                onClick={() => setSelectedTab("settings")}
+                className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left text-sm font-bold cursor-pointer ${
+                  selectedTab === "settings"
+                    ? "bg-[#252D02] text-white border-[#252D02]"
+                    : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#FAFAF0]"
+                }`}
+              >
+                <Settings className="w-4 h-4" />
+                <span>Report Settings &amp; PDFs</span>
+              </button>
 
-            <div className="bg-white rounded-xl border border-[#E5E8DA] p-3 space-y-1.5">
-              <div className="flex items-center justify-between px-1 pb-2 border-b border-[#E5E8DA]">
-                <span className="text-xs font-extrabold uppercase text-[#535862]">
-                  Chapters ({pages.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAddPage(true)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#598303] hover:underline cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Page
-                </button>
-              </div>
-
-              <div className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
-                {pages.map((p, idx) => (
-                  <div
-                    key={p.id}
-                    className={`group flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs border transition-colors ${
-                      selectedTab === p.id
-                        ? "bg-[#F0F5DF] border-[#8AC900] font-bold text-[#252D02]"
-                        : "bg-white border-transparent hover:bg-[#FAFAF0] text-[#535862]"
-                    }`}
+              <div className="bg-white rounded-xl border border-[#E5E8DA] p-3 space-y-1.5">
+                <div className="flex items-center justify-between px-1 pb-2 border-b border-[#E5E8DA]">
+                  <span className="text-xs font-extrabold uppercase text-[#535862]">
+                    Chapters ({pages.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPage(true)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#598303] hover:underline cursor-pointer"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTab(p.id)}
-                      className="flex-1 text-left truncate cursor-pointer"
-                    >
-                      <div className="truncate">{p.title}</div>
-                      <div className="text-[10px] opacity-75">
-                        {p.pageType} · {p.paletteMode}
-                      </div>
-                    </button>
+                    <Plus className="w-3.5 h-3.5" /> Add Page
+                  </button>
+                </div>
 
-                    <div className="flex items-center gap-0.5 shrink-0">
+                <div className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
+                  {pages.map((p, idx) => (
+                    <div
+                      key={p.id}
+                      className={`group flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs border transition-colors ${
+                        selectedTab === p.id
+                          ? "bg-[#F0F5DF] border-[#8AC900] font-bold text-[#252D02]"
+                          : "bg-white border-transparent hover:bg-[#FAFAF0] text-[#535862]"
+                      }`}
+                    >
                       <button
                         type="button"
-                        onClick={() => handleMovePage(idx, -1)}
-                        disabled={idx === 0}
-                        className="p-1 opacity-50 hover:opacity-100 disabled:opacity-20 cursor-pointer"
-                        title="Move up"
+                        onClick={() => setSelectedTab(p.id)}
+                        className="flex-1 text-left truncate cursor-pointer"
                       >
-                        <ArrowUp className="w-3 h-3" />
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="truncate">{p.title}</span>
+                          {dirtyPageIds.has(p.id) && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
+                              title="Unsaved changes"
+                            />
+                          )}
+                        </div>
+                        <div className="text-[10px] opacity-75">
+                          {p.pageType} · {p.paletteMode}
+                        </div>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMovePage(idx, 1)}
-                        disabled={idx === pages.length - 1}
-                        className="p-1 opacity-50 hover:opacity-100 disabled:opacity-20 cursor-pointer"
-                        title="Move down"
-                      >
-                        <ArrowDown className="w-3 h-3" />
-                      </button>
-                      {!p.isVisible && <EyeOff className="w-3 h-3 text-amber-600" />}
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleMovePage(idx, -1)}
+                          disabled={idx === 0}
+                          className="p-1 opacity-50 hover:opacity-100 disabled:opacity-20 cursor-pointer"
+                          title="Move up"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMovePage(idx, 1)}
+                          disabled={idx === pages.length - 1}
+                          className="p-1 opacity-50 hover:opacity-100 disabled:opacity-20 cursor-pointer"
+                          title="Move down"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                        {!p.isVisible && <EyeOff className="w-3 h-3 text-amber-600" />}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Main Editor Area */}
-          <div className="lg:col-span-8 xl:col-span-9">
+          <div
+            className={
+              sidebarCollapsed && isLgVisualEditable
+                ? "lg:col-span-12"
+                : "lg:col-span-8 xl:col-span-9"
+            }
+          >
             {selectedTab === "settings" ? (
               <div className="bg-white rounded-2xl border border-[#E5E8DA] p-6 space-y-5">
                 <div className="flex items-center justify-between border-b border-[#E5E8DA] pb-4">
@@ -449,6 +492,24 @@ export default function EditReportPage({
                   ))}
                 </div>
               </div>
+            ) : selectedPage && isLgVisualEditable ? (
+              <LgVisualPageEditor
+                report={report}
+                pages={pages}
+                page={selectedPage}
+                siteSettings={siteSettings}
+                saving={saving}
+                isDirty={dirtyPageIds.has(selectedPage.id)}
+                sidebarCollapsed={sidebarCollapsed}
+                onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
+                onChangePage={updateSelectedPage}
+                onSavePage={handleSavePage}
+                onDeletePage={() => handleDeletePage(selectedPage.id)}
+                onSelectPageByType={(pt) => {
+                  const found = pages.find((x) => x.pageType === pt);
+                  if (found) setSelectedTab(found.id);
+                }}
+              />
             ) : selectedPage ? (
               <div className="bg-white rounded-2xl border border-[#E5E8DA] p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E8DA] pb-4">
