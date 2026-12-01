@@ -15,6 +15,8 @@ import {
   ShieldCheck,
   Menu,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import {
   clearCmsSession,
@@ -51,6 +53,7 @@ export default function AdminShell({
   const [user, setUser] = useState<CmsUser | null>(null);
   const [checking, setChecking] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
     const token = getCmsToken();
@@ -94,7 +97,9 @@ export default function AdminShell({
     <div className="min-h-screen bg-[#FAFAF0] text-[#252D02] flex">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#252D02] text-white flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#252D02] text-white flex flex-col transition-transform duration-200 ${
+          sidebarOpen ? "lg:static lg:translate-x-0" : "lg:hidden"
+        } ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -188,6 +193,19 @@ export default function AdminShell({
                 aria-label="Open menu"
               >
                 <Menu className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((o) => !o)}
+                className="hidden lg:inline-flex items-center justify-center p-2 rounded-lg border border-[#E5E8DA] bg-white hover:bg-[#FAFAF0] text-[#252D02] cursor-pointer transition-colors"
+                aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+                title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+              >
+                {sidebarOpen ? (
+                  <PanelLeftClose className="w-4 h-4" />
+                ) : (
+                  <PanelLeftOpen className="w-4 h-4" />
+                )}
               </button>
               <div>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-[#252D02] leading-tight">

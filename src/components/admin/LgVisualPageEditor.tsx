@@ -3906,7 +3906,9 @@ export default function LgVisualPageEditor({
                   type="button"
                   onClick={() => {
                     setViewMode(mode);
-                    if (mode === "split" && !activeSectionId && sections[0]) {
+                    if (mode === "visual") {
+                      setActiveSectionId(null);
+                    } else if (mode === "split" && !activeSectionId && sections[0]) {
                       setActiveSectionId(sections[0].id);
                     }
                   }}
@@ -4157,10 +4159,29 @@ export default function LgVisualPageEditor({
             </VisualEditProvider>
           </div>
 
-          {/* Click-to-Edit Slide-Over / Docked Inspector Panel */}
+          {/* Click-to-Edit Backdrop (Visual Canvas Drawer Mode) */}
+          {viewMode === "visual" && resolvedActiveSection && activeDef && (
+            <div
+              onClick={() => setActiveSectionId(null)}
+              className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px]"
+              aria-hidden="true"
+            />
+          )}
+
+          {/* Slide-Over Drawer (Visual Canvas) OR Docked Inspector Panel (Split Screen) */}
           {(viewMode === "split" || resolvedActiveSection) && activeDef && (
-            <aside className="fixed inset-y-0 right-0 z-50 w-full max-w-[440px] bg-white shadow-2xl border-l border-[#E5E8DA] flex flex-col xl:static xl:z-auto xl:w-[430px] xl:shrink-0 xl:rounded-2xl xl:border xl:shadow-sm xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]">
-              <div className="px-5 py-4 border-b border-[#E5E8DA] flex items-center justify-between gap-2 bg-[#FAFAF0] xl:rounded-t-2xl">
+            <aside
+              className={
+                viewMode === "visual"
+                  ? "fixed inset-y-0 right-0 z-50 w-full max-w-[460px] bg-white shadow-2xl border-l border-[#E5E8DA] flex flex-col"
+                  : "w-full xl:w-[440px] xl:shrink-0 bg-white rounded-2xl border border-[#E5E8DA] shadow-sm flex flex-col xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]"
+              }
+            >
+              <div
+                className={`px-5 py-4 border-b border-[#E5E8DA] flex items-center justify-between gap-2 bg-[#FAFAF0] ${
+                  viewMode === "split" ? "rounded-t-2xl" : ""
+                }`}
+              >
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#598303]">
                     Editing Block {activeIdx + 1} of {sections.length}
@@ -4216,7 +4237,11 @@ export default function LgVisualPageEditor({
                 />
               </div>
 
-              <div className="px-5 py-3 border-t border-[#E5E8DA] bg-[#FAFAF0] flex items-center justify-between gap-2 xl:rounded-b-2xl">
+              <div
+                className={`px-5 py-3 border-t border-[#E5E8DA] bg-[#FAFAF0] flex items-center justify-between gap-2 ${
+                  viewMode === "split" ? "rounded-b-2xl" : ""
+                }`}
+              >
                 {viewMode === "visual" ? (
                   <button
                     type="button"
