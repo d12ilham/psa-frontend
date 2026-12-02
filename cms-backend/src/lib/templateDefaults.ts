@@ -1,4 +1,8 @@
 import type { CtaColours } from "./colourUtils";
+import {
+  buildLocalGovernmentDefaultPages,
+  getLocalGovernmentDefaultPageContent,
+} from "./lgTemplateScaffolding";
 
 export const GLOBAL_PSA_BRAND_PALETTE = {
   lightGreen: "#B2DB79",
@@ -400,6 +404,11 @@ export function getDefaultPageContent(
   year: number,
   sectorCode = "local-government"
 ): Record<string, unknown> {
+  if (sectorCode === "local-government") {
+    const lgContent = getLocalGovernmentDefaultPageContent(pageType, year);
+    if (lgContent) return lgContent;
+  }
+
   switch (pageType) {
     case "transition":
       return {
@@ -1017,6 +1026,10 @@ export function buildDefaultPagesForSector(
   sectorName: string,
   year: number
 ) {
+  if (sectorCode === "local-government") {
+    return buildLocalGovernmentDefaultPages(year);
+  }
+
   const baseOrder: Array<{
     pageType: string;
     title: string;
