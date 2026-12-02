@@ -693,7 +693,7 @@ export function FriendlyAppearancePanel({
                         className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
                           active
                             ? "bg-[#046D2A] text-white border-[#046D2A]"
-                            : "bg-[#FAFAF0] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+                            : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
                         }`}
                       >
                         {opt.label}
@@ -718,7 +718,7 @@ export function FriendlyAppearancePanel({
                         className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
                           active
                             ? "bg-[#046D2A] text-white border-[#046D2A]"
-                            : "bg-[#FAFAF0] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+                            : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
                         }`}
                       >
                         {opt.label}

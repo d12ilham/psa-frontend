@@ -97,6 +97,7 @@ export default function AdminShell({
     <div className="min-h-screen bg-[#FAFAF0] text-[#252D02] flex">
       {/* Sidebar */}
       <aside
+        data-admin-ui="true"
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#252D02] text-white flex flex-col transition-transform duration-200 ${
           sidebarOpen ? "lg:static lg:translate-x-0" : "lg:hidden"
         } ${

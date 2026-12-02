@@ -404,17 +404,6 @@ function applyStyleProps(obj: JsonObj, next: LgStyleProps): JsonObj {
   return out;
 }
 
-function hasCustomStyle(obj?: JsonObj): boolean {
-  const s = pickStyleProps(obj);
-  return Boolean(
-    s.borderColor ||
-      s.borderWidth !== undefined ||
-      s.borderSide ||
-      s.headingColor ||
-      s.textColor
-  );
-}
-
 function CardStyleControl({
   value,
   advancedMode,
@@ -428,37 +417,15 @@ function CardStyleControl({
   showBorder?: boolean;
   onChange: (nextObj: JsonObj) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const customized = hasCustomStyle(value);
   return (
     <div className="pt-1">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white hover:border-[#8AC900] text-[11px] font-bold text-[#252D02] cursor-pointer"
-      >
-        <span className="flex items-center gap-1.5">
-          <SlidersHorizontal className="w-3 h-3 text-[#598303]" />
-          <span>{title}</span>
-          {customized && (
-            <span className="px-1.5 py-0.5 rounded-full bg-[#EAF1D6] text-[#416102] text-[10px]">
-              Custom
-            </span>
-          )}
-        </span>
-        <span className="text-[#535862]">{open ? "▾" : "▸"}</span>
-      </button>
-      {open && (
-        <div className="mt-2">
-          <FriendlyAppearancePanel
-            title={title}
-            value={pickStyleProps(value)}
-            showBorder={showBorder}
-            advancedMode={advancedMode}
-            onChange={(nextStyle) => onChange(applyStyleProps(value, nextStyle))}
-          />
-        </div>
-      )}
+      <FriendlyAppearancePanel
+        title={title}
+        value={pickStyleProps(value)}
+        showBorder={showBorder}
+        advancedMode={advancedMode}
+        onChange={(nextStyle) => onChange(applyStyleProps(value, nextStyle))}
+      />
     </div>
   );
 }
@@ -1133,11 +1100,9 @@ export function LgSectionForm({
   advancedMode: boolean;
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
 }) {
-  const [sectionStyleOpen, setSectionStyleOpen] = useState(false);
   const content = (page.content || {}) as JsonObj;
   const allSectionStyles = (content.sectionStyles || {}) as Record<string, JsonObj>;
   const secStyleObj = (allSectionStyles[sectionId] || {}) as JsonObj;
-  const customized = hasCustomStyle(secStyleObj);
 
   const handleChangeSectionStyle = (nextStyle: LgStyleProps) => {
     const cleaned = applyStyleProps({}, nextStyle);
@@ -1170,34 +1135,12 @@ export function LgSectionForm({
       />
       {showSectionAppearance && (
         <div className="pt-3 border-t border-[#E5E8DA]">
-          <button
-            type="button"
-            onClick={() => setSectionStyleOpen((o) => !o)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] hover:border-[#8AC900] text-xs font-bold text-[#252D02] cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#598303]" />
-              <span>Section Border &amp; Text Colours</span>
-              {customized && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[#EAF1D6] text-[#416102] text-[10px]">
-                  Custom
-                </span>
-              )}
-            </span>
-            <span className="text-[#535862]">
-              {sectionStyleOpen ? "▾" : "▸"}
-            </span>
-          </button>
-          {sectionStyleOpen && (
-            <div className="mt-2.5">
-              <FriendlyAppearancePanel
-                title="Section Border, Heading & Body Text"
-                value={pickStyleProps(secStyleObj)}
-                advancedMode={advancedMode}
-                onChange={handleChangeSectionStyle}
-              />
-            </div>
-          )}
+          <FriendlyAppearancePanel
+            title="Section Border & Text Colours"
+            value={pickStyleProps(secStyleObj)}
+            advancedMode={advancedMode}
+            onChange={handleChangeSectionStyle}
+          />
         </div>
       )}
     </div>
@@ -5423,7 +5366,10 @@ export default function LgVisualPageEditor({
 
           {/* Slide-Over Drawer (Visual Canvas) OR Docked Inspector Panel (Split Screen) */}
           {(viewMode === "split" || resolvedActiveSection) && activeDef && (
-            <aside
+            <div
+              role="complementary"
+              aria-label="Block Editor"
+              data-admin-ui="true"
               className={
                 viewMode === "visual"
                   ? "fixed inset-y-0 right-0 z-50 w-full max-w-[460px] bg-white shadow-2xl border-l border-[#E5E8DA] flex flex-col"
@@ -5518,7 +5464,7 @@ export default function LgVisualPageEditor({
                   <span>{saving ? "Saving..." : "Save Chapter"}</span>
                 </button>
               </div>
-            </aside>
+            </div>
           )}
         </div>
       )}
