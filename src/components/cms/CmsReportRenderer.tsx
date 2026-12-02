@@ -49,6 +49,13 @@ import {
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
 import {
+  getSectionStyleObj,
+  mergeStyleProps,
+  getLgBorderStyle,
+  getLgHeadingStyle,
+  getLgTextStyle,
+} from "@/lib/lgStyleHelpers";
+import {
   DEFAULT_LANDING_EXEC_DESC,
   DEFAULT_LANDING_INTRO_DESC,
   SITE_SETTINGS,
@@ -1123,6 +1130,17 @@ export function CmsReportLandingView({
   }
 
   // Local Government & Correctional Services Landing
+  const isLgLanding = sector.code === "local-government";
+  const lgHeroStyle = isLgLanding
+    ? mergeStyleProps(getSectionStyleObj(tc, "hero"))
+    : {};
+  const lgIntroCardStyle = isLgLanding
+    ? mergeStyleProps(getSectionStyleObj(tc, "intro_card"))
+    : {};
+  const lgExecCardStyle = isLgLanding
+    ? mergeStyleProps(getSectionStyleObj(tc, "exec_card"))
+    : {};
+
   return (
     <div
       data-cms-report-root
@@ -1173,7 +1191,10 @@ export function CmsReportLandingView({
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 sm:pt-14 pb-12 z-10 relative px-4">
-        <div className="max-w-5xl mx-auto text-center mb-8 sm:mb-10 space-y-6">
+        <div
+          className="max-w-5xl mx-auto text-center mb-8 sm:mb-10 space-y-6 rounded-2xl"
+          style={getLgBorderStyle(lgHeroStyle, "all")}
+        >
           <div className="animate-slide-up space-y-4">
             <p
               className="text-xs sm:text-xs font-semibold uppercase tracking-wider"
@@ -1185,12 +1206,14 @@ export function CmsReportLandingView({
             </p>
             <h1
               className={`text-4xl font-bold leading-tight sm:leading-normal ${isCorrectionalServices ? "text-[#252D02]" : "text-gray800"}`}
+              style={getLgHeadingStyle(lgHeroStyle)}
             >
               {str(tc.headline, report.title)}
             </h1>
           </div>
           <p
             className={`text-lg font-medium animate-slide-up-delay ${isCorrectionalServices ? "text-[#535862]" : "text-gray-600"} max-w-3xl mx-auto`}
+            style={getLgTextStyle(lgHeroStyle)}
           >
             {str(
               tc.promptText,
@@ -1204,6 +1227,7 @@ export function CmsReportLandingView({
             style={{
               animationDelay: "0.15s",
               borderTopColor: isCorrectionalServices ? "#9CA9D2" : "#85CC00",
+              ...getLgBorderStyle(lgIntroCardStyle, "top"),
             }}
             className={`animate-card-entrance bg-white rounded-2xl border ${isCorrectionalServices ? "border-[#E9EAEB]" : "border-gray200"} border-t-12 p-8 flex flex-col justify-between transition-all`}
           >
@@ -1219,12 +1243,14 @@ export function CmsReportLandingView({
                 className="text-2xl font-bold mb-4"
                 style={{
                   color: isCorrectionalServices ? "#9CA9D2" : "#046D2A",
+                  ...getLgHeadingStyle(lgIntroCardStyle),
                 }}
               >
                 {str(tc.introCardTitle, "Introduction")}
               </h2>
               <p
                 className={`text-xs leading-relaxed mb-8 ${isCorrectionalServices ? "text-[#535862]" : "text-gray600"}`}
+                style={getLgTextStyle(lgIntroCardStyle)}
               >
                 {introDesc}
               </p>
@@ -1253,6 +1279,7 @@ export function CmsReportLandingView({
             style={{
               animationDelay: "0.30s",
               borderTopColor: isCorrectionalServices ? "#424996" : "#046D2A",
+              ...getLgBorderStyle(lgExecCardStyle, "top"),
             }}
             className={`animate-card-entrance bg-white rounded-2xl border ${isCorrectionalServices ? "border-[#E9EAEB]" : "border-gray200"} border-t-12 p-8 flex flex-col justify-between transition-all`}
           >
@@ -1268,12 +1295,14 @@ export function CmsReportLandingView({
                 className="text-2xl font-bold mb-4"
                 style={{
                   color: isCorrectionalServices ? "#424996" : "#046D2A",
+                  ...getLgHeadingStyle(lgExecCardStyle),
                 }}
               >
                 {str(tc.execCardTitle, "Executive Summary")}
               </h2>
               <p
                 className={`text-xs leading-relaxed mb-8 ${isCorrectionalServices ? "text-[#535862]" : "text-gray600"}`}
+                style={getLgTextStyle(lgExecCardStyle)}
               >
                 {execDesc}
               </p>

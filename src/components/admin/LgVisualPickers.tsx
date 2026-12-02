@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Image as ImageIcon, Upload, X, Check } from "lucide-react";
+import { Image as ImageIcon, Upload, X, Check, Palette, ChevronDown } from "lucide-react";
+import type { LgBorderSide, LgStyleProps } from "@/lib/lgStyleHelpers";
 import {
   getMediaAssets,
   uploadMediaAsset,
@@ -397,6 +398,100 @@ export function FriendlyPageLinkSelect({
   );
 }
 
+export const LG_THEME_COLORS = [
+  { label: "Forest Green", hex: "#046D2A" },
+  { label: "Light Olive", hex: "#9CAA54" },
+  { label: "PSA Lime", hex: "#8AC900" },
+  { label: "Notes Green", hex: "#598303" },
+  { label: "Dark Olive", hex: "#252D02" },
+  { label: "Charcoal", hex: "#252B37" },
+  { label: "Body Grey", hex: "#535862" },
+  { label: "Soft Border", hex: "#E5E8DA" },
+  { label: "White", hex: "#FFFFFF" },
+];
+
+export function FriendlyThemeColorPicker({
+  label,
+  value,
+  onChange,
+  advancedMode = false,
+}: {
+  label: string;
+  value?: string;
+  onChange: (hex: string | undefined) => void;
+  advancedMode?: boolean;
+}) {
+  const current = value || "";
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <label className="block text-[11px] font-bold uppercase text-[#535862]">
+          {label}
+        </label>
+        {current && (
+          <button
+            type="button"
+            onClick={() => onChange(undefined)}
+            className="text-[11px] font-bold text-[#598303] hover:underline cursor-pointer"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {LG_THEME_COLORS.map((preset) => {
+          const active = current.toLowerCase() === preset.hex.toLowerCase();
+          const isLight =
+            preset.hex === "#FFFFFF" || preset.hex === "#E5E8DA";
+          return (
+            <button
+              key={preset.hex}
+              type="button"
+              onClick={() => onChange(preset.hex)}
+              title={`${preset.label} (${preset.hex})`}
+              className={`w-7 h-7 rounded-full border inline-flex items-center justify-center cursor-pointer transition-transform ${
+                active
+                  ? "ring-2 ring-offset-1 ring-[#046D2A] scale-110 border-[#252D02]"
+                  : "border-[#D5D7DA] hover:scale-105"
+              }`}
+              style={{ backgroundColor: preset.hex }}
+            >
+              {active && (
+                <Check
+                  className={`w-3.5 h-3.5 ${isLight ? "text-[#252D02]" : "text-white"}`}
+                />
+              )}
+            </button>
+          );
+        })}
+
+        <label
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E5E8DA] bg-white hover:border-[#8AC900] text-[11px] font-bold text-[#252D02] cursor-pointer"
+          title="Pick any custom colour"
+        >
+          <input
+            type="color"
+            value={/^#[0-9a-fA-F]{6}$/.test(current) ? current : "#046D2A"}
+            onChange={(e) => onChange(e.target.value.toUpperCase())}
+            className="w-4 h-4 rounded-full border-0 p-0 bg-transparent cursor-pointer"
+          />
+          <span>Custom</span>
+        </label>
+
+        {advancedMode && (
+          <input
+            type="text"
+            value={current}
+            onChange={(e) => onChange(e.target.value || undefined)}
+            placeholder="Default"
+            className="w-24 px-2.5 py-1 rounded-lg border border-[#E5E8DA] bg-white text-xs font-mono"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 const COLOR_PRESETS = [
   { label: "Light Olive", hex: "#9CAA54" },
   { label: "Forest Green", hex: "#046D2A" },
@@ -415,7 +510,7 @@ export function FriendlyColorPresetPicker({
   advancedMode?: boolean;
 }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label className="block text-[11px] font-bold uppercase text-[#535862]">
         {label}
       </label>
@@ -443,6 +538,15 @@ export function FriendlyColorPresetPicker({
             </button>
           );
         })}
+        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02] cursor-pointer">
+          <input
+            type="color"
+            value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#046D2A"}
+            onChange={(e) => onChange(e.target.value.toUpperCase())}
+            className="w-4 h-4 border-0 p-0 bg-transparent cursor-pointer"
+          />
+          <span>Custom</span>
+        </label>
         {advancedMode && (
           <input
             type="text"
@@ -453,6 +557,205 @@ export function FriendlyColorPresetPicker({
           />
         )}
       </div>
+    </div>
+  );
+}
+
+const BORDER_WIDTH_OPTIONS: Array<{ label: string; value: number | undefined }> = [
+  { label: "Default", value: undefined },
+  { label: "None", value: 0 },
+  { label: "1px", value: 1 },
+  { label: "2px", value: 2 },
+  { label: "4px", value: 4 },
+  { label: "8px", value: 8 },
+  { label: "12px", value: 12 },
+];
+
+const BORDER_SIDE_OPTIONS: Array<{
+  label: string;
+  value: LgBorderSide | undefined;
+}> = [
+  { label: "Default", value: undefined },
+  { label: "Full Box", value: "all" },
+  { label: "Top Line", value: "top" },
+  { label: "Left Line", value: "left" },
+];
+
+export function FriendlyAppearancePanel({
+  title = "Appearance: Border & Text Colours",
+  value,
+  showBorder = true,
+  showHeadingColor = true,
+  showTextColor = true,
+  advancedMode = false,
+  onChange,
+}: {
+  title?: string;
+  value: LgStyleProps;
+  showBorder?: boolean;
+  showHeadingColor?: boolean;
+  showTextColor?: boolean;
+  advancedMode?: boolean;
+  onChange: (next: LgStyleProps) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const hasCustom = Boolean(
+    value.borderColor ||
+      value.borderWidth !== undefined ||
+      value.borderSide ||
+      value.headingColor ||
+      value.textColor
+  );
+
+  const update = (patch: Partial<LgStyleProps>) => {
+    const merged: LgStyleProps = { ...value, ...patch };
+    onChange(merged);
+  };
+
+  return (
+    <div className="rounded-xl border border-[#E5E8DA] bg-white overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#252D02] bg-[#FAFAF0]/70 hover:bg-[#F0F5DF]/60 cursor-pointer"
+      >
+        <span className="inline-flex items-center gap-2">
+          <Palette className="w-3.5 h-3.5 text-[#598303]" />
+          <span>{title}</span>
+          {hasCustom && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#F0F5DF] border border-[#B2DB79] text-[10px] text-[#416102]">
+              {value.borderColor && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15"
+                  style={{ backgroundColor: value.borderColor }}
+                />
+              )}
+              {value.headingColor && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15"
+                  style={{ backgroundColor: value.headingColor }}
+                />
+              )}
+              {value.textColor && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15"
+                  style={{ backgroundColor: value.textColor }}
+                />
+              )}
+              <span>Custom</span>
+            </span>
+          )}
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[#535862] transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="p-3 border-t border-[#E5E8DA] space-y-3 bg-white">
+          {hasCustom && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    borderColor: undefined,
+                    borderWidth: undefined,
+                    borderSide: undefined,
+                    headingColor: undefined,
+                    textColor: undefined,
+                  })
+                }
+                className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+              >
+                Reset All Styling
+              </button>
+            </div>
+          )}
+
+          {showBorder && (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold uppercase text-[#535862]">
+                  Border Width
+                </label>
+                <div className="flex flex-wrap gap-1">
+                  {BORDER_WIDTH_OPTIONS.map((opt) => {
+                    const active = value.borderWidth === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => update({ borderWidth: opt.value })}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                          active
+                            ? "bg-[#046D2A] text-white border-[#046D2A]"
+                            : "bg-[#FAFAF0] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold uppercase text-[#535862]">
+                  Border Placement
+                </label>
+                <div className="flex flex-wrap gap-1">
+                  {BORDER_SIDE_OPTIONS.map((opt) => {
+                    const active = value.borderSide === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => update({ borderSide: opt.value })}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                          active
+                            ? "bg-[#046D2A] text-white border-[#046D2A]"
+                            : "bg-[#FAFAF0] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <FriendlyThemeColorPicker
+                label="Border Colour"
+                value={value.borderColor}
+                advancedMode={advancedMode}
+                onChange={(hex) => update({ borderColor: hex })}
+              />
+            </div>
+          )}
+
+          {showHeadingColor && (
+            <FriendlyThemeColorPicker
+              label="Heading Text Colour"
+              value={value.headingColor}
+              advancedMode={advancedMode}
+              onChange={(hex) => update({ headingColor: hex })}
+            />
+          )}
+
+          {showTextColor && (
+            <FriendlyThemeColorPicker
+              label="Body Text Colour"
+              value={value.textColor}
+              advancedMode={advancedMode}
+              onChange={(hex) => update({ textColor: hex })}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

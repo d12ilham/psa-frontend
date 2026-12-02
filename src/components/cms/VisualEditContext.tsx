@@ -55,7 +55,7 @@ export function EditableBlock({
   const { enabled, activeSectionId, onSelectSection } = useVisualEdit();
 
   if (!enabled) {
-    return <>{children}</>;
+    return className ? <div className={className}>{children}</div> : <>{children}</>;
   }
 
   const isActive = activeSectionId === sectionId;

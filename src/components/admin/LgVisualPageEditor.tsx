@@ -24,11 +24,19 @@ import {
   VisualEditProvider,
 } from "@/components/cms/VisualEditContext";
 import {
+  FriendlyAppearancePanel,
   FriendlyColorPresetPicker,
   FriendlyImagePicker,
   FriendlyPageLinkSelect,
   SimpleRichTextTip,
 } from "@/components/admin/LgVisualPickers";
+import {
+  getLgBorderStyle,
+  getLgHeadingStyle,
+  getLgTextStyle,
+  getSectionStyleObj,
+  type LgStyleProps,
+} from "@/lib/lgStyleHelpers";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import { SITE_SETTINGS } from "@/config/reports/sectors";
 import type {
@@ -367,6 +375,94 @@ function NavButtonPairFields({
   );
 }
 
+function pickStyleProps(obj?: JsonObj): LgStyleProps {
+  if (!obj) return {};
+  return {
+    borderColor: typeof obj.borderColor === "string" && obj.borderColor ? obj.borderColor : undefined,
+    borderWidth: typeof obj.borderWidth === "number" ? obj.borderWidth : undefined,
+    borderSide:
+      obj.borderSide === "all" || obj.borderSide === "top" || obj.borderSide === "left"
+        ? obj.borderSide
+        : undefined,
+    headingColor: typeof obj.headingColor === "string" && obj.headingColor ? obj.headingColor : undefined,
+    textColor: typeof obj.textColor === "string" && obj.textColor ? obj.textColor : undefined,
+  };
+}
+
+function applyStyleProps(obj: JsonObj, next: LgStyleProps): JsonObj {
+  const out: JsonObj = { ...obj };
+  if (next.borderColor !== undefined) out.borderColor = next.borderColor;
+  else delete out.borderColor;
+  if (next.borderWidth !== undefined) out.borderWidth = next.borderWidth;
+  else delete out.borderWidth;
+  if (next.borderSide !== undefined) out.borderSide = next.borderSide;
+  else delete out.borderSide;
+  if (next.headingColor !== undefined) out.headingColor = next.headingColor;
+  else delete out.headingColor;
+  if (next.textColor !== undefined) out.textColor = next.textColor;
+  else delete out.textColor;
+  return out;
+}
+
+function hasCustomStyle(obj?: JsonObj): boolean {
+  const s = pickStyleProps(obj);
+  return Boolean(
+    s.borderColor ||
+      s.borderWidth !== undefined ||
+      s.borderSide ||
+      s.headingColor ||
+      s.textColor
+  );
+}
+
+function CardStyleControl({
+  value,
+  advancedMode,
+  title = "Card Border & Text Styling",
+  showBorder = true,
+  onChange,
+}: {
+  value: JsonObj;
+  advancedMode?: boolean;
+  title?: string;
+  showBorder?: boolean;
+  onChange: (nextObj: JsonObj) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const customized = hasCustomStyle(value);
+  return (
+    <div className="pt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white hover:border-[#8AC900] text-[11px] font-bold text-[#252D02] cursor-pointer"
+      >
+        <span className="flex items-center gap-1.5">
+          <SlidersHorizontal className="w-3 h-3 text-[#598303]" />
+          <span>{title}</span>
+          {customized && (
+            <span className="px-1.5 py-0.5 rounded-full bg-[#EAF1D6] text-[#416102] text-[10px]">
+              Custom
+            </span>
+          )}
+        </span>
+        <span className="text-[#535862]">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <div className="mt-2">
+          <FriendlyAppearancePanel
+            title={title}
+            value={pickStyleProps(value)}
+            showBorder={showBorder}
+            advancedMode={advancedMode}
+            onChange={(nextStyle) => onChange(applyStyleProps(value, nextStyle))}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StrategiesListFields({
   strategies,
   advancedMode,
@@ -561,6 +657,12 @@ function StrategiesListFields({
             addLabel="Add Stakeholder"
             multiline={false}
           />
+          <CardStyleControl
+            value={st}
+            advancedMode={advancedMode}
+            title="Strategy Card Border & Text Styling"
+            onChange={(nextObj) => update(si, nextObj)}
+          />
         </div>
       ))}
     </div>
@@ -732,9 +834,25 @@ function ThemesListFields({
                       updateTheme(ti, { ...th, insights: n });
                     }}
                   />
+                  <CardStyleControl
+                    value={ins}
+                    advancedMode={advancedMode}
+                    title="Insight Card Styling"
+                    onChange={(nextIns) => {
+                      const n = [...insList];
+                      n[ii] = nextIns;
+                      updateTheme(ti, { ...th, insights: n });
+                    }}
+                  />
                 </div>
               ))}
             </div>
+            <CardStyleControl
+              value={th}
+              advancedMode={advancedMode}
+              title="Theme Box Border & Text Styling"
+              onChange={(nextT) => updateTheme(ti, nextT)}
+            />
           </div>
         );
       })}
@@ -857,6 +975,9 @@ function LgTransitionVisualPreview({
   onSelectPageByType: (pageType: string) => void;
 }) {
   const tc = (page.content || {}) as JsonObj;
+  const heroStyle = getSectionStyleObj(tc, "hero");
+  const introStyle = getSectionStyleObj(tc, "intro_card");
+  const execStyle = getSectionStyleObj(tc, "exec_card");
   const logoUrl =
     siteSettings?.logoDarkUrl ||
     siteSettings?.logoLightUrl ||
@@ -902,14 +1023,23 @@ function LgTransitionVisualPreview({
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 pb-12 z-10 relative px-6">
         <EditableBlock sectionId="hero" label="Headline & Prompt" className="w-full max-w-5xl mx-auto mb-8">
-          <div className="text-center space-y-5 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#046D2A]">
+          <div style={getLgBorderStyle(heroStyle, "all")} className="text-center space-y-5 p-4 rounded-2xl">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs font-semibold uppercase tracking-wider text-[#046D2A]"
+            >
               {str(tc.eyebrow, `${report.year} • PUBLIC SKILLS AUSTRALIA`)}
             </p>
-            <h1 className="text-3xl sm:text-4xl font-bold leading-tight text-gray800">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-3xl sm:text-4xl font-bold leading-tight text-gray800"
+            >
               {str(tc.headline, report.title)}
             </h1>
-            <p className="text-base sm:text-lg font-medium text-gray-600 max-w-3xl mx-auto">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-base sm:text-lg font-medium text-gray-600 max-w-3xl mx-auto"
+            >
               {str(tc.promptText)}
             </p>
           </div>
@@ -918,14 +1048,23 @@ function LgTransitionVisualPreview({
         <div className="max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
           <EditableBlock sectionId="intro_card" label="Introduction Card" className="flex flex-col">
             <div
-              style={{ borderTopColor: "#85CC00" }}
+              style={{
+                borderTopColor: "#85CC00",
+                ...getLgBorderStyle(introStyle, "top"),
+              }}
               className="bg-white rounded-2xl border border-gray200 border-t-12 p-8 flex flex-col justify-between flex-1"
             >
               <div>
-                <h2 className="text-2xl font-bold mb-4 text-[#046D2A]">
+                <h2
+                  style={getLgHeadingStyle(introStyle)}
+                  className="text-2xl font-bold mb-4 text-[#046D2A]"
+                >
                   {str(tc.introCardTitle, "Introduction")}
                 </h2>
-                <p className="text-xs leading-relaxed mb-8 text-gray600">
+                <p
+                  style={getLgTextStyle(introStyle)}
+                  className="text-xs leading-relaxed mb-8 text-gray600"
+                >
                   {introDesc}
                 </p>
               </div>
@@ -943,14 +1082,23 @@ function LgTransitionVisualPreview({
 
           <EditableBlock sectionId="exec_card" label="Executive Summary Card" className="flex flex-col">
             <div
-              style={{ borderTopColor: "#046D2A" }}
+              style={{
+                borderTopColor: "#046D2A",
+                ...getLgBorderStyle(execStyle, "top"),
+              }}
               className="bg-white rounded-2xl border border-gray200 border-t-12 p-8 flex flex-col justify-between flex-1"
             >
               <div>
-                <h2 className="text-2xl font-bold mb-4 text-[#046D2A]">
+                <h2
+                  style={getLgHeadingStyle(execStyle)}
+                  className="text-2xl font-bold mb-4 text-[#046D2A]"
+                >
                   {str(tc.execCardTitle, "Executive Summary")}
                 </h2>
-                <p className="text-xs leading-relaxed mb-8 text-gray600">
+                <p
+                  style={getLgTextStyle(execStyle)}
+                  className="text-xs leading-relaxed mb-8 text-gray600"
+                >
                   {execDesc}
                 </p>
               </div>
@@ -973,6 +1121,90 @@ function LgTransitionVisualPreview({
 
 /* ── Focused Per-Section Form Renderer ── */
 export function LgSectionForm({
+  sectionId,
+  page,
+  pages,
+  advancedMode,
+  onChangePage,
+}: {
+  sectionId: string;
+  page: CmsChapterPage;
+  pages: CmsChapterPage[];
+  advancedMode: boolean;
+  onChangePage: (patch: Partial<CmsChapterPage>) => void;
+}) {
+  const [sectionStyleOpen, setSectionStyleOpen] = useState(false);
+  const content = (page.content || {}) as JsonObj;
+  const allSectionStyles = (content.sectionStyles || {}) as Record<string, JsonObj>;
+  const secStyleObj = (allSectionStyles[sectionId] || {}) as JsonObj;
+  const customized = hasCustomStyle(secStyleObj);
+
+  const handleChangeSectionStyle = (nextStyle: LgStyleProps) => {
+    const cleaned = applyStyleProps({}, nextStyle);
+    const nextStyles = { ...allSectionStyles };
+    if (Object.keys(cleaned).length === 0) {
+      delete nextStyles[sectionId];
+    } else {
+      nextStyles[sectionId] = cleaned;
+    }
+    const nextContent: JsonObj = { ...content };
+    if (Object.keys(nextStyles).length === 0) {
+      delete nextContent.sectionStyles;
+    } else {
+      nextContent.sectionStyles = nextStyles;
+    }
+    onChangePage({ content: nextContent });
+  };
+
+  const showSectionAppearance =
+    sectionId !== "footnotes" && sectionId !== "nav_ctas";
+
+  return (
+    <div className="space-y-5">
+      <LgSectionFormFields
+        sectionId={sectionId}
+        page={page}
+        pages={pages}
+        advancedMode={advancedMode}
+        onChangePage={onChangePage}
+      />
+      {showSectionAppearance && (
+        <div className="pt-3 border-t border-[#E5E8DA]">
+          <button
+            type="button"
+            onClick={() => setSectionStyleOpen((o) => !o)}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] hover:border-[#8AC900] text-xs font-bold text-[#252D02] cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#598303]" />
+              <span>Section Border &amp; Text Colours</span>
+              {customized && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#EAF1D6] text-[#416102] text-[10px]">
+                  Custom
+                </span>
+              )}
+            </span>
+            <span className="text-[#535862]">
+              {sectionStyleOpen ? "▾" : "▸"}
+            </span>
+          </button>
+          {sectionStyleOpen && (
+            <div className="mt-2.5">
+              <FriendlyAppearancePanel
+                title="Section Border, Heading & Body Text"
+                value={pickStyleProps(secStyleObj)}
+                advancedMode={advancedMode}
+                onChange={handleChangeSectionStyle}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LgSectionFormFields({
   sectionId,
   page,
   pages,
@@ -1152,6 +1384,20 @@ export function LgSectionForm({
               onChange={(v) => patch({ glanceTitle: v })}
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Stat Boxes ({cells.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  glanceCells: [...cells, { value: 0, label: "New Stat" }],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Stat Box
+            </button>
+          </div>
           {cells.map((cell, ci) => {
             const pair = arr<JsonObj>(cell.pair);
             const updateCell = (nc: JsonObj) => {
@@ -1159,13 +1405,25 @@ export function LgSectionForm({
               n[ci] = nc;
               patch({ glanceCells: n });
             };
+            const removeCell = () =>
+              patch({ glanceCells: cells.filter((_, i) => i !== ci) });
             if (pair.length > 0) {
               return (
                 <div
                   key={ci}
                   className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
                 >
-                  <FLabel>Paired Stat Box #{ci + 1}</FLabel>
+                  <div className="flex items-center justify-between">
+                    <FLabel>Paired Stat Box #{ci + 1}</FLabel>
+                    <button
+                      type="button"
+                      onClick={removeCell}
+                      className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                      title="Remove stat box"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   {pair.map((sub, si) => (
                     <div key={si} className="grid grid-cols-3 gap-2">
                       <TextInput
@@ -1193,6 +1451,12 @@ export function LgSectionForm({
                       </div>
                     </div>
                   ))}
+                  <CardStyleControl
+                    value={cell}
+                    advancedMode={advancedMode}
+                    title="Box Border & Text Styling"
+                    onChange={updateCell}
+                  />
                 </div>
               );
             }
@@ -1201,7 +1465,17 @@ export function LgSectionForm({
                 key={ci}
                 className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
               >
-                <FLabel>Stat Box #{ci + 1}</FLabel>
+                <div className="flex items-center justify-between">
+                  <FLabel>Stat Box #{ci + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={removeCell}
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                    title="Remove stat box"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   <TextInput
                     value={String(num(cell.value))}
@@ -1221,6 +1495,12 @@ export function LgSectionForm({
                     />
                   </div>
                 </div>
+                <CardStyleControl
+                  value={cell}
+                  advancedMode={advancedMode}
+                  title="Box Border & Text Styling"
+                  onChange={updateCell}
+                />
               </div>
             );
           })}
@@ -1238,6 +1518,29 @@ export function LgSectionForm({
               onChange={(v) => patch({ structureHeading: v })}
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Structure Cards ({cards.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  structureCards: [
+                    ...cards,
+                    {
+                      title: "New Section Card",
+                      icon: "/images/reports/introduction/exec-summary.svg",
+                      description: "",
+                      tags: [],
+                      pageType: "executive_summary",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Card
+            </button>
+          </div>
           {cards.map((card, ci) => {
             const updateCard = (nc: JsonObj) => {
               const n = [...cards];
@@ -1249,8 +1552,23 @@ export function LgSectionForm({
                 key={ci}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
               >
+                <div className="flex items-center justify-between">
+                  <FLabel>Card #{ci + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        structureCards: cards.filter((_, i) => i !== ci),
+                      })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                    title="Remove card"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div>
-                  <FLabel>Card #{ci + 1} Title</FLabel>
+                  <FLabel>Card Title</FLabel>
                   <TextInput
                     value={str(card.title)}
                     onChange={(v) => updateCard({ ...card, title: v })}
@@ -1292,6 +1610,12 @@ export function LgSectionForm({
                   advancedMode={advancedMode}
                   onChange={(pt) => updateCard({ ...card, pageType: pt })}
                 />
+                <CardStyleControl
+                  value={card}
+                  advancedMode={advancedMode}
+                  title="Card Border & Text Styling"
+                  onChange={updateCard}
+                />
               </div>
             );
           })}
@@ -1302,6 +1626,28 @@ export function LgSectionForm({
       const banners = arr<JsonObj>(content.featureBanners);
       return (
         <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <FLabel>Feature Banners ({banners.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  featureBanners: [
+                    ...banners,
+                    {
+                      title: "New Feature Banner",
+                      description: "",
+                      icon: "/images/reports/introduction/about-psa.svg",
+                      pageType: "about",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Banner
+            </button>
+          </div>
           {banners.map((b, bi) => {
             const updateB = (nb: JsonObj) => {
               const n = [...banners];
@@ -1313,6 +1659,21 @@ export function LgSectionForm({
                 key={bi}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
               >
+                <div className="flex items-center justify-between">
+                  <FLabel>Banner #{bi + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        featureBanners: banners.filter((_, i) => i !== bi),
+                      })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                    title="Remove banner"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div>
                   <FLabel>Banner Title</FLabel>
                   <TextInput
@@ -1339,6 +1700,12 @@ export function LgSectionForm({
                   pages={pages}
                   advancedMode={advancedMode}
                   onChange={(pt) => updateB({ ...b, pageType: pt })}
+                />
+                <CardStyleControl
+                  value={b}
+                  advancedMode={advancedMode}
+                  title="Banner Border & Text Styling"
+                  onChange={updateB}
                 />
               </div>
             );
@@ -1400,6 +1767,12 @@ export function LgSectionForm({
                 patch({ partnership: { ...partnership, text: v } })
               }
             />
+            <CardStyleControl
+              value={partnership}
+              advancedMode={advancedMode}
+              title="Partnership Box Border & Text Styling"
+              onChange={(nextP) => patch({ partnership: nextP })}
+            />
           </div>
         </div>
       );
@@ -1414,6 +1787,27 @@ export function LgSectionForm({
               onChange={(v) => patch({ sectionHeading: v })}
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Pillar Cards ({cards.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  cards: [
+                    ...cards,
+                    {
+                      title: "New Pillar Card",
+                      icon: "/images/reports/about/pillar-1.svg",
+                      text: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Card
+            </button>
+          </div>
           {cards.map((c, ci) => {
             const updateC = (nc: JsonObj) => {
               const n = [...cards];
@@ -1425,8 +1819,21 @@ export function LgSectionForm({
                 key={ci}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
               >
+                <div className="flex items-center justify-between">
+                  <FLabel>Card #{ci + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ cards: cards.filter((_, i) => i !== ci) })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                    title="Remove card"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div>
-                  <FLabel>Card #{ci + 1} Title</FLabel>
+                  <FLabel>Card Title</FLabel>
                   <TextInput
                     value={str(c.title)}
                     onChange={(v) => updateC({ ...c, title: v })}
@@ -1446,6 +1853,12 @@ export function LgSectionForm({
                     onChange={(v) => updateC({ ...c, text: v })}
                   />
                 </div>
+                <CardStyleControl
+                  value={c}
+                  advancedMode={advancedMode}
+                  title="Card Border & Text Styling"
+                  onChange={updateC}
+                />
               </div>
             );
           })}
@@ -1513,7 +1926,28 @@ export function LgSectionForm({
             addLabel="Add Paragraph"
           />
           <div className="space-y-3">
-            <FLabel>5 Methodology Steps</FLabel>
+            <div className="flex items-center justify-between">
+              <FLabel>Methodology Steps ({steps.length})</FLabel>
+              <button
+                type="button"
+                onClick={() =>
+                  patch({
+                    steps: [
+                      ...steps,
+                      {
+                        stepLabel: `STEP ${steps.length + 1}`,
+                        title: "New Step",
+                        subtitle: "",
+                        icon: "/images/reports/methodology/step-1.svg",
+                      },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Step
+              </button>
+            </div>
             {steps.map((s, si) => {
               const updateS = (ns: JsonObj) => {
                 const n = [...steps];
@@ -1525,6 +1959,19 @@ export function LgSectionForm({
                   key={si}
                   className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
                 >
+                  <div className="flex items-center justify-between">
+                    <FLabel>Step #{si + 1}</FLabel>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patch({ steps: steps.filter((_, i) => i !== si) })
+                      }
+                      className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                      title="Remove step"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <TextInput
                       value={str(s.stepLabel)}
@@ -1568,6 +2015,12 @@ export function LgSectionForm({
                     value={str(s.icon)}
                     advancedMode={advancedMode}
                     onChange={(url) => updateS({ ...s, icon: url })}
+                  />
+                  <CardStyleControl
+                    value={s}
+                    advancedMode={advancedMode}
+                    title="Step Card Styling"
+                    onChange={updateS}
                   />
                 </div>
               );
@@ -1632,29 +2085,75 @@ export function LgSectionForm({
               }
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Research Stat Cards ({arr<JsonObj>(research.stats).length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  researchSection: {
+                    ...research,
+                    stats: [...arr<JsonObj>(research.stats), { value: 0, label: "New Metric" }],
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Stat
+            </button>
+          </div>
           {arr<JsonObj>(research.stats).map((st, si) => (
             <div
               key={si}
-              className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] grid grid-cols-3 gap-2"
+              className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
             >
-              <TextInput
-                value={String(num(st.value))}
-                onChange={(v) => {
-                  const ns = [...arr<JsonObj>(research.stats)];
-                  ns[si] = { ...st, value: Number(v) || 0 };
-                  patch({ researchSection: { ...research, stats: ns } });
-                }}
-              />
-              <div className="col-span-2">
+              <div className="flex items-center justify-between">
+                <FLabel>Stat #{si + 1}</FLabel>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      researchSection: {
+                        ...research,
+                        stats: arr<JsonObj>(research.stats).filter((_, i) => i !== si),
+                      },
+                    })
+                  }
+                  className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
                 <TextInput
-                  value={str(st.label)}
+                  value={String(num(st.value))}
                   onChange={(v) => {
                     const ns = [...arr<JsonObj>(research.stats)];
-                    ns[si] = { ...st, label: v };
+                    ns[si] = { ...st, value: Number(v) || 0 };
                     patch({ researchSection: { ...research, stats: ns } });
                   }}
                 />
+                <div className="col-span-2">
+                  <TextInput
+                    value={str(st.label)}
+                    onChange={(v) => {
+                      const ns = [...arr<JsonObj>(research.stats)];
+                      ns[si] = { ...st, label: v };
+                      patch({ researchSection: { ...research, stats: ns } });
+                    }}
+                  />
+                </div>
               </div>
+              <CardStyleControl
+                value={st}
+                advancedMode={advancedMode}
+                title="Stat Card Styling"
+                onChange={(nextSt) => {
+                  const ns = [...arr<JsonObj>(research.stats)];
+                  ns[si] = nextSt;
+                  patch({ researchSection: { ...research, stats: ns } });
+                }}
+              />
             </div>
           ))}
           <div>
@@ -1681,19 +2180,52 @@ export function LgSectionForm({
               }
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Governance Stages ({arr<JsonObj>(gov.stages).length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  governanceSection: {
+                    ...gov,
+                    stages: [...arr<JsonObj>(gov.stages), { title: "New Stage", paragraphs: [""] }],
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Stage
+            </button>
+          </div>
           {arr<JsonObj>(gov.stages).map((st, si) => (
             <div
               key={si}
               className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
             >
-              <TextInput
-                value={str(st.title)}
-                onChange={(v) => {
-                  const ns = [...arr<JsonObj>(gov.stages)];
-                  ns[si] = { ...st, title: v };
-                  patch({ governanceSection: { ...gov, stages: ns } });
-                }}
-              />
+              <div className="flex items-center justify-between gap-2">
+                <TextInput
+                  value={str(st.title)}
+                  onChange={(v) => {
+                    const ns = [...arr<JsonObj>(gov.stages)];
+                    ns[si] = { ...st, title: v };
+                    patch({ governanceSection: { ...gov, stages: ns } });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      governanceSection: {
+                        ...gov,
+                        stages: arr<JsonObj>(gov.stages).filter((_, i) => i !== si),
+                      },
+                    })
+                  }
+                  className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <StringArrayField
                 label="Stage Paragraphs"
                 items={arr<string>(st.paragraphs)}
@@ -1704,6 +2236,16 @@ export function LgSectionForm({
                 }}
                 addLabel="Add Paragraph"
               />
+              <CardStyleControl
+                value={st}
+                advancedMode={advancedMode}
+                title="Stage Box Styling"
+                onChange={(nextSt) => {
+                  const ns = [...arr<JsonObj>(gov.stages)];
+                  ns[si] = nextSt;
+                  patch({ governanceSection: { ...gov, stages: ns } });
+                }}
+              />
             </div>
           ))}
         </div>
@@ -1712,6 +2254,27 @@ export function LgSectionForm({
     if (sectionId === "bottom_cards") {
       return (
         <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <FLabel>Bottom Cards ({bottomCards.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  bottomCards: [
+                    ...bottomCards,
+                    {
+                      title: "New Card",
+                      icon: "/images/reports/methodology/bottom-1.svg",
+                      text: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Card
+            </button>
+          </div>
           {bottomCards.map((bc, bi) => {
             const updateBc = (nbc: JsonObj) => {
               const n = [...bottomCards];
@@ -1723,6 +2286,20 @@ export function LgSectionForm({
                 key={bi}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
               >
+                <div className="flex items-center justify-between">
+                  <FLabel>Card #{bi + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        bottomCards: bottomCards.filter((_, i) => i !== bi),
+                      })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <TextInput
                   value={str(bc.title)}
                   onChange={(v) => updateBc({ ...bc, title: v })}
@@ -1737,6 +2314,12 @@ export function LgSectionForm({
                   rows={4}
                   value={str(bc.text)}
                   onChange={(v) => updateBc({ ...bc, text: v })}
+                />
+                <CardStyleControl
+                  value={bc}
+                  advancedMode={advancedMode}
+                  title="Card Border & Text Styling"
+                  onChange={updateBc}
                 />
               </div>
             );
@@ -1975,20 +2558,49 @@ export function LgSectionForm({
             />
           </div>
           <div className="space-y-2.5">
-            <FLabel>Bottom Supporting Section Pills</FLabel>
+            <div className="flex items-center justify-between">
+              <FLabel>Bottom Supporting Section Pills ({supportingLinks.length})</FLabel>
+              <button
+                type="button"
+                onClick={() =>
+                  patch({
+                    supportingLinks: [
+                      ...supportingLinks,
+                      { label: "New Section Link", pageType: "industry_overview" },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> Add Link
+              </button>
+            </div>
             {supportingLinks.map((lnk, li) => (
               <div
                 key={li}
                 className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
               >
-                <TextInput
-                  value={str(lnk.label)}
-                  onChange={(v) => {
-                    const n = [...supportingLinks];
-                    n[li] = { ...lnk, label: v };
-                    patch({ supportingLinks: n });
-                  }}
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(lnk.label)}
+                    onChange={(v) => {
+                      const n = [...supportingLinks];
+                      n[li] = { ...lnk, label: v };
+                      patch({ supportingLinks: n });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        supportingLinks: supportingLinks.filter((_, i) => i !== li),
+                      })
+                    }
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <FriendlyPageLinkSelect
                   label="Link Destination"
                   value={str(lnk.pageType)}
@@ -2042,6 +2654,30 @@ export function LgSectionForm({
       return (
         <div className="space-y-4">
           <SimpleRichTextTip />
+          <div className="flex items-center justify-between">
+            <FLabel>Key Drivers ({drivers.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  drivers: [
+                    ...drivers,
+                    {
+                      id: Date.now(),
+                      number: `DRIVER ${drivers.length + 1}`,
+                      shortTitle: "New Driver",
+                      shortDesc: "",
+                      fullTitle: "New Driver",
+                      fullDesc: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Driver
+            </button>
+          </div>
           {drivers.map((d, di) => {
             const updateD = (nd: JsonObj) => {
               const n = [...drivers];
@@ -2053,11 +2689,22 @@ export function LgSectionForm({
                 key={di}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
               >
-                <TextInput
-                  value={str(d.number)}
-                  onChange={(v) => updateD({ ...d, number: v })}
-                  placeholder="DRIVER 1"
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(d.number)}
+                    onChange={(v) => updateD({ ...d, number: v })}
+                    placeholder="DRIVER 1"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ drivers: drivers.filter((_, i) => i !== di) })
+                    }
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <TextInput
                   value={str(d.shortTitle)}
                   onChange={(v) => updateD({ ...d, shortTitle: v })}
@@ -2079,6 +2726,12 @@ export function LgSectionForm({
                   onChange={(v) => updateD({ ...d, fullDesc: v })}
                   placeholder="Full Explanation"
                 />
+                <CardStyleControl
+                  value={d}
+                  advancedMode={advancedMode}
+                  title="Driver Card Border & Text Styling"
+                  onChange={updateD}
+                />
               </div>
             );
           })}
@@ -2089,6 +2742,28 @@ export function LgSectionForm({
       return (
         <div className="space-y-4">
           <SimpleRichTextTip />
+          <div className="flex items-center justify-between">
+            <FLabel>Megatrends ({megatrends.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  megatrends: [
+                    ...megatrends,
+                    {
+                      id: `m-${Date.now()}`,
+                      title: "New Megatrend",
+                      icon: "/images/reports/drivers/megatrend-1.svg",
+                      desc: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Megatrend
+            </button>
+          </div>
           {megatrends.map((m, mi) => {
             const updateM = (nm: JsonObj) => {
               const n = [...megatrends];
@@ -2100,10 +2775,23 @@ export function LgSectionForm({
                 key={mi}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
               >
-                <TextInput
-                  value={str(m.title)}
-                  onChange={(v) => updateM({ ...m, title: v })}
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(m.title)}
+                    onChange={(v) => updateM({ ...m, title: v })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        megatrends: megatrends.filter((_, i) => i !== mi),
+                      })
+                    }
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <FriendlyImagePicker
                   label="Megatrend Icon"
                   value={str(m.icon)}
@@ -2114,6 +2802,12 @@ export function LgSectionForm({
                   rows={2}
                   value={str(m.desc)}
                   onChange={(v) => updateM({ ...m, desc: v })}
+                />
+                <CardStyleControl
+                  value={m}
+                  advancedMode={advancedMode}
+                  title="Megatrend Tile Border & Text Styling"
+                  onChange={updateM}
                 />
               </div>
             );
@@ -2167,6 +2861,28 @@ export function LgSectionForm({
     if (sectionId === "stats") {
       return (
         <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <FLabel>Stat Boxes ({stats.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  stats: [
+                    ...stats,
+                    {
+                      icon: "/images/reports/industry-overview/stat-1.svg",
+                      target: 0,
+                      suffix: "",
+                      description: "New metric description",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Stat Box
+            </button>
+          </div>
           {stats.map((st, si) => {
             const updateSt = (nst: JsonObj) => {
               const n = [...stats];
@@ -2178,7 +2894,18 @@ export function LgSectionForm({
                 key={si}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
               >
-                <FLabel>Stat Box #{si + 1}</FLabel>
+                <div className="flex items-center justify-between">
+                  <FLabel>Stat Box #{si + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ stats: stats.filter((_, i) => i !== si) })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <FriendlyImagePicker
                   label="Stat Icon"
                   value={str(st.icon)}
@@ -2236,6 +2963,12 @@ export function LgSectionForm({
                     />
                   </>
                 )}
+                <CardStyleControl
+                  value={st}
+                  advancedMode={advancedMode}
+                  title="Stat Box Border & Text Styling"
+                  onChange={updateSt}
+                />
               </div>
             );
           })}
@@ -2289,6 +3022,28 @@ export function LgSectionForm({
               onChange={(v) => patch({ datapointsLead: v })}
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Callout Cards ({callouts.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  callouts: [
+                    ...callouts,
+                    {
+                      title: "New Callout",
+                      description: "",
+                      buttonLabel: "Explore",
+                      targetPageType: "state_territory",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Callout
+            </button>
+          </div>
           {callouts.map((co, ci) => {
             const updateCo = (nco: JsonObj) => {
               const n = [...callouts];
@@ -2300,7 +3055,18 @@ export function LgSectionForm({
                 key={ci}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
               >
-                <FLabel>Callout Card #{ci + 1}</FLabel>
+                <div className="flex items-center justify-between">
+                  <FLabel>Callout Card #{ci + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ callouts: callouts.filter((_, i) => i !== ci) })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <TextInput
                   value={str(co.title)}
                   onChange={(v) => updateCo({ ...co, title: v })}
@@ -2321,6 +3087,12 @@ export function LgSectionForm({
                   pages={pages}
                   advancedMode={advancedMode}
                   onChange={(pt) => updateCo({ ...co, targetPageType: pt })}
+                />
+                <CardStyleControl
+                  value={co}
+                  advancedMode={advancedMode}
+                  title="Callout Card Border & Text Styling"
+                  onChange={updateCo}
                 />
               </div>
             );
@@ -2511,6 +3283,33 @@ export function LgSectionForm({
               }
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Asset Cards ({assetCards.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  assetSection: {
+                    ...assetSec,
+                    cards: [
+                      ...assetCards,
+                      {
+                        icon: "/images/reports/industry-profile/asset-1.svg",
+                        topLabel: "Total Value",
+                        prefix: "$",
+                        target: 0,
+                        suffix: "B",
+                        bottomLabel: "",
+                      },
+                    ],
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Asset Card
+            </button>
+          </div>
           {assetCards.map((ac, ai) => {
             const updateAc = (nac: JsonObj) => {
               const n = [...assetCards];
@@ -2522,7 +3321,23 @@ export function LgSectionForm({
                 key={ai}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
               >
-                <FLabel>Asset Card #{ai + 1}</FLabel>
+                <div className="flex items-center justify-between">
+                  <FLabel>Asset Card #{ai + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        assetSection: {
+                          ...assetSec,
+                          cards: assetCards.filter((_, i) => i !== ai),
+                        },
+                      })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <FriendlyImagePicker
                   label="Card Icon"
                   value={str(ac.icon)}
@@ -2557,6 +3372,12 @@ export function LgSectionForm({
                   value={str(ac.bottomLabel)}
                   onChange={(v) => updateAc({ ...ac, bottomLabel: v })}
                   placeholder="Bottom Text"
+                />
+                <CardStyleControl
+                  value={ac}
+                  advancedMode={advancedMode}
+                  title="Asset Card Border & Text Styling"
+                  onChange={updateAc}
                 />
               </div>
             );
@@ -2688,6 +3509,12 @@ export function LgSectionForm({
                   patch({ leftCard: { ...leftCard, paragraph: v } })
                 }
               />
+              <CardStyleControl
+                value={leftCard}
+                advancedMode={advancedMode}
+                title="Left Card Border & Text Styling"
+                onChange={(nextLc) => patch({ leftCard: nextLc })}
+              />
             </div>
           )}
           {topLeftCard && (
@@ -2706,6 +3533,31 @@ export function LgSectionForm({
                   patch({ topLeftCard: { ...topLeftCard, paragraph: v } })
                 }
               />
+              <CardStyleControl
+                value={topLeftCard}
+                advancedMode={advancedMode}
+                title="Top Left Card Styling"
+                onChange={(nextTl) => patch({ topLeftCard: nextTl })}
+              />
+            </div>
+          )}
+          {(content.leftCards !== undefined || leftCards.length > 0) && (
+            <div className="flex items-center justify-between">
+              <FLabel>Detail Cards ({leftCards.length})</FLabel>
+              <button
+                type="button"
+                onClick={() =>
+                  patch({
+                    leftCards: [
+                      ...leftCards,
+                      { title: "New Detail Card", paragraph: "" },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Detail Card
+              </button>
             </div>
           )}
           {leftCards.map((lc, li) => (
@@ -2713,7 +3565,18 @@ export function LgSectionForm({
               key={li}
               className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
             >
-              <FLabel>Detail Card #{li + 1}</FLabel>
+              <div className="flex items-center justify-between">
+                <FLabel>Detail Card #{li + 1}</FLabel>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({ leftCards: leftCards.filter((_, i) => i !== li) })
+                  }
+                  className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <TextInput
                 value={str(lc.title)}
                 onChange={(v) => {
@@ -2731,14 +3594,56 @@ export function LgSectionForm({
                   patch({ leftCards: n });
                 }}
               />
+              <CardStyleControl
+                value={lc}
+                advancedMode={advancedMode}
+                title="Card Border & Text Styling"
+                onChange={(nextLc) => {
+                  const n = [...leftCards];
+                  n[li] = nextLc;
+                  patch({ leftCards: n });
+                }}
+              />
             </div>
           ))}
+          {(content.bottomCards !== undefined || bottomCards.length > 0) && (
+            <div className="flex items-center justify-between">
+              <FLabel>Bottom Cards ({bottomCards.length})</FLabel>
+              <button
+                type="button"
+                onClick={() =>
+                  patch({
+                    bottomCards: [
+                      ...bottomCards,
+                      { title: "New Bottom Card", paragraph: "" },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Bottom Card
+              </button>
+            </div>
+          )}
           {bottomCards.map((bc, bi) => (
             <div
               key={bi}
               className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
             >
-              <FLabel>Bottom Card #{bi + 1}</FLabel>
+              <div className="flex items-center justify-between">
+                <FLabel>Bottom Card #{bi + 1}</FLabel>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      bottomCards: bottomCards.filter((_, i) => i !== bi),
+                    })
+                  }
+                  className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <TextInput
                 value={str(bc.title)}
                 onChange={(v) => {
@@ -2753,6 +3658,16 @@ export function LgSectionForm({
                 onChange={(v) => {
                   const n = [...bottomCards];
                   n[bi] = { ...bc, paragraph: v };
+                  patch({ bottomCards: n });
+                }}
+              />
+              <CardStyleControl
+                value={bc}
+                advancedMode={advancedMode}
+                title="Card Border & Text Styling"
+                onChange={(nextBc) => {
+                  const n = [...bottomCards];
+                  n[bi] = nextBc;
                   patch({ bottomCards: n });
                 }}
               />
@@ -2803,15 +3718,57 @@ export function LgSectionForm({
                     multiline={false}
                   />
                 )}
+                <CardStyleControl
+                  value={obj}
+                  advancedMode={advancedMode}
+                  title="Insight Card Border & Text Styling"
+                  onChange={(nextObj) => patch({ [k]: nextObj })}
+                />
               </div>
             );
           })()}
+          {(content.rightInsightCards !== undefined || rightInsights.length > 0) && (
+            <div className="flex items-center justify-between">
+              <FLabel>Industry Insight Boxes ({rightInsights.length})</FLabel>
+              <button
+                type="button"
+                onClick={() =>
+                  patch({
+                    rightInsightCards: [
+                      ...rightInsights,
+                      {
+                        title: "Industry Insight",
+                        icon: "/images/frame-7.svg",
+                        paragraph: "",
+                      },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Insight Box
+              </button>
+            </div>
+          )}
           {rightInsights.map((rc, ri) => (
             <div
               key={ri}
               className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
             >
-              <FLabel>Industry Insight Box #{ri + 1}</FLabel>
+              <div className="flex items-center justify-between">
+                <FLabel>Industry Insight Box #{ri + 1}</FLabel>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      rightInsightCards: rightInsights.filter((_, i) => i !== ri),
+                    })
+                  }
+                  className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <TextInput
                 value={str(rc.title)}
                 onChange={(v) => {
@@ -2839,6 +3796,16 @@ export function LgSectionForm({
                   patch({ rightInsightCards: n });
                 }}
               />
+              <CardStyleControl
+                value={rc}
+                advancedMode={advancedMode}
+                title="Insight Box Border & Text Styling"
+                onChange={(nextRc) => {
+                  const n = [...rightInsights];
+                  n[ri] = nextRc;
+                  patch({ rightInsightCards: n });
+                }}
+              />
             </div>
           ))}
           {sp && (
@@ -2856,19 +3823,63 @@ export function LgSectionForm({
                   patch({ shortagePanel: { ...sp, intro: v } })
                 }
               />
+              <CardStyleControl
+                value={sp}
+                advancedMode={advancedMode}
+                title="Shortage Panel Border & Text Styling"
+                onChange={(nextSp) => patch({ shortagePanel: nextSp })}
+              />
+              <div className="flex items-center justify-between">
+                <FLabel>State Shortage Cards ({arr<JsonObj>(sp.states).length})</FLabel>
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      shortagePanel: {
+                        ...sp,
+                        states: [
+                          ...arr<JsonObj>(sp.states),
+                          { name: "New State", items: [] },
+                        ],
+                      },
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Add State Box
+                </button>
+              </div>
               {arr<JsonObj>(sp.states).map((st, si) => (
                 <div
                   key={si}
                   className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
                 >
-                  <TextInput
-                    value={str(st.name)}
-                    onChange={(v) => {
-                      const ns = [...arr<JsonObj>(sp.states)];
-                      ns[si] = { ...st, name: v };
-                      patch({ shortagePanel: { ...sp, states: ns } });
-                    }}
-                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <TextInput
+                      value={str(st.name)}
+                      onChange={(v) => {
+                        const ns = [...arr<JsonObj>(sp.states)];
+                        ns[si] = { ...st, name: v };
+                        patch({ shortagePanel: { ...sp, states: ns } });
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patch({
+                          shortagePanel: {
+                            ...sp,
+                            states: arr<JsonObj>(sp.states).filter(
+                              (_, i) => i !== si
+                            ),
+                          },
+                        })
+                      }
+                      className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   <StringArrayField
                     label={`${str(st.name)} Occupations`}
                     items={arr<string>(st.items)}
@@ -2879,6 +3890,16 @@ export function LgSectionForm({
                     }}
                     addLabel="Add Occupation"
                     multiline={false}
+                  />
+                  <CardStyleControl
+                    value={st}
+                    advancedMode={advancedMode}
+                    title="State Box Border & Text Styling"
+                    onChange={(nextSt) => {
+                      const ns = [...arr<JsonObj>(sp.states)];
+                      ns[si] = nextSt;
+                      patch({ shortagePanel: { ...sp, states: ns } });
+                    }}
                   />
                 </div>
               ))}
@@ -2942,6 +3963,16 @@ export function LgSectionForm({
                             paragraph: v,
                           },
                         },
+                      })
+                    }
+                  />
+                  <CardStyleControl
+                    value={rs.insightCard as JsonObj}
+                    advancedMode={advancedMode}
+                    title="Embedded Insight Styling"
+                    onChange={(nextIc) =>
+                      patch({
+                        rightSection: { ...rs, insightCard: nextIc },
                       })
                     }
                   />
@@ -3064,6 +4095,27 @@ export function LgSectionForm({
             value={str(content.intro)}
             onChange={(v) => patch({ intro: v })}
           />
+          <div className="flex items-center justify-between">
+            <FLabel>Challenge Cards ({challengeCards.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  challengeCards: [
+                    ...challengeCards,
+                    {
+                      title: "New Challenge",
+                      icon: "/images/reports/strategies/challenge-1.svg",
+                      text: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Challenge
+            </button>
+          </div>
           {challengeCards.map((c, ci) => {
             const updateC = (nc: JsonObj) => {
               const n = [...challengeCards];
@@ -3075,7 +4127,20 @@ export function LgSectionForm({
                 key={ci}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
               >
-                <FLabel>Challenge Card #{ci + 1}</FLabel>
+                <div className="flex items-center justify-between">
+                  <FLabel>Challenge Card #{ci + 1}</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        challengeCards: challengeCards.filter((_, i) => i !== ci),
+                      })
+                    }
+                    className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <TextInput
                   value={str(c.title)}
                   onChange={(v) => updateC({ ...c, title: v })}
@@ -3090,6 +4155,12 @@ export function LgSectionForm({
                   rows={2}
                   value={str(c.text)}
                   onChange={(v) => updateC({ ...c, text: v })}
+                />
+                <CardStyleControl
+                  value={c}
+                  advancedMode={advancedMode}
+                  title="Challenge Card Styling"
+                  onChange={updateC}
                 />
               </div>
             );
@@ -3109,6 +4180,35 @@ export function LgSectionForm({
       const projects = arr<JsonObj>(content.projects);
       return (
         <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <FLabel>2025 Projects ({projects.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  projects: [
+                    ...projects,
+                    {
+                      badge: `PROJECT ${projects.length + 1}`,
+                      borderColor: projects.length % 2 === 0 ? "#9CAA54" : "#046D2A",
+                      title: "New 2025 Project",
+                      introParagraphs: [""],
+                      ministerialPriority: "",
+                      strategicPlan: "",
+                      driversIntro: "",
+                      driversBullets: [],
+                      nextSteps: "",
+                      ctaLabel: "Explore",
+                      ctaPageType: "industry_overview",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Project
+            </button>
+          </div>
           {projects.map((p, pi) => {
             const updateP = (np: JsonObj) => {
               const n = [...projects];
@@ -3120,10 +4220,21 @@ export function LgSectionForm({
                 key={pi}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3"
               >
-                <TextInput
-                  value={str(p.badge)}
-                  onChange={(v) => updateP({ ...p, badge: v })}
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(p.badge)}
+                    onChange={(v) => updateP({ ...p, badge: v })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ projects: projects.filter((_, i) => i !== pi) })
+                    }
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <FriendlyColorPresetPicker
                   label="Top Accent Colour"
                   value={str(p.borderColor, pi === 0 ? "#9CAA54" : "#046D2A")}
@@ -3191,6 +4302,12 @@ export function LgSectionForm({
                   pages={pages}
                   advancedMode={advancedMode}
                   onChange={(pt) => updateP({ ...p, ctaPageType: pt })}
+                />
+                <CardStyleControl
+                  value={p}
+                  advancedMode={advancedMode}
+                  title="Project Card Border & Text Styling"
+                  onChange={updateP}
                 />
               </div>
             );
@@ -3318,19 +4435,53 @@ export function LgSectionForm({
                   value={str(it.description)}
                   onChange={(v) => updateIt({ ...it, description: v })}
                 />
+                <div className="flex items-center justify-between pt-1">
+                  <FLabel>Impact Items ({arr<JsonObj>(it.impactItems).length})</FLabel>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateIt({
+                        ...it,
+                        impactItems: [
+                          ...arr<JsonObj>(it.impactItems),
+                          { title: "New Impact Area", description: "" },
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#B2DB79] text-[#416102] text-[11px] font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add Impact
+                  </button>
+                </div>
                 {arr<JsonObj>(it.impactItems).map((imp, imi) => (
                   <div
                     key={imi}
                     className="p-2.5 rounded-lg bg-white border border-[#E5E8DA] space-y-1.5"
                   >
-                    <TextInput
-                      value={str(imp.title)}
-                      onChange={(v) => {
-                        const ni = [...arr<JsonObj>(it.impactItems)];
-                        ni[imi] = { ...imp, title: v };
-                        updateIt({ ...it, impactItems: ni });
-                      }}
-                    />
+                    <div className="flex items-center justify-between gap-1.5">
+                      <TextInput
+                        value={str(imp.title)}
+                        onChange={(v) => {
+                          const ni = [...arr<JsonObj>(it.impactItems)];
+                          ni[imi] = { ...imp, title: v };
+                          updateIt({ ...it, impactItems: ni });
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateIt({
+                            ...it,
+                            impactItems: arr<JsonObj>(it.impactItems).filter(
+                              (_, x) => x !== imi
+                            ),
+                          })
+                        }
+                        className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <TextArea
                       rows={2}
                       value={str(imp.description)}
@@ -3340,8 +4491,24 @@ export function LgSectionForm({
                         updateIt({ ...it, impactItems: ni });
                       }}
                     />
+                    <CardStyleControl
+                      value={imp}
+                      advancedMode={advancedMode}
+                      title="Impact Card Styling"
+                      onChange={(nextImp) => {
+                        const ni = [...arr<JsonObj>(it.impactItems)];
+                        ni[imi] = nextImp;
+                        updateIt({ ...it, impactItems: ni });
+                      }}
+                    />
                   </div>
                 ))}
+                <CardStyleControl
+                  value={it}
+                  advancedMode={advancedMode}
+                  title="Strategy Item Styling"
+                  onChange={updateIt}
+                />
               </div>
             );
           })}
@@ -3472,6 +4639,12 @@ export function LgSectionForm({
                   onChange={(v) => updateIt({ ...it, impactDescription: v })}
                   placeholder="How this informs PSA's work"
                 />
+                <CardStyleControl
+                  value={it}
+                  advancedMode={advancedMode}
+                  title="Initiative Item Styling"
+                  onChange={updateIt}
+                />
               </div>
             );
           })}
@@ -3525,6 +4698,29 @@ export function LgSectionForm({
       const cards = arr<JsonObj>(content.cards);
       return (
         <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <FLabel>Line of Inquiry Cards ({cards.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  cards: [
+                    ...cards,
+                    {
+                      eyebrow: `LINE OF INQUIRY ${cards.length + 1}`,
+                      icon: "/images/reports/looking-forward/inquiry-1.svg",
+                      borderColor: cards.length < 2 ? "#9CAA54" : "#046D2A",
+                      title: "New Line of Inquiry",
+                      description: "",
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Card
+            </button>
+          </div>
           {cards.map((c, ci) => {
             const updateC = (nc: JsonObj) => {
               const n = [...cards];
@@ -3536,10 +4732,21 @@ export function LgSectionForm({
                 key={ci}
                 className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2.5"
               >
-                <TextInput
-                  value={str(c.eyebrow)}
-                  onChange={(v) => updateC({ ...c, eyebrow: v })}
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <TextInput
+                    value={str(c.eyebrow)}
+                    onChange={(v) => updateC({ ...c, eyebrow: v })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ cards: cards.filter((_, i) => i !== ci) })
+                    }
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <FriendlyImagePicker
                   label="Card Icon"
                   value={str(c.icon)}
@@ -3564,6 +4771,12 @@ export function LgSectionForm({
                     onChange={(v) => updateC({ ...c, description: v })}
                   />
                 )}
+                <CardStyleControl
+                  value={c}
+                  advancedMode={advancedMode}
+                  title="Card Border & Text Styling"
+                  onChange={updateC}
+                />
               </div>
             );
           })}
@@ -3675,20 +4888,50 @@ export function LgSectionForm({
               onChange={(v) => patch({ previousHeading: v })}
             />
           </div>
+          <div className="flex items-center justify-between">
+            <FLabel>Previous Report Links ({prev.length})</FLabel>
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  previousReports: [
+                    ...prev,
+                    { year: "2025", title: "New Report PDF", url: "#" },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Report Link
+            </button>
+          </div>
           {prev.map((pr, pi) => (
             <div
               key={pi}
               className="p-3 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-2"
             >
-              <TextInput
-                value={str(pr.year)}
-                onChange={(v) => {
-                  const n = [...prev];
-                  n[pi] = { ...pr, year: v };
-                  patch({ previousReports: n });
-                }}
-                placeholder="Year"
-              />
+              <div className="flex items-center justify-between gap-2">
+                <TextInput
+                  value={str(pr.year)}
+                  onChange={(v) => {
+                    const n = [...prev];
+                    n[pi] = { ...pr, year: v };
+                    patch({ previousReports: n });
+                  }}
+                  placeholder="Year"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      previousReports: prev.filter((_, i) => i !== pi),
+                    })
+                  }
+                  className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <TextInput
                 value={str(pr.title)}
                 onChange={(v) => {
@@ -3706,6 +4949,16 @@ export function LgSectionForm({
                   patch({ previousReports: n });
                 }}
                 placeholder="PDF Link"
+              />
+              <CardStyleControl
+                value={pr}
+                advancedMode={advancedMode}
+                title="Link Card Styling"
+                onChange={(nextPr) => {
+                  const n = [...prev];
+                  n[pi] = nextPr;
+                  patch({ previousReports: n });
+                }}
               />
             </div>
           ))}

@@ -15,6 +15,13 @@ import AnimatedCounter from "@/components/common/AnimatedCounter";
 import AustraliaInteractiveMap from "@/components/common/AustraliaInteractiveMap";
 import { useReportReader } from "@/components/reports/useReportReader";
 import { EditableBlock, useVisualEdit } from "@/components/cms/VisualEditContext";
+import {
+  getSectionStyleObj,
+  mergeStyleProps,
+  getLgBorderStyle,
+  getLgHeadingStyle,
+  getLgTextStyle,
+} from "@/lib/lgStyleHelpers";
 import type { CmsFootnote, PublicReportPageResponse } from "@/lib/cmsApi";
 
 type JsonObj = Record<string, unknown>;
@@ -272,6 +279,11 @@ function LgIntroductionCmsView({
   const structureCards = arr<JsonObj>(content.structureCards);
   const featureBanners = arr<JsonObj>(content.featureBanners);
 
+  const heroSecStyle = getSectionStyleObj(content, "hero");
+  const glanceSecStyle = getSectionStyleObj(content, "glance");
+  const structureSecStyle = getSectionStyleObj(content, "structure");
+  const bannersSecStyle = getSectionStyleObj(content, "banners");
+
   return (
     <div className="space-y-5">
       <div className="bg-white border border-gray200 rounded-2xl p-6 flex flex-col lg:flex-row items-start gap-8 lg:gap-8 xl:gap-[100px]">
@@ -280,13 +292,19 @@ function LgIntroductionCmsView({
           label="Hero & Buttons"
           className="flex-1 flex flex-col justify-between"
         >
-          <div className="flex-1 flex flex-col justify-between space-y-6">
+          <div
+            className="flex-1 flex flex-col justify-between space-y-6 rounded-xl"
+            style={getLgBorderStyle(heroSecStyle, "all")}
+          >
             <div className="space-y-4">
               <div className="animate-slide-up space-y-2">
                 <span className="text-xs font-semibold text-notes uppercase block">
                   {str(content.eyebrow, "INTRODUCTION")}
                 </span>
-                <h1 className="text-3xl font-bold leading-tight text-gray800 sm:text-4xl">
+                <h1
+                  className="text-3xl font-bold leading-tight text-gray800 sm:text-4xl"
+                  style={getLgHeadingStyle(heroSecStyle)}
+                >
                   <span className="lg:block">
                     {str(content.titleLine1, `${data.report.year} Local Government`)}
                   </span>{" "}
@@ -302,6 +320,7 @@ function LgIntroductionCmsView({
                     className={`${
                       idx === 0 ? "text-sm" : "text-xs sm:text-sm"
                     } text-gray600 leading-relaxed font-normal`}
+                    style={getLgTextStyle(heroSecStyle)}
                   >
                     <LgRichInline text={p} />
                   </p>
@@ -357,29 +376,43 @@ function LgIntroductionCmsView({
           label="At A Glance Stats"
           className="w-full lg:w-[360px] xl:w-[444px] lg:shrink-0 self-start"
         >
-          <div className="w-full bg-[#F5F5F5] border border-gray200/80 rounded-2xl p-5 space-y-4 animate-zoom-in">
+          <div
+            className="w-full bg-[#F5F5F5] border border-gray200/80 rounded-2xl p-5 space-y-4 animate-zoom-in"
+            style={getLgBorderStyle(glanceSecStyle, "all")}
+          >
             <div>
-              <span className="text-xs font-semibold text-notes uppercase mb-4 block">
+              <span
+                className="text-xs font-semibold text-notes uppercase mb-4 block"
+                style={getLgHeadingStyle(glanceSecStyle)}
+              >
                 {str(content.glanceTitle, "THIS REPORT AT A GLANCE")}
               </span>
               <div className="grid grid-cols-2 gap-3">
                 {glanceCells.map((cell, ci) => {
                   const pair = arr<JsonObj>(cell.pair);
+                  const cStyle = mergeStyleProps(glanceSecStyle, cell);
                   if (pair.length > 0) {
                     return (
                       <div
                         key={ci}
+                        style={getLgBorderStyle(cStyle, "all")}
                         className="bg-white rounded-xl p-4 border border-gray200/60 flex items-start justify-between gap-4 transition-all duration-300 hover:shadow-xs"
                       >
                         {pair.map((sub, si) => (
                           <div key={si} className="flex flex-col items-start">
-                            <span className="text-2xl font-bold text-[#8AC900]">
+                            <span
+                              className="text-2xl font-bold text-[#8AC900]"
+                              style={getLgHeadingStyle(cStyle)}
+                            >
                               <AnimatedCounter
                                 target={num(sub.value)}
                                 formatNumber={bool(sub.formatNumber)}
                               />
                             </span>
-                            <span className="text-xs font-semibold text-gray600 mt-2 leading-tight">
+                            <span
+                              className="text-xs font-semibold text-gray600 mt-2 leading-tight"
+                              style={getLgTextStyle(cStyle)}
+                            >
                               <LgRichInline text={str(sub.label)} />
                             </span>
                           </div>
@@ -390,15 +423,22 @@ function LgIntroductionCmsView({
                   return (
                     <div
                       key={ci}
+                      style={getLgBorderStyle(cStyle, "all")}
                       className="bg-white rounded-xl p-4 border border-gray200/60 flex flex-col items-start justify-start transition-all duration-300 hover:shadow-xs"
                     >
-                      <span className="text-2xl font-bold text-[#8AC900]">
+                      <span
+                        className="text-2xl font-bold text-[#8AC900]"
+                        style={getLgHeadingStyle(cStyle)}
+                      >
                         <AnimatedCounter
                           target={num(cell.value)}
                           formatNumber={bool(cell.formatNumber)}
                         />
                       </span>
-                      <span className="text-xs font-semibold text-gray600 mt-2 leading-tight">
+                      <span
+                        className="text-xs font-semibold text-gray600 mt-2 leading-tight"
+                        style={getLgTextStyle(cStyle)}
+                      >
                         <LgRichInline text={str(cell.label)} />
                       </span>
                     </div>
@@ -416,6 +456,7 @@ function LgIntroductionCmsView({
             className={`text-xl sm:text-2xl font-bold text-gray800 border-b border-gray200 pb-3 ${
               isStructureVisible ? "animate-slide-up" : "opacity-0"
             }`}
+            style={getLgHeadingStyle(structureSecStyle)}
           >
             {str(
               content.structureHeading,
@@ -427,14 +468,16 @@ function LgIntroductionCmsView({
             {structureCards.map((section, index) => {
               const target = str(section.pageType, "executive_summary");
               const tags = arr<string>(section.tags);
+              const cStyle = mergeStyleProps(structureSecStyle, section);
               return (
                 <div
                   key={index}
-                  style={
-                    isStructureVisible
+                  style={{
+                    ...(isStructureVisible
                       ? { animationDelay: `${index * 0.12 + 0.1}s` }
-                      : undefined
-                  }
+                      : {}),
+                    ...getLgBorderStyle(cStyle, "top"),
+                  }}
                   onClick={() => onNavigate(target)}
                   className={`bg-white rounded-2xl border border-gray200 border-t-12 border-t-lg-dark p-6 flex flex-col justify-between space-y-6 cursor-pointer transition-all duration-200 hover:border-2 hover:border-[#728C28] ${
                     isStructureVisible
@@ -444,7 +487,10 @@ function LgIntroductionCmsView({
                 >
                   <div className="flex items-start justify-between gap-5">
                     <div className="flex-1 space-y-3">
-                      <h3 className="text-xl font-bold text-gray800 leading-snug mt-1">
+                      <h3
+                        className="text-xl font-bold text-gray800 leading-snug mt-1"
+                        style={getLgHeadingStyle(cStyle)}
+                      >
                         {str(section.title)}
                       </h3>
                       {str(section.subtitle) && (
@@ -452,7 +498,10 @@ function LgIntroductionCmsView({
                           {str(section.subtitle)}
                         </p>
                       )}
-                      <p className="text-xs text-gray600 leading-relaxed">
+                      <p
+                        className="text-xs text-gray600 leading-relaxed"
+                        style={getLgTextStyle(cStyle)}
+                      >
                         {str(section.description)}
                       </p>
                       {tags.length > 0 && (
@@ -499,32 +548,46 @@ function LgIntroductionCmsView({
 
       <EditableBlock sectionId="banners" label="About & Methodology Banners">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {featureBanners.map((b, bi) => (
-            <div
-              key={bi}
-              data-report-surface="neutral"
-              className="bg-[#F0F5DF] border border-gray200 rounded-2xl p-5 flex items-center justify-between gap-4"
-            >
-              <div className="flex items-center gap-4">
-                <img
-                  src={str(b.icon, "/images/reports/introduction/About.svg")}
-                  alt={str(b.title)}
-                  className="w-12 h-12 shrink-0 object-contain"
-                />
-                <div className="flex flex-col gap-2">
-                  <h4 className="font-bold text-sm text-gray800">{str(b.title)}</h4>
-                  <p className="text-xs text-gray600">{str(b.description)}</p>
-                </div>
-              </div>
-              <button
-                data-report-action="primary"
-                onClick={() => onNavigate(str(b.pageType, "about"))}
-                className="bg-[#8AC900] hover:bg-[#77A60D] text-[#252D02] font-bold text-xs px-4 py-2 rounded-full flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+          {featureBanners.map((b, bi) => {
+            const cStyle = mergeStyleProps(bannersSecStyle, b);
+            return (
+              <div
+                key={bi}
+                data-report-surface="neutral"
+                style={getLgBorderStyle(cStyle, "all")}
+                className="bg-[#F0F5DF] border border-gray200 rounded-2xl p-5 flex items-center justify-between gap-4"
               >
-                View <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+                <div className="flex items-center gap-4">
+                  <img
+                    src={str(b.icon, "/images/reports/introduction/About.svg")}
+                    alt={str(b.title)}
+                    className="w-12 h-12 shrink-0 object-contain"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <h4
+                      className="font-bold text-sm text-gray800"
+                      style={getLgHeadingStyle(cStyle)}
+                    >
+                      {str(b.title)}
+                    </h4>
+                    <p
+                      className="text-xs text-gray600"
+                      style={getLgTextStyle(cStyle)}
+                    >
+                      {str(b.description)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  data-report-action="primary"
+                  onClick={() => onNavigate(str(b.pageType, "about"))}
+                  className="bg-[#8AC900] hover:bg-[#77A60D] text-[#252D02] font-bold text-xs px-4 py-2 rounded-full flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                >
+                  View <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       </EditableBlock>
     </div>
@@ -563,10 +626,21 @@ function LgAboutCmsView({
   const commitment = (content.commitment || {}) as JsonObj;
   const footnotes = data.page.footnotes || [];
 
+  const heroSecStyle = getSectionStyleObj(content, "hero");
+  const partnershipStyle = mergeStyleProps(heroSecStyle, partnership);
+  const cardsSecStyle = getSectionStyleObj(content, "cards");
+  const commitmentStyle = mergeStyleProps(
+    getSectionStyleObj(content, "commitment"),
+    commitment
+  );
+
   return (
     <div className="space-y-8">
       <EditableBlock sectionId="hero" label="About Hero & Partnership">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 relative overflow-hidden space-y-6">
+        <div
+          className="bg-white border border-gray200 rounded-2xl p-6 relative overflow-hidden space-y-6"
+          style={getLgBorderStyle(heroSecStyle, "all")}
+        >
           <img
             src={str(content.waveImage, "/images/wave-right.png")}
             alt=""
@@ -574,15 +648,24 @@ function LgAboutCmsView({
           />
 
           <div className="relative z-10 max-w-3xl space-y-4">
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray800 animate-slide-up">
+            <h1
+              className="text-3xl sm:text-4xl font-bold text-gray800 animate-slide-up"
+              style={getLgHeadingStyle(heroSecStyle)}
+            >
               {str(content.title, "About Public Skills Australia")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay">
+            <p
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay"
+              style={getLgTextStyle(heroSecStyle)}
+            >
               <LgRichInline text={str(content.intro)} />
             </p>
           </div>
 
-          <div className="relative z-10 border border-gray200 rounded-2xl p-5 max-w-2xl flex items-start gap-4">
+          <div
+            className="relative z-10 border border-gray200 rounded-2xl p-5 max-w-2xl flex items-start gap-4"
+            style={getLgBorderStyle(partnershipStyle, "all")}
+          >
             <img
               src={str(
                 partnership.icon,
@@ -592,10 +675,16 @@ function LgAboutCmsView({
               className="w-16 h-16 shrink-0 object-contain animate-zoom-in"
             />
             <div className="space-y-1">
-              <h3 className="font-bold text-sm text-gray800">
+              <h3
+                className="font-bold text-sm text-gray800"
+                style={getLgHeadingStyle(partnershipStyle)}
+              >
                 {str(partnership.title, "Working in partnership")}
               </h3>
-              <p className="text-xs text-gray600 leading-relaxed">
+              <p
+                className="text-xs text-gray600 leading-relaxed"
+                style={getLgTextStyle(partnershipStyle)}
+              >
                 <LgRichInline text={str(partnership.text)} />
               </p>
             </div>
@@ -610,58 +699,78 @@ function LgAboutCmsView({
               className={`text-xl sm:text-2xl font-bold text-gray800 ${
                 isUndertakesVisible ? "animate-slide-up" : "opacity-0"
               }`}
+              style={getLgHeadingStyle(cardsSecStyle)}
             >
               {str(content.sectionHeading, "Public Skills Australia:")}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {cards.map((card, idx) => (
-              <div
-                key={idx}
-                style={
-                  isUndertakesVisible
-                    ? { animationDelay: `${0.1 + idx * 0.12}s` }
-                    : undefined
-                }
-                className={`bg-white rounded-2xl border border-gray200 p-6 space-y-4 flex flex-col justify-between cursor-pointer group relative transition-all duration-600 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-lg-dark hover:shadow-xl hover:-translate-y-2 hover:scale-[1.02] ${
-                  isUndertakesVisible
-                    ? "animate-card-entrance"
-                    : "opacity-0 translate-y-6"
-                }`}
-              >
-                <div className="space-y-5">
-                  <img
-                    src={str(card.icon, "/images/reports/about/Workforce.svg")}
-                    alt={str(card.title)}
-                    className="w-16 h-16 shrink-0 object-contain group-hover:scale-110 transition-transform duration-600 ease-[cubic-bezier(0.25,1,0.5,1)]"
-                  />
-                  <h3 className="font-bold text-base text-gray800 group-hover:text-lg-dark transition-colors duration-500 leading-snug">
-                    {str(card.title)}
-                  </h3>
-                  <p className="text-xs text-gray600 leading-relaxed">
-                    <LgRichInline text={str(card.text)} />
-                  </p>
+            {cards.map((card, idx) => {
+              const cStyle = mergeStyleProps(cardsSecStyle, card);
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    ...(isUndertakesVisible
+                      ? { animationDelay: `${0.1 + idx * 0.12}s` }
+                      : {}),
+                    ...getLgBorderStyle(cStyle, "all"),
+                  }}
+                  className={`bg-white rounded-2xl border border-gray200 p-6 space-y-4 flex flex-col justify-between cursor-pointer group relative transition-all duration-600 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-lg-dark hover:shadow-xl hover:-translate-y-2 hover:scale-[1.02] ${
+                    isUndertakesVisible
+                      ? "animate-card-entrance"
+                      : "opacity-0 translate-y-6"
+                  }`}
+                >
+                  <div className="space-y-5">
+                    <img
+                      src={str(card.icon, "/images/reports/about/Workforce.svg")}
+                      alt={str(card.title)}
+                      className="w-16 h-16 shrink-0 object-contain group-hover:scale-110 transition-transform duration-600 ease-[cubic-bezier(0.25,1,0.5,1)]"
+                    />
+                    <h3
+                      className="font-bold text-base text-gray800 group-hover:text-lg-dark transition-colors duration-500 leading-snug"
+                      style={getLgHeadingStyle(cStyle)}
+                    >
+                      {str(card.title)}
+                    </h3>
+                    <p
+                      className="text-xs text-gray600 leading-relaxed"
+                      style={getLgTextStyle(cStyle)}
+                    >
+                      <LgRichInline text={str(card.text)} />
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </EditableBlock>
 
       <div className="space-y-4">
         <EditableBlock sectionId="commitment" label="Our Commitment Box">
-          <div className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start gap-5">
+          <div
+            className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start gap-5"
+            style={getLgBorderStyle(commitmentStyle, "all")}
+          >
             <img
               src={str(commitment.icon, "/images/reports/about/Commitment.svg")}
               alt={str(commitment.title, "Our commitment")}
               className="w-16 h-16 shrink-0 object-contain"
             />
             <div className="space-y-2 flex-1">
-              <h3 className="font-bold text-base text-gray800">
+              <h3
+                className="font-bold text-base text-gray800"
+                style={getLgHeadingStyle(commitmentStyle)}
+              >
                 {str(commitment.title, "Our commitment")}
               </h3>
-              <p className="text-sm text-gray600 leading-relaxed w-full xl:w-2/3">
+              <p
+                className="text-sm text-gray600 leading-relaxed w-full xl:w-2/3"
+                style={getLgTextStyle(commitmentStyle)}
+              >
                 <LgRichInline text={str(commitment.text)} />
               </p>
             </div>
@@ -738,37 +847,62 @@ function LgMethodologyCmsView({
   const bottomCards = arr<JsonObj>(content.bottomCards);
   const footnotes = data.page.footnotes || [];
 
-  const renderStep = (s: JsonObj, idx: number) => (
-    <div
-      key={idx}
-      style={{ animationDelay: `${0.1 + idx * 0.1}s` }}
-      className="animate-card-entrance border border-gray200 rounded-xl p-3.5 bg-white space-y-5"
-    >
-      <span className="text-xs font-bold text-[#8AC900] uppercase block">
-        {str(s.stepLabel, `STEP ${idx + 1}`)}
-      </span>
-      <div className="flex items-center gap-2">
-        <img
-          src={str(s.icon, "/images/reports/methodology/Data-sources.svg")}
-          alt={str(s.title)}
-          className="w-12 h-12 shrink-0 object-contain animate-zoom-in"
-        />
-        <div>
-          <h4 className="font-bold text-xs text-gray800 mb-1">{str(s.title)}</h4>
-          {typeof s.count === "number" ? (
-            <p className="text-xs text-gray600 font-medium">
-              <span className="font-bold text-[#8AC900]">
-                <AnimatedCounter target={s.count} />
-              </span>{" "}
-              {str(s.suffixText)}
-            </p>
-          ) : (
-            <p className="text-xs text-gray600 font-medium">{str(s.subtitle)}</p>
-          )}
+  const heroSecStyle = getSectionStyleObj(content, "hero");
+  const repsSecStyle = getSectionStyleObj(content, "representatives");
+  const researchSecStyle = getSectionStyleObj(content, "research");
+  const govSecStyle = getSectionStyleObj(content, "governance");
+  const bottomSecStyle = getSectionStyleObj(content, "bottom_cards");
+
+  const renderStep = (s: JsonObj, idx: number) => {
+    const cStyle = mergeStyleProps(heroSecStyle, s);
+    return (
+      <div
+        key={idx}
+        style={{
+          animationDelay: `${0.1 + idx * 0.1}s`,
+          ...getLgBorderStyle(cStyle, "all"),
+        }}
+        className="animate-card-entrance border border-gray200 rounded-xl p-3.5 bg-white space-y-5"
+      >
+        <span className="text-xs font-bold text-[#8AC900] uppercase block">
+          {str(s.stepLabel, `STEP ${idx + 1}`)}
+        </span>
+        <div className="flex items-center gap-2">
+          <img
+            src={str(s.icon, "/images/reports/methodology/Data-sources.svg")}
+            alt={str(s.title)}
+            className="w-12 h-12 shrink-0 object-contain animate-zoom-in"
+          />
+          <div>
+            <h4
+              className="font-bold text-xs text-gray800 mb-1"
+              style={getLgHeadingStyle(cStyle)}
+            >
+              {str(s.title)}
+            </h4>
+            {typeof s.count === "number" ? (
+              <p
+                className="text-xs text-gray600 font-medium"
+                style={getLgTextStyle(cStyle)}
+              >
+                <span className="font-bold text-[#8AC900]">
+                  <AnimatedCounter target={s.count} />
+                </span>{" "}
+                {str(s.suffixText)}
+              </p>
+            ) : (
+              <p
+                className="text-xs text-gray600 font-medium"
+                style={getLgTextStyle(cStyle)}
+              >
+                {str(s.subtitle)}
+              </p>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-8">
@@ -780,7 +914,10 @@ function LgMethodologyCmsView({
         >
           <div className="flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <h1 className="text-3xl sm:text-4xl font-bold text-gray800 animate-slide-up">
+              <h1
+                className="text-3xl sm:text-4xl font-bold text-gray800 animate-slide-up"
+                style={getLgHeadingStyle(heroSecStyle)}
+              >
                 {str(content.title, "Methodology")}
               </h1>
               <div className="space-y-3 animate-slide-up-delay">
@@ -790,6 +927,7 @@ function LgMethodologyCmsView({
                     className={`text-xs sm:text-sm text-gray600 leading-relaxed font-normal ${
                       idx === 0 ? "font-medium" : ""
                     }`}
+                    style={getLgTextStyle(heroSecStyle)}
                   >
                     <LgRichInline text={p} boldClassName="text-lg-dark" />
                   </p>
@@ -817,11 +955,15 @@ function LgMethodologyCmsView({
         >
           <div
             data-report-surface="neutral"
+            style={getLgBorderStyle(repsSecStyle, "all")}
             className="h-full bg-[#F0F5DF] border border-gray200 rounded-2xl p-5 flex flex-col justify-between space-y-4"
           >
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-4">
-                <h3 className="font-bold text-xl text-gray800 leading-snug w-1/2">
+                <h3
+                  className="font-bold text-xl text-gray800 leading-snug w-1/2"
+                  style={getLgHeadingStyle(repsSecStyle)}
+                >
                   {str(repsCard.title, "Key industry-sector representatives")}
                 </h3>
                 <img
@@ -834,7 +976,10 @@ function LgMethodologyCmsView({
                 />
               </div>
 
-              <p className="text-sm font-medium text-gray600 leading-relaxed">
+              <p
+                className="text-sm font-medium text-gray600 leading-relaxed"
+                style={getLgTextStyle(repsSecStyle)}
+              >
                 {str(repsCard.intro)}
               </p>
 
@@ -857,43 +1002,60 @@ function LgMethodologyCmsView({
       <EditableBlock sectionId="research" label="Council Engagement Stats">
         <div
           ref={researchRef}
+          style={getLgBorderStyle(researchSecStyle, "all")}
           className="bg-white border border-gray200 rounded-2xl p-6 space-y-6"
         >
-          <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-medium">
+          <p
+            className="text-xs sm:text-sm text-gray600 leading-relaxed font-medium"
+            style={getLgTextStyle(researchSecStyle)}
+          >
             <LgRichInline text={str(research.paragraph)} />
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {arr<JsonObj>(research.stats).map((st, idx) => (
-              <div
-                key={idx}
-                data-report-surface="neutral"
-                style={
-                  isResearchVisible
-                    ? { animationDelay: `${0.1 + idx * 0.12}s` }
-                    : undefined
-                }
-                className={`bg-[#F0F5DF] border border-gray200 rounded-xl p-4 flex items-center gap-3 ${
-                  isResearchVisible
-                    ? "animate-card-entrance"
-                    : "opacity-0 translate-y-6"
-                }`}
-              >
-                <span className="text-3xl font-bold text-gray800">
-                  <AnimatedCounter target={num(st.value)} />
-                </span>
-                <span className="text-sm font-semibold text-gray600 leading-tight">
-                  <LgRichInline
-                    text={str(st.label)}
-                    footnoteHrefPrefix="#methodology-footnote-"
-                  />
-                </span>
-              </div>
-            ))}
+            {arr<JsonObj>(research.stats).map((st, idx) => {
+              const cStyle = mergeStyleProps(researchSecStyle, st);
+              return (
+                <div
+                  key={idx}
+                  data-report-surface="neutral"
+                  style={{
+                    ...(isResearchVisible
+                      ? { animationDelay: `${0.1 + idx * 0.12}s` }
+                      : {}),
+                    ...getLgBorderStyle(cStyle, "all"),
+                  }}
+                  className={`bg-[#F0F5DF] border border-gray200 rounded-xl p-4 flex items-center gap-3 ${
+                    isResearchVisible
+                      ? "animate-card-entrance"
+                      : "opacity-0 translate-y-6"
+                  }`}
+                >
+                  <span
+                    className="text-3xl font-bold text-gray800"
+                    style={getLgHeadingStyle(cStyle)}
+                  >
+                    <AnimatedCounter target={num(st.value)} />
+                  </span>
+                  <span
+                    className="text-sm font-semibold text-gray600 leading-tight"
+                    style={getLgTextStyle(cStyle)}
+                  >
+                    <LgRichInline
+                      text={str(st.label)}
+                      footnoteHrefPrefix="#methodology-footnote-"
+                    />
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-2">
-            <p className="text-sm text-gray600 font-medium">
+            <p
+              className="text-sm text-gray600 font-medium"
+              style={getLgTextStyle(researchSecStyle)}
+            >
               {str(research.appendixText)}
             </p>
             <button
@@ -911,6 +1073,7 @@ function LgMethodologyCmsView({
       <EditableBlock sectionId="governance" label="Governance Process">
         <div
           ref={governanceRef}
+          style={getLgBorderStyle(govSecStyle, "all")}
           className="space-y-6 bg-white rounded-2xl border border-gray200 p-6"
         >
           <div>
@@ -918,73 +1081,94 @@ function LgMethodologyCmsView({
               className={`text-xl font-bold text-gray800 ${
                 isGovernanceVisible ? "animate-slide-up" : "opacity-0"
               }`}
+              style={getLgHeadingStyle(govSecStyle)}
             >
               {str(gov.heading)}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {arr<JsonObj>(gov.stages).map((stage, idx) => (
-              <div
-                key={idx}
-                data-report-surface="neutral"
-                style={
-                  isGovernanceVisible
-                    ? { animationDelay: `${0.1 + idx * 0.12}s` }
-                    : undefined
-                }
-                className={`bg-[#F0F5DF] rounded-lg p-6 space-y-4 ${
-                  isGovernanceVisible
-                    ? "animate-card-entrance"
-                    : "opacity-0 translate-y-6"
-                }`}
-              >
-                <h3 className="font-bold text-xl text-gray800">
-                  {str(stage.title)}
-                </h3>
-                {arr<string>(stage.paragraphs).map((p, pi) => (
-                  <p
-                    key={pi}
-                    className="text-sm font-medium text-gray600 leading-relaxed"
+            {arr<JsonObj>(gov.stages).map((stage, idx) => {
+              const cStyle = mergeStyleProps(govSecStyle, stage);
+              return (
+                <div
+                  key={idx}
+                  data-report-surface="neutral"
+                  style={{
+                    ...(isGovernanceVisible
+                      ? { animationDelay: `${0.1 + idx * 0.12}s` }
+                      : {}),
+                    ...getLgBorderStyle(cStyle, "all"),
+                  }}
+                  className={`bg-[#F0F5DF] rounded-lg p-6 space-y-4 ${
+                    isGovernanceVisible
+                      ? "animate-card-entrance"
+                      : "opacity-0 translate-y-6"
+                  }`}
+                >
+                  <h3
+                    className="font-bold text-xl text-gray800"
+                    style={getLgHeadingStyle(cStyle)}
                   >
-                    {p}
-                  </p>
-                ))}
-              </div>
-            ))}
+                    {str(stage.title)}
+                  </h3>
+                  {arr<string>(stage.paragraphs).map((p, pi) => (
+                    <p
+                      key={pi}
+                      className="text-sm font-medium text-gray600 leading-relaxed"
+                      style={getLgTextStyle(cStyle)}
+                    >
+                      {p}
+                    </p>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </EditableBlock>
 
       <EditableBlock sectionId="bottom_cards" label="Data Sources & Thanks">
         <div ref={sourcesRef} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {bottomCards.map((bc, idx) => (
-            <div
-              key={idx}
-              style={
-                isSourcesVisible
-                  ? { animationDelay: `${0.1 + idx * 0.12}s` }
-                  : undefined
-              }
-              className={`bg-white rounded-2xl border border-gray200 p-6 flex items-start gap-4 ${
-                isSourcesVisible
-                  ? "animate-card-entrance"
-                  : "opacity-0 translate-y-6"
-              }`}
-            >
-              <img
-                src={str(bc.icon)}
-                alt={str(bc.title)}
-                className="w-16 h-16 shrink-0 object-contain"
-              />
-              <div className="space-y-2">
-                <h3 className="font-bold text-xl text-gray800">{str(bc.title)}</h3>
-                <p className="text-sm font-medium text-gray600 leading-relaxed">
-                  {str(bc.text)}
-                </p>
+          {bottomCards.map((bc, idx) => {
+            const cStyle = mergeStyleProps(bottomSecStyle, bc);
+            return (
+              <div
+                key={idx}
+                style={{
+                  ...(isSourcesVisible
+                    ? { animationDelay: `${0.1 + idx * 0.12}s` }
+                    : {}),
+                  ...getLgBorderStyle(cStyle, "all"),
+                }}
+                className={`bg-white rounded-2xl border border-gray200 p-6 flex items-start gap-4 ${
+                  isSourcesVisible
+                    ? "animate-card-entrance"
+                    : "opacity-0 translate-y-6"
+                }`}
+              >
+                <img
+                  src={str(bc.icon)}
+                  alt={str(bc.title)}
+                  className="w-16 h-16 shrink-0 object-contain"
+                />
+                <div className="space-y-2">
+                  <h3
+                    className="font-bold text-xl text-gray800"
+                    style={getLgHeadingStyle(cStyle)}
+                  >
+                    {str(bc.title)}
+                  </h3>
+                  <p
+                    className="text-sm font-medium text-gray600 leading-relaxed"
+                    style={getLgTextStyle(cStyle)}
+                  >
+                    {str(bc.text)}
+                  </p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </EditableBlock>
 
@@ -1157,15 +1341,34 @@ function LgExecutiveSummaryCmsView({
   const lookingForwardBanner = (content.lookingForwardBanner || {}) as JsonObj;
   const supportingLinks = arr<JsonObj>(content.supportingLinks);
 
+  const heroSecStyle = getSectionStyleObj(content, "hero");
+  const driversBannerStyle = mergeStyleProps(
+    getSectionStyleObj(content, "drivers_banner")
+  );
+  const themesSecStyle = getSectionStyleObj(content, "themes");
+  const strategiesSecStyle = getSectionStyleObj(content, "strategies");
+  const lfBannerStyle = mergeStyleProps(
+    getSectionStyleObj(content, "looking_forward")
+  );
+
   return (
     <div className="space-y-6">
       <EditableBlock sectionId="hero" label="Hero & Flow Graphics">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div
+          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={getLgBorderStyle(heroSecStyle, "all")}
+        >
           <div className="lg:col-span-7 space-y-4">
-            <h1 className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up">
+            <h1
+              className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up"
+              style={getLgHeadingStyle(heroSecStyle)}
+            >
               {str(content.title, "Executive Summary")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay">
+            <p
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay"
+              style={getLgTextStyle(heroSecStyle)}
+            >
               <LgRichInline
                 text={str(content.intro)}
                 boldClassName="font-semibold text-lg-dark"
@@ -1207,7 +1410,10 @@ function LgExecutiveSummaryCmsView({
 
       {/* Section Banner 1: Drivers of Change */}
       <EditableBlock sectionId="drivers_banner" label="Drivers of Change Banner">
-        <div className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div
+          className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          style={getLgBorderStyle(driversBannerStyle, "all")}
+        >
           <div className="flex gap-4">
             <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
               <img
@@ -1217,10 +1423,16 @@ function LgExecutiveSummaryCmsView({
               />
             </div>
             <div>
-              <h3 className="font-bold text-base text-gray800 pb-2">
+              <h3
+                className="font-bold text-base text-gray800 pb-2"
+                style={getLgHeadingStyle(driversBannerStyle)}
+              >
                 {str(driversBanner.title, "Drivers of Change")}
               </h3>
-              <p className="text-xs text-gray600 leading-relaxed w-full xl:w-2/3">
+              <p
+                className="text-xs text-gray600 leading-relaxed w-full xl:w-2/3"
+                style={getLgTextStyle(driversBannerStyle)}
+              >
                 <LgRichInline text={str(driversBanner.description)} />
               </p>
             </div>
@@ -1244,7 +1456,10 @@ function LgExecutiveSummaryCmsView({
         label="Workforce Themes & Insights"
         interactive
       >
-        <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-6">
+        <div
+          className="bg-white rounded-2xl border border-gray200 p-6 space-y-6"
+          style={getLgBorderStyle(themesSecStyle, "all")}
+        >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-gray200">
             <div className="flex gap-4">
               <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
@@ -1255,10 +1470,16 @@ function LgExecutiveSummaryCmsView({
                 />
               </div>
               <div>
-                <h3 className="font-bold text-base text-gray800 pb-2">
+                <h3
+                  className="font-bold text-base text-gray800 pb-2"
+                  style={getLgHeadingStyle(themesSecStyle)}
+                >
                   {str(themesHeader.title, "Two Themes, Seven Workforce Insights")}
                 </h3>
-                <p className="text-xs text-gray600 leading-relaxed max-w-3xl">
+                <p
+                  className="text-xs text-gray600 leading-relaxed max-w-3xl"
+                  style={getLgTextStyle(themesSecStyle)}
+                >
                   <LgRichInline text={str(themesHeader.description)} />
                 </p>
               </div>
@@ -1279,6 +1500,7 @@ function LgExecutiveSummaryCmsView({
             {themes.map((theme, tIdx) => {
               const isOpen = !!openThemeOverviews[tIdx];
               const borderCol = str(theme.borderColor, tIdx === 0 ? "#9CAA54" : "#046D2A");
+              const tStyle = mergeStyleProps(themesSecStyle, theme);
               const insights = arr<JsonObj>(theme.insights);
               return (
                 <div
@@ -1286,6 +1508,7 @@ function LgExecutiveSummaryCmsView({
                   style={{
                     animationDelay: `${0.1 + tIdx * 0.12}s`,
                     borderTopColor: borderCol,
+                    ...getLgBorderStyle(tStyle, "top"),
                   }}
                   className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-6"
                 >
@@ -1293,7 +1516,10 @@ function LgExecutiveSummaryCmsView({
                     <span className="text-xs font-bold text-[#728C28] uppercase block">
                       {str(theme.eyebrow)}
                     </span>
-                    <h3 className="text-xl font-bold text-gray800">
+                    <h3
+                      className="text-xl font-bold text-gray800"
+                      style={getLgHeadingStyle(tStyle)}
+                    >
                       {str(theme.title)}
                     </h3>
                     <button
@@ -1321,6 +1547,7 @@ function LgExecutiveSummaryCmsView({
                           className={`transition-opacity duration-[1000ms] ease-out pt-2 text-xs text-gray600 leading-relaxed space-y-2 font-normal ${
                             isOpen ? "opacity-100 delay-150" : "opacity-0"
                           }`}
+                          style={getLgTextStyle(tStyle)}
                         >
                           {arr<string>(theme.overviewParagraphs).map((p, pi) => (
                             <p key={pi}>
@@ -1335,10 +1562,14 @@ function LgExecutiveSummaryCmsView({
                   <div className="space-y-3">
                     {insights.map((ins, iIdx) => {
                       const target = str(ins.targetPageType);
+                      const insStyle = mergeStyleProps(tStyle, ins);
                       return (
                         <div
                           key={iIdx}
-                          style={{ animationDelay: `${0.15 + iIdx * 0.12}s` }}
+                          style={{
+                            animationDelay: `${0.15 + iIdx * 0.12}s`,
+                            ...getLgBorderStyle(insStyle, "all"),
+                          }}
                           onClick={() => target && onNavigate(target)}
                           className="animate-card-entrance theme-insight-item bg-[#FAFAF0] border border-gray200 rounded-xl p-4 flex items-center justify-between gap-4 cursor-pointer"
                         >
@@ -1347,10 +1578,16 @@ function LgExecutiveSummaryCmsView({
                               {str(ins.number, String(iIdx + 1))}
                             </span>
                             <div>
-                              <span className="text-xs font-bold text-[#728C28] block mb-1">
+                              <span
+                                className="text-xs font-bold text-[#728C28] block mb-1"
+                                style={getLgHeadingStyle(insStyle)}
+                              >
                                 {str(ins.eyebrow)}
                               </span>
-                              <p className="text-xs text-gray600 leading-relaxed">
+                              <p
+                                className="text-xs text-gray600 leading-relaxed"
+                                style={getLgTextStyle(insStyle)}
+                              >
                                 <LgRichInline text={str(ins.text)} />
                               </p>
                             </div>
@@ -1378,81 +1615,98 @@ function LgExecutiveSummaryCmsView({
         label="2026 Proposed Strategies"
         interactive
       >
-        <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-gray200">
-          <div className="flex gap-4">
-            <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
-              <img
-                src={str(strategiesHeader.icon, "/images/stratergies.svg")}
-                alt={str(strategiesHeader.title)}
-                className="h-6 object-contain"
-              />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-gray800 pb-2">
-                {str(
-                  strategiesHeader.title,
-                  "2026 Proposed Local Government Workforce Strategies"
-                )}
-              </h3>
-              <p className="text-xs text-gray600 leading-relaxed">
-                {str(strategiesHeader.description)}
-              </p>
-            </div>
-          </div>
-          <button
-            data-report-action="primary"
-            onClick={() =>
-              onNavigate(
-                str(strategiesHeader.targetPageType, "workforce_strategies")
-              )
-            }
-            className="bg-[#8AC900] text-gray800 font-bold text-xs px-5 py-2.5 rounded-full hidden md:flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            {str(strategiesHeader.buttonLabel, "Present 2026 Strategies")}{" "}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {strategies.map((st, si) => {
-            const isOpen = !!openStrategies[si];
-            const borderCol = str(st.borderColor, si === 0 ? "#9CAA54" : "#046D2A");
-            return (
-              <div
-                key={si}
-                style={{
-                  animationDelay: `${0.1 + si * 0.12}s`,
-                  borderTopColor: borderCol,
-                }}
-                className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-4"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <span
-                    className="text-white text-xs font-bold px-3 py-1 rounded-full uppercase"
-                    style={{ backgroundColor: borderCol }}
-                  >
-                    {str(st.badge, `STRATEGY ${si + 1}`)}
-                  </span>
-                  <button
-                    data-report-action="primary"
-                    onClick={() =>
-                      setOpenStrategies((prev) => ({ ...prev, [si]: !prev[si] }))
-                    }
-                    className="bg-[#8AC900] text-[#1B240E] text-xs font-bold px-4 py-1.5 rounded-full cursor-pointer flex items-center gap-1"
-                  >
-                    {isOpen ? "Close ▴" : "Open ▾"}
-                  </button>
-                </div>
-
-                <h4 className="font-bold text-base text-gray800 leading-snug">
-                  {str(st.title)}
-                </h4>
-
-                <p className="text-xs text-gray600 leading-relaxed">
-                  <span className="font-bold text-gray800">Objective: </span>
-                  {str(st.objective)}
+        <div
+          className="bg-white rounded-2xl border border-gray200 p-6 space-y-6"
+          style={getLgBorderStyle(strategiesSecStyle, "all")}
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-gray200">
+            <div className="flex gap-4">
+              <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
+                <img
+                  src={str(strategiesHeader.icon, "/images/stratergies.svg")}
+                  alt={str(strategiesHeader.title)}
+                  className="h-6 object-contain"
+                />
+              </div>
+              <div>
+                <h3
+                  className="font-bold text-base text-gray800 pb-2"
+                  style={getLgHeadingStyle(strategiesSecStyle)}
+                >
+                  {str(
+                    strategiesHeader.title,
+                    "2026 Proposed Local Government Workforce Strategies"
+                  )}
+                </h3>
+                <p
+                  className="text-xs text-gray600 leading-relaxed"
+                  style={getLgTextStyle(strategiesSecStyle)}
+                >
+                  {str(strategiesHeader.description)}
                 </p>
+              </div>
+            </div>
+            <button
+              data-report-action="primary"
+              onClick={() =>
+                onNavigate(
+                  str(strategiesHeader.targetPageType, "workforce_strategies")
+                )
+              }
+              className="bg-[#8AC900] text-gray800 font-bold text-xs px-5 py-2.5 rounded-full hidden md:flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              {str(strategiesHeader.buttonLabel, "Present 2026 Strategies")}{" "}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {strategies.map((st, si) => {
+              const isOpen = !!openStrategies[si];
+              const borderCol = str(st.borderColor, si === 0 ? "#9CAA54" : "#046D2A");
+              const cStyle = mergeStyleProps(strategiesSecStyle, st);
+              return (
+                <div
+                  key={si}
+                  style={{
+                    animationDelay: `${0.1 + si * 0.12}s`,
+                    borderTopColor: borderCol,
+                    ...getLgBorderStyle(cStyle, "top"),
+                  }}
+                  className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <span
+                      className="text-white text-xs font-bold px-3 py-1 rounded-full uppercase"
+                      style={{ backgroundColor: borderCol }}
+                    >
+                      {str(st.badge, `STRATEGY ${si + 1}`)}
+                    </span>
+                    <button
+                      data-report-action="primary"
+                      onClick={() =>
+                        setOpenStrategies((prev) => ({ ...prev, [si]: !prev[si] }))
+                      }
+                      className="bg-[#8AC900] text-[#1B240E] text-xs font-bold px-4 py-1.5 rounded-full cursor-pointer flex items-center gap-1"
+                    >
+                      {isOpen ? "Close ▴" : "Open ▾"}
+                    </button>
+                  </div>
+
+                  <h4
+                    className="font-bold text-base text-gray800 leading-snug"
+                    style={getLgHeadingStyle(cStyle)}
+                  >
+                    {str(st.title)}
+                  </h4>
+
+                  <p
+                    className="text-xs text-gray600 leading-relaxed"
+                    style={getLgTextStyle(cStyle)}
+                  >
+                    <span className="font-bold text-gray800">Objective: </span>
+                    {str(st.objective)}
+                  </p>
 
                 <div
                   className={`grid transition-all duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -1486,7 +1740,10 @@ function LgExecutiveSummaryCmsView({
       {/* Section Banner 4: 2027 and Beyond */}
       <EditableBlock sectionId="looking_forward" label="Looking Forward & Links">
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div
+            className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+            style={getLgBorderStyle(lfBannerStyle, "all")}
+          >
             <div className="flex gap-4">
               <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
                 <img
@@ -1496,10 +1753,16 @@ function LgExecutiveSummaryCmsView({
                 />
               </div>
               <div className="space-y-2">
-                <h3 className="font-bold text-base text-gray800">
+                <h3
+                  className="font-bold text-base text-gray800"
+                  style={getLgHeadingStyle(lfBannerStyle)}
+                >
                   {str(lookingForwardBanner.title, "2027 and Beyond")}
                 </h3>
-                <p className="text-xs text-gray600 leading-relaxed max-w-3xl">
+                <p
+                  className="text-xs text-gray600 leading-relaxed max-w-3xl"
+                  style={getLgTextStyle(lfBannerStyle)}
+                >
                   <LgRichInline text={str(lookingForwardBanner.description)} />
                 </p>
               </div>
@@ -1570,19 +1833,29 @@ function LgDriversOfChangeCmsView({
   const megatrends = arr<JsonObj>(content.megatrends);
   const activeDriver = drivers.find((d) => num(d.id) === activeDriverId);
   const activeMegatrend = megatrends.find((m) => str(m.id) === activeMegatrendId);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const driversSectionStyle = getSectionStyleObj(content, "drivers");
+  const megatrendsSectionStyle = getSectionStyleObj(content, "megatrends");
 
   return (
     <div className="space-y-6">
       <EditableBlock sectionId="hero" label="Drivers Intro & Diagram">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+        >
           <div className="lg:col-span-8 space-y-4">
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray800 animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-3xl sm:text-4xl font-bold text-gray800 animate-slide-up"
+            >
               {str(content.title, "Drivers of Change")}
             </h1>
             <div className="space-y-3 animate-slide-up-delay">
               {arr<string>(content.introParagraphs).map((p, idx) => (
                 <p
                   key={idx}
+                  style={getLgTextStyle(heroStyle)}
                   className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
                 >
                   <LgRichInline text={p} />
@@ -1616,7 +1889,10 @@ function LgDriversOfChangeCmsView({
       <EditableBlock sectionId="drivers" label="Four Key Drivers" interactive>
         <div className="space-y-6">
           <div className="border-b border-gray200 pb-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray800">
+            <h2
+              style={getLgHeadingStyle(driversSectionStyle)}
+              className="text-xl sm:text-2xl font-bold text-gray800"
+            >
               Four Key Drivers
             </h2>
           </div>
@@ -1625,11 +1901,15 @@ function LgDriversOfChangeCmsView({
             {drivers.map((driver, index) => {
               const dId = num(driver.id, index + 1);
               const isActive = activeDriverId === dId;
+              const dStyle = mergeStyleProps(driversSectionStyle, driver);
               return (
                 <React.Fragment key={dId}>
                   <div
                     data-report-surface={isActive ? undefined : "neutral"}
-                    style={{ animationDelay: `${index * 0.12}s` }}
+                    style={{
+                      animationDelay: `${index * 0.12}s`,
+                      ...getLgBorderStyle(dStyle, "top"),
+                    }}
                     onClick={() => setActiveDriverId(isActive ? null : dId)}
                     className={`animate-card-entrance h-full rounded-2xl border p-6 space-y-4 flex flex-col justify-between cursor-pointer transition-all duration-200 ${
                       isActive
@@ -1641,10 +1921,16 @@ function LgDriversOfChangeCmsView({
                       <span className="text-xs font-bold text-notes uppercase block">
                         {str(driver.number)}
                       </span>
-                      <h3 className="font-bold text-base text-gray800 leading-snug">
+                      <h3
+                        style={getLgHeadingStyle(dStyle)}
+                        className="font-bold text-base text-gray800 leading-snug"
+                      >
                         {str(driver.shortTitle)}
                       </h3>
-                      <p className="text-xs text-gray600 leading-relaxed">
+                      <p
+                        style={getLgTextStyle(dStyle)}
+                        className="text-xs text-gray600 leading-relaxed"
+                      >
                         {str(driver.shortDesc)}
                       </p>
                     </div>
@@ -1726,7 +2012,10 @@ function LgDriversOfChangeCmsView({
       <EditableBlock sectionId="megatrends" label="Nine Megatrends" interactive>
         <div id="nine-megatrends" className="space-y-6">
           <div className="border-b border-gray200 pb-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray800">
+            <h2
+              style={getLgHeadingStyle(megatrendsSectionStyle)}
+              className="text-xl sm:text-2xl font-bold text-gray800"
+            >
               Nine Megatrends
             </h2>
           </div>
@@ -1736,11 +2025,15 @@ function LgDriversOfChangeCmsView({
               const mId = str(item.id, `m-${index}`);
               const isActive = activeMegatrendId === mId;
               const iconPath = str(item.icon);
+              const mStyle = mergeStyleProps(megatrendsSectionStyle, item);
               return (
                 <React.Fragment key={mId}>
                   <div
                     data-report-surface={isActive ? undefined : "neutral"}
-                    style={{ animationDelay: `${index * 0.06}s` }}
+                    style={{
+                      animationDelay: `${index * 0.06}s`,
+                      ...getLgBorderStyle(mStyle, "all"),
+                    }}
                     onClick={() => setActiveMegatrendId(isActive ? null : mId)}
                     className={`animate-card-entrance h-full rounded-2xl border px-2 py-4 flex flex-col items-center justify-between text-center space-y-3 cursor-pointer transition-all duration-200 ${
                       isActive
@@ -1756,6 +2049,7 @@ function LgDriversOfChangeCmsView({
                       className="w-17 h-17 shrink-0 object-contain"
                     />
                     <p
+                      style={getLgTextStyle(mStyle)}
                       className={`w-full min-h-9 text-balance break-normal hyphens-none text-xs font-semibold leading-normal ${
                         isActive ? "text-active" : "text-gray600"
                       }`}
@@ -1813,7 +2107,10 @@ function LgDriversOfChangeCmsView({
             </div>
           </div>
 
-          <p className="text-sm text-gray800 leading-relaxed pt-2 w-full xl:w-2/3">
+          <p
+            style={getLgTextStyle(megatrendsSectionStyle)}
+            className="text-sm text-gray800 leading-relaxed pt-2 w-full xl:w-2/3"
+          >
             <LgRichInline
               text={str(content.closingParagraph)}
               boldClassName="font-semibold text-lg-dark"
@@ -1849,14 +2146,24 @@ function LgIndustryOverviewCmsView({
   const stats = arr<JsonObj>(content.stats);
   const wf = (content.workforceSection || {}) as JsonObj;
   const callouts = arr<JsonObj>(content.callouts);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const statsSectionStyle = getSectionStyleObj(content, "stats");
+  const wfStyle = getSectionStyleObj(content, "workforce");
+  const calloutsSectionStyle = getSectionStyleObj(content, "callouts");
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-gray200 rounded-2xl p-6 space-y-8">
+      <div
+        style={getLgBorderStyle(heroStyle, "all")}
+        className="bg-white border border-gray200 rounded-2xl p-6 space-y-8"
+      >
         <EditableBlock sectionId="hero" label="Overview Hero & Diagram">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-8 space-y-4">
-              <h1 className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up">
+              <h1
+                style={getLgHeadingStyle(heroStyle)}
+                className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up"
+              >
                 <Link
                   href={`/reports/${shellSlug}/industry_profile`}
                   className="text-inherit"
@@ -1864,7 +2171,10 @@ function LgIndustryOverviewCmsView({
                   {str(content.title, "Local Government Industry-Sector Overview")}
                 </Link>
               </h1>
-              <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay">
+              <p
+                style={getLgTextStyle(heroStyle)}
+                className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay"
+              >
                 <LgRichInline text={str(content.intro)} />
               </p>
             </div>
@@ -1886,10 +2196,15 @@ function LgIndustryOverviewCmsView({
 
         <EditableBlock sectionId="stats" label="Industry Key Stats">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {stats.map((st, idx) => (
+            {stats.map((st, idx) => {
+              const stStyle = mergeStyleProps(statsSectionStyle, st);
+              return (
               <div
                 key={idx}
-                style={{ animationDelay: `${0.15 + idx * 0.12}s` }}
+                style={{
+                  animationDelay: `${0.15 + idx * 0.12}s`,
+                  ...getLgBorderStyle(stStyle, "all"),
+                }}
                 className="animate-card-entrance bg-white border border-gray200 rounded-xl p-4 flex items-start gap-3.5 transition-all duration-300 hover:shadow-xs"
               >
                 <img
@@ -1900,11 +2215,17 @@ function LgIndustryOverviewCmsView({
                 <div className="space-y-1">
                   {str(st.type) === "split" ? (
                     <>
-                      <span className="text-xl sm:text-2xl font-bold text-gray800 block leading-none">
+                      <span
+                        style={getLgHeadingStyle(stStyle)}
+                        className="text-xl sm:text-2xl font-bold text-gray800 block leading-none"
+                      >
                         <AnimatedCounter target={num(st.targetA)} suffix="%" /> /{" "}
                         <AnimatedCounter target={num(st.targetB)} suffix="%" />
                       </span>
-                      <p className="text-xs text-gray600 leading-normal">
+                      <p
+                        style={getLgTextStyle(stStyle)}
+                        className="text-xs text-gray600 leading-normal"
+                      >
                         {str(st.line1)}
                         <br />
                         {str(st.line2)}
@@ -1912,27 +2233,37 @@ function LgIndustryOverviewCmsView({
                     </>
                   ) : (
                     <>
-                      <span className="text-2xl font-bold text-gray800 block leading-none">
+                      <span
+                        style={getLgHeadingStyle(stStyle)}
+                        className="text-2xl font-bold text-gray800 block leading-none"
+                      >
                         <AnimatedCounter
                           target={num(st.target)}
                           formatNumber={bool(st.formatNumber)}
                           suffix={str(st.suffix)}
                         />
                       </span>
-                      <p className="text-xs text-gray600 leading-normal">
+                      <p
+                        style={getLgTextStyle(stStyle)}
+                        className="text-xs text-gray600 leading-normal"
+                      >
                         {str(st.description)}
                       </p>
                     </>
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </EditableBlock>
       </div>
 
       <EditableBlock sectionId="workforce" label="Multidisciplinary Workforce">
-        <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-4">
+        <div
+          style={getLgBorderStyle(wfStyle, "all")}
+          className="bg-white rounded-2xl border border-gray200 p-6 space-y-4"
+        >
           <img
             src={str(
               wf.icon,
@@ -1941,10 +2272,16 @@ function LgIndustryOverviewCmsView({
             alt={str(wf.title, "A multidisciplinary workforce")}
             className="w-16 h-16 shrink-0 object-contain"
           />
-          <h3 className="font-bold text-lg text-gray800">
+          <h3
+            style={getLgHeadingStyle(wfStyle)}
+            className="font-bold text-lg text-gray800"
+          >
             {str(wf.title, "A multidisciplinary workforce")}
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 text-xs text-gray600 leading-relaxed">
+          <div
+            style={getLgTextStyle(wfStyle)}
+            className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 text-xs text-gray600 leading-relaxed"
+          >
             <p>
               <LgRichInline text={str(wf.leftParagraph)} />
             </p>
@@ -1957,19 +2294,33 @@ function LgIndustryOverviewCmsView({
 
       <EditableBlock sectionId="callouts" label="Profile Callouts">
         <div className="space-y-6">
-          <p className="max-w-4xl text-sm text-gray600 leading-relaxed">
+          <p
+            style={getLgTextStyle(calloutsSectionStyle)}
+            className="max-w-4xl text-sm text-gray600 leading-relaxed"
+          >
             {str(content.datapointsLead)}
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {callouts.map((c, idx) => (
+            {callouts.map((c, idx) => {
+              const cStyle = mergeStyleProps(calloutsSectionStyle, c);
+              return (
               <div
                 key={idx}
+                style={getLgBorderStyle(cStyle, "all")}
                 className="bg-white rounded-2xl border border-gray200 p-6 space-y-4 flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <h3 className="font-bold text-base text-gray800">{str(c.title)}</h3>
-                  <p className="text-xs text-gray600 leading-relaxed">
+                  <h3
+                    style={getLgHeadingStyle(cStyle)}
+                    className="font-bold text-base text-gray800"
+                  >
+                    {str(c.title)}
+                  </h3>
+                  <p
+                    style={getLgTextStyle(cStyle)}
+                    className="text-xs text-gray600 leading-relaxed"
+                  >
                     <LgRichInline text={str(c.description)} />
                   </p>
                 </div>
@@ -1983,7 +2334,8 @@ function LgIndustryOverviewCmsView({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </EditableBlock>
@@ -2189,11 +2541,20 @@ function LgStateTerritoryCmsView({
 
   const { enabled: visualEditEnabled } = useVisualEdit();
 
+  const headerStyle = getSectionStyleObj(content, "header");
+  const statesSectionStyle = getSectionStyleObj(content, "states");
+
   return (
     <div className="space-y-6">
       <EditableBlock sectionId="header" label="Profile Header" interactive>
-        <div className="bg-white border border-gray200 rounded-2xl p-6 space-y-6">
-          <h1 className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up">
+        <div
+          style={getLgBorderStyle(headerStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 space-y-6"
+        >
+          <h1
+            style={getLgHeadingStyle(headerStyle)}
+            className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up"
+          >
             {str(content.title, "State and Territory Workforce Profile")}
           </h1>
 
@@ -2226,7 +2587,13 @@ function LgStateTerritoryCmsView({
 
       <EditableBlock sectionId="states" label="State Profiles & Data" interactive>
       {viewMode === "single" && (
-        <div className="bg-white border border-gray200 rounded-2xl p-6 space-y-8">
+        <div
+          style={{
+            ...getLgBorderStyle(statesSectionStyle, "all"),
+            ...getLgTextStyle(statesSectionStyle),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 space-y-8"
+        >
           <div className="flex flex-wrap items-center gap-2 pb-6 border-b border-gray200">
             <span className="text-xs font-bold text-notes uppercase mr-3">
               CHOOSE A STATE OR TERRITORY
@@ -3416,6 +3783,16 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
   const growthChart = (content.growthChart || {}) as JsonObj;
   const trainingChart = (content.trainingChart || {}) as JsonObj;
   const assetSection = (content.assetSection || {}) as JsonObj;
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const growthChartStyle = mergeStyleProps(
+    getSectionStyleObj(content, "growth_chart"),
+    growthChart
+  );
+  const trainingChartStyle = mergeStyleProps(
+    getSectionStyleObj(content, "training_chart"),
+    trainingChart
+  );
+  const assetsSectionStyle = getSectionStyleObj(content, "assets");
 
   const mapSeries = (raw: unknown) =>
     arr<JsonObj>(raw).map((s) => ({
@@ -3428,12 +3805,21 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
   return (
     <div className="space-y-5">
       <EditableBlock sectionId="hero" label="Profile Intro & Graphic">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+        >
           <div className="lg:col-span-8 space-y-4">
-            <h1 className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up"
+            >
               {str(content.title, "Industry Profile")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay"
+            >
               <LgRichInline text={str(content.intro)} />
             </p>
           </div>
@@ -3455,11 +3841,17 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
           interactive
         >
           <div
-            style={{ animationDelay: "0.15s" }}
+            style={{
+              animationDelay: "0.15s",
+              ...getLgBorderStyle(growthChartStyle, "top"),
+            }}
             className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 border-t-[#9CAA54] p-6 space-y-2 flex flex-col justify-between h-full"
           >
             <div className="space-y-2">
-              <h3 className="font-bold text-lg text-gray800 mb-6">
+              <h3
+                style={getLgHeadingStyle(growthChartStyle)}
+                className="font-bold text-lg text-gray800 mb-6"
+              >
                 {str(growthChart.title)}
               </h3>
               <LgReportBarChart
@@ -3472,7 +3864,10 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
                 onActiveIndexChange={setActiveGrowthBar}
               />
             </div>
-            <p className="text-xs text-active leading-relaxed border-t border-gray200 pt-3">
+            <p
+              style={getLgTextStyle(growthChartStyle)}
+              className="text-xs text-active leading-relaxed border-t border-gray200 pt-3"
+            >
               <LgRichInline text={str(growthChart.sourceMarkdown)} />
             </p>
           </div>
@@ -3484,11 +3879,17 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
           interactive
         >
           <div
-            style={{ animationDelay: "0.30s" }}
+            style={{
+              animationDelay: "0.30s",
+              ...getLgBorderStyle(trainingChartStyle, "top"),
+            }}
             className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 border-t-lg-dark p-6 space-y-6 flex flex-col justify-between h-full"
           >
             <div className="space-y-2">
-              <h3 className="font-bold text-lg text-gray800 mb-6">
+              <h3
+                style={getLgHeadingStyle(trainingChartStyle)}
+                className="font-bold text-lg text-gray800 mb-6"
+              >
                 {str(trainingChart.title)}
               </h3>
               <div className="flex items-center gap-5 text-xs font-semibold text-gray800 pt-1">
@@ -3512,7 +3913,10 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
                 onActiveIndexChange={setActiveTrainingBar}
               />
             </div>
-            <p className="text-xs text-active leading-relaxed border-t border-gray200 pt-3">
+            <p
+              style={getLgTextStyle(trainingChartStyle)}
+              className="text-xs text-active leading-relaxed border-t border-gray200 pt-3"
+            >
               <LgRichInline text={str(trainingChart.sourceMarkdown)} />
             </p>
           </div>
@@ -3520,17 +3924,28 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
       </div>
 
       <EditableBlock sectionId="assets" label="Asset Management Cards">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 space-y-6">
+        <div
+          style={getLgBorderStyle(assetsSectionStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 space-y-6"
+        >
           <div className="space-y-2.5">
-            <h3 className="font-bold text-xl text-gray800">
+            <h3
+              style={getLgHeadingStyle(assetsSectionStyle)}
+              className="font-bold text-xl text-gray800"
+            >
               {str(assetSection.heading, "Asset Management")}
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {arr<JsonObj>(assetSection.cards).map((c, ci) => (
+            {arr<JsonObj>(assetSection.cards).map((c, ci) => {
+              const cStyle = mergeStyleProps(assetsSectionStyle, c);
+              return (
               <div
                 key={ci}
-                style={{ animationDelay: `${0.15 + ci * 0.12}s` }}
+                style={{
+                  animationDelay: `${0.15 + ci * 0.12}s`,
+                  ...getLgBorderStyle(cStyle, "all"),
+                }}
                 className="animate-card-entrance bg-white border border-gray200 rounded-xl p-5 flex items-center gap-4"
               >
                 <img
@@ -3539,10 +3954,16 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
                   className="w-14 h-14 shrink-0 object-contain"
                 />
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-gray600 leading-tight">
+                  <p
+                    style={getLgTextStyle(cStyle)}
+                    className="text-xs font-semibold text-gray600 leading-tight"
+                  >
                     {str(c.topLabel)}
                   </p>
-                  <span className="text-2xl sm:text-3xl font-semibold text-lg-dark block leading-none">
+                  <span
+                    style={getLgHeadingStyle(cStyle)}
+                    className="text-2xl sm:text-3xl font-semibold text-lg-dark block leading-none"
+                  >
                     <AnimatedCounter
                       target={num(c.target)}
                       prefix={str(c.prefix)}
@@ -3550,15 +3971,22 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
                     />
                   </span>
                   {str(c.bottomLabel) && (
-                    <p className="text-xs font-semibold text-gray600 leading-tight">
+                    <p
+                      style={getLgTextStyle(cStyle)}
+                      className="text-xs font-semibold text-gray600 leading-tight"
+                    >
                       {str(c.bottomLabel)}
                     </p>
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
-          <p className="text-xs text-active leading-relaxed border-t border-gray200 pt-3">
+          <p
+            style={getLgTextStyle(assetsSectionStyle)}
+            className="text-xs text-active leading-relaxed border-t border-gray200 pt-3"
+          >
             <LgRichInline text={str(assetSection.sourceMarkdown)} />
           </p>
         </div>
@@ -3581,6 +4009,8 @@ function LgWorkforceInsightsCmsView({
 }) {
   const [openOverviews, setOpenOverviews] = useState<Record<number, boolean>>({});
   const themes = arr<JsonObj>(content.themes);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const themesSectionStyle = getSectionStyleObj(content, "themes");
   const navPagesOrder = (data.navigation || [])
     .filter(
       (n) =>
@@ -3605,12 +4035,21 @@ function LgWorkforceInsightsCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="Insights Hero & Intro">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+        >
           <div className="lg:col-span-8 space-y-4">
-            <h1 className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-3xl sm:text-4xl font-bold text-lg-dark animate-slide-up"
+            >
               {str(content.title, "Workforce Insights")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay"
+            >
               {str(content.intro)}
             </p>
           </div>
@@ -3629,6 +4068,7 @@ function LgWorkforceInsightsCmsView({
         {themes.map((theme, tIdx) => {
           const isOpen = !!openOverviews[tIdx];
           const borderCol = str(theme.borderColor, tIdx === 0 ? "#9CAA54" : "#046D2A");
+          const tStyle = mergeStyleProps(themesSectionStyle, theme);
           const insights = arr<JsonObj>(theme.insights);
           return (
             <div
@@ -3636,6 +4076,7 @@ function LgWorkforceInsightsCmsView({
               style={{
                 animationDelay: `${0.15 + tIdx * 0.1}s`,
                 borderTopColor: borderCol,
+                ...getLgBorderStyle(tStyle, "top"),
               }}
               className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-6"
             >
@@ -3643,7 +4084,10 @@ function LgWorkforceInsightsCmsView({
                 <span className="text-xs font-bold text-[#728C28] uppercase block">
                   {str(theme.eyebrow)}
                 </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-gray800">
+                <h2
+                  style={getLgHeadingStyle(tStyle)}
+                  className="text-xl sm:text-2xl font-bold text-gray800"
+                >
                   {str(theme.title)}
                 </h2>
                 <button
@@ -3668,6 +4112,7 @@ function LgWorkforceInsightsCmsView({
                 >
                   <div className="overflow-hidden min-h-0">
                     <div
+                      style={getLgTextStyle(tStyle)}
                       className={`transition-opacity duration-[1000ms] ease-out pt-2 text-xs text-gray600 leading-relaxed space-y-2 font-normal ${
                         isOpen ? "opacity-100 delay-150" : "opacity-0"
                       }`}
@@ -3683,22 +4128,36 @@ function LgWorkforceInsightsCmsView({
               </div>
 
               <div className="space-y-4">
-                {insights.map((ins, iIdx) => (
+                {insights.map((ins, iIdx) => {
+                  const insStyle = mergeStyleProps(themesSectionStyle, ins);
+                  return (
                   <div
                     key={iIdx}
-                    style={{ animationDelay: `${0.25 + iIdx * 0.08}s` }}
+                    style={{
+                      animationDelay: `${0.25 + iIdx * 0.08}s`,
+                      ...getLgBorderStyle(insStyle, "all"),
+                    }}
                     onClick={() => onNavigate(str(ins.targetPageType))}
                     className="animate-card-entrance theme-insight-item bg-[#FAFAF0] border border-gray200 rounded-2xl p-6 flex items-center justify-between gap-4 cursor-pointer group"
                   >
                     <div className="flex items-start gap-4">
-                      <span className="text-[50px] font-bold text-notes/10 group-hover:text-[#728C28]/20 leading-none transition-colors">
+                      <span
+                        style={getLgHeadingStyle(insStyle)}
+                        className="text-[50px] font-bold text-notes/10 group-hover:text-[#728C28]/20 leading-none transition-colors"
+                      >
                         {str(ins.number, String(iIdx + 1))}
                       </span>
                       <div className="space-y-1">
-                        <span className="text-xs font-bold text-[#728C28] block">
+                        <span
+                          style={getLgHeadingStyle(insStyle)}
+                          className="text-xs font-bold text-[#728C28] block"
+                        >
                           {str(ins.eyebrow)}
                         </span>
-                        <p className="text-xs text-gray600 leading-relaxed">
+                        <p
+                          style={getLgTextStyle(insStyle)}
+                          className="text-xs text-gray600 leading-relaxed"
+                        >
                           <LgRichInline text={str(ins.text)} />
                         </p>
                       </div>
@@ -3707,7 +4166,8 @@ function LgWorkforceInsightsCmsView({
                       <ArrowRight className="h-4 w-4" />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           );
@@ -3743,49 +4203,63 @@ function LgInsightDetailCmsView({
   const nextSectionCta = (content.nextSectionCta || null) as JsonObj | null;
   const pageFootnotes = data.page.footnotes || [];
   const findFootnote = (n: number) => pageFootnotes.find((f) => f.number === n);
+  const headerStyle = getSectionStyleObj(content, "header");
+  const leftStyle = getSectionStyleObj(content, "left_content");
+  const rightStyle = getSectionStyleObj(content, "right_content");
 
   const renderIndustryInsightCard = (
     card: JsonObj,
     opts: { withBorder?: boolean; delay?: string } = {}
-  ) => (
-    <div
-      data-report-surface="neutral"
-      style={opts.delay ? { animationDelay: opts.delay } : undefined}
-      className={`animate-card-entrance bg-[#F0F5DF] rounded-2xl ${
-        opts.withBorder !== false ? "border border-gray200" : ""
-      } border-l-12 p-6 space-y-5 flex flex-col justify-between`}
-    >
-      <style jsx>{`
-        div[data-report-surface="neutral"] {
-          border-left-color: ${borderColor};
-        }
-      `}</style>
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center shrink-0">
-            <img
-              src={str(card.icon, "/images/frame-7.svg")}
-              alt=""
-              className="w-8 h-8 object-contain animate-zoom-in"
-            />
+  ) => {
+    const cStyle = mergeStyleProps(rightStyle, card);
+    return (
+      <div
+        data-report-surface="neutral"
+        style={{
+          ...(opts.delay ? { animationDelay: opts.delay } : {}),
+          borderLeftColor: borderColor,
+          ...getLgBorderStyle(cStyle, "left"),
+        }}
+        className={`animate-card-entrance bg-[#F0F5DF] rounded-2xl ${
+          opts.withBorder !== false ? "border border-gray200" : ""
+        } border-l-12 p-6 space-y-5 flex flex-col justify-between`}
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center shrink-0">
+              <img
+                src={str(card.icon, "/images/frame-7.svg")}
+                alt=""
+                className="w-8 h-8 object-contain animate-zoom-in"
+              />
+            </div>
+            <h3
+              style={getLgHeadingStyle(cStyle)}
+              className="text-xl font-bold text-gray800"
+            >
+              {str(card.title, "Industry Insight")}
+            </h3>
           </div>
-          <h3 className="text-xl font-bold text-gray800">
-            {str(card.title, "Industry Insight")}
-          </h3>
+          <p
+            style={getLgTextStyle(cStyle)}
+            className="text-xs sm:text-sm text-gray600 leading-relaxed"
+          >
+            <LgRichInline text={str(card.paragraph)} />
+          </p>
+          {arr<string>(card.bullets).length > 0 && (
+            <ul
+              style={getLgTextStyle(cStyle)}
+              className="space-y-2 text-xs sm:text-sm text-gray600 pl-4 list-disc"
+            >
+              {arr<string>(card.bullets).map((b, bi) => (
+                <li key={bi}>{b}</li>
+              ))}
+            </ul>
+          )}
         </div>
-        <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
-          <LgRichInline text={str(card.paragraph)} />
-        </p>
-        {arr<string>(card.bullets).length > 0 && (
-          <ul className="space-y-2 text-xs sm:text-sm text-gray600 pl-4 list-disc">
-            {arr<string>(card.bullets).map((b, bi) => (
-              <li key={bi}>{b}</li>
-            ))}
-          </ul>
-        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-8">
@@ -3851,19 +4325,31 @@ function LgInsightDetailCmsView({
         <div className="bg-white border border-gray200 rounded-2xl p-6">
           <div
             className="bg-[#FAFAF0] border border-gray200 border-l-12 rounded-2xl p-6 flex gap-6 items-start relative overflow-hidden"
-            style={{ borderLeftColor: borderColor }}
+            style={{
+              borderLeftColor: borderColor,
+              ...getLgBorderStyle(headerStyle, "left"),
+            }}
           >
             <span className="text-5xl font-bold text-notes/10 select-none shrink-0 leading-none">
               {insightNumber}
             </span>
             <div className="space-y-3 flex-1">
-              <span className="text-xs font-semibold text-notes block">
+              <span
+                style={getLgTextStyle(headerStyle)}
+                className="text-xs font-semibold text-notes block"
+              >
                 {str(content.eyebrow)}
               </span>
-              <p className="text-sm sm:text-base font-bold text-gray800">
+              <p
+                style={getLgHeadingStyle(headerStyle)}
+                className="text-sm sm:text-base font-bold text-gray800"
+              >
                 {str(content.themeTitle)}
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray800 w-full xl:w-2/3 animate-slide-up">
+              <h1
+                style={getLgHeadingStyle(headerStyle)}
+                className="text-xl sm:text-2xl font-bold text-gray800 w-full xl:w-2/3 animate-slide-up"
+              >
                 {str(content.headline)}
               </h1>
             </div>
@@ -3873,11 +4359,15 @@ function LgInsightDetailCmsView({
 
       {layoutVariant === "t1_i1" && (() => {
         const left = (content.leftCard || {}) as JsonObj;
+        const leftCStyle = mergeStyleProps(leftStyle, left);
         const right = (content.rightInsightCard || {}) as JsonObj;
         return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <EditableBlock sectionId="left_content" label="Left Detail Card" className="h-full">
-              <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col h-full">
+              <div
+                style={getLgBorderStyle(leftCStyle, "all")}
+                className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col h-full"
+              >
                 <div className="space-y-4">
                   <div className="w-14 h-14 rounded-full bg-[#F0F5DF] flex items-center justify-center shrink-0">
                     <img
@@ -3886,8 +4376,16 @@ function LgInsightDetailCmsView({
                       className="w-8 h-8 object-contain animate-zoom-in"
                     />
                   </div>
-                  <h3 className="text-xl font-bold text-gray800">{str(left.title)}</h3>
-                  <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                  <h3
+                    style={getLgHeadingStyle(leftCStyle)}
+                    className="text-xl font-bold text-gray800"
+                  >
+                    {str(left.title)}
+                  </h3>
+                  <p
+                    style={getLgTextStyle(leftCStyle)}
+                    className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                  >
                     <LgRichInline text={str(left.paragraph)} />
                   </p>
                 </div>
@@ -3906,15 +4404,23 @@ function LgInsightDetailCmsView({
             <div className="space-y-6">
               {arr<JsonObj>(content.leftCards).map((card, ci) => {
                 const fnNums = arr<number>(card.footnoteNumbers);
+                const cStyle = mergeStyleProps(leftStyle, card);
                 return (
                   <div
                     key={ci}
+                    style={getLgBorderStyle(cStyle, "all")}
                     className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col"
                   >
-                    <h3 className="text-xl font-bold text-gray800">
+                    <h3
+                      style={getLgHeadingStyle(cStyle)}
+                      className="text-xl font-bold text-gray800"
+                    >
                       {str(card.title)}
                     </h3>
-                    <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                    <p
+                      style={getLgTextStyle(cStyle)}
+                      className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                    >
                       <LgRichInline text={str(card.paragraph)} />
                     </p>
                     {fnNums.length > 0 && (
@@ -3955,6 +4461,7 @@ function LgInsightDetailCmsView({
 
       {layoutVariant === "t1_i3" && (() => {
         const sp = (content.shortagePanel || {}) as JsonObj;
+        const spStyle = mergeStyleProps(rightStyle, sp);
         const states = arr<JsonObj>(sp.states);
         return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -3962,15 +4469,23 @@ function LgInsightDetailCmsView({
               <div className="space-y-6">
                 {arr<JsonObj>(content.leftCards).map((card, ci) => {
                   const fnNums = arr<number>(card.footnoteNumbers);
+                  const cStyle = mergeStyleProps(leftStyle, card);
                   return (
                     <div
                       key={ci}
+                      style={getLgBorderStyle(cStyle, "all")}
                       className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col"
                     >
-                      <h3 className="text-xl font-bold text-gray800">
+                      <h3
+                        style={getLgHeadingStyle(cStyle)}
+                        className="text-xl font-bold text-gray800"
+                      >
                         {str(card.title)}
                       </h3>
-                      <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                      <p
+                        style={getLgTextStyle(cStyle)}
+                        className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                      >
                         <LgRichInline text={str(card.paragraph)} />
                       </p>
                       {fnNums.length > 0 && (
@@ -3997,25 +4512,45 @@ function LgInsightDetailCmsView({
             </EditableBlock>
 
             <EditableBlock sectionId="right_content" label="Shortage Panel">
-              <div className="bg-[#F0F5DF] rounded-2xl border border-gray200 border-l-12 border-l-[#9CAA54] p-6 space-y-5">
+              <div
+                style={getLgBorderStyle(spStyle, "left")}
+                className="bg-[#F0F5DF] rounded-2xl border border-gray200 border-l-12 border-l-[#9CAA54] p-6 space-y-5"
+              >
                 <div className="space-y-2">
-                  <h3 className="text-xl font-bold text-gray800">{str(sp.title)}</h3>
-                  <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                  <h3
+                    style={getLgHeadingStyle(spStyle)}
+                    className="text-xl font-bold text-gray800"
+                  >
+                    {str(sp.title)}
+                  </h3>
+                  <p
+                    style={getLgTextStyle(spStyle)}
+                    className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                  >
                     {str(sp.intro)}
                   </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {states.map((st, si) => (
+                  {states.map((st, si) => {
+                    const stStyle = mergeStyleProps(spStyle, st);
+                    return (
                     <div
                       key={si}
+                      style={getLgBorderStyle(stStyle, "all")}
                       className={`rounded-xl overflow-hidden border border-gray200 ${
                         bool(st.fullWidthLg) ? "sm:col-span-2 w-full xl:w-1/2" : ""
                       }`}
                     >
-                      <div className="bg-lg-dark text-white font-bold text-xs p-6 py-2.5">
+                      <div
+                        style={getLgHeadingStyle(stStyle)}
+                        className="bg-lg-dark text-white font-bold text-xs p-6 py-2.5"
+                      >
                         {str(st.name)}
                       </div>
-                      <div className="bg-white p-6 space-y-1.5 text-xs text-gray600 h-full">
+                      <div
+                        style={getLgTextStyle(stStyle)}
+                        className="bg-white p-6 space-y-1.5 text-xs text-gray600 h-full"
+                      >
                         {arr<string>(st.items).map((it, ii) => (
                           <div key={ii} className="flex items-start gap-2">
                             <span className="font-bold">•</span>
@@ -4024,7 +4559,8 @@ function LgInsightDetailCmsView({
                         ))}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </EditableBlock>
@@ -4032,16 +4568,28 @@ function LgInsightDetailCmsView({
         );
       })()}
 
-      {layoutVariant === "t2_i1" && (
+      {layoutVariant === "t2_i1" && (() => {
+        const topLeft = (content.topLeftCard || {}) as JsonObj;
+        const topLeftStyle = mergeStyleProps(leftStyle, topLeft);
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <EditableBlock sectionId="left_content" label="Left & Bottom Cards" className="h-full">
-            <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col justify-between h-full">
+            <div
+              style={getLgBorderStyle(topLeftStyle, "all")}
+              className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col justify-between h-full"
+            >
               <div className="space-y-4">
-                <h3 className="text-xl font-bold text-gray800">
-                  {str((content.topLeftCard as JsonObj)?.title)}
+                <h3
+                  style={getLgHeadingStyle(topLeftStyle)}
+                  className="text-xl font-bold text-gray800"
+                >
+                  {str(topLeft.title)}
                 </h3>
-                <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal">
-                  {str((content.topLeftCard as JsonObj)?.paragraph)}
+                <p
+                  style={getLgTextStyle(topLeftStyle)}
+                  className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
+                >
+                  {str(topLeft.paragraph)}
                 </p>
               </div>
             </div>
@@ -4052,35 +4600,62 @@ function LgInsightDetailCmsView({
               { delay: "0.22s" }
             )}
           </EditableBlock>
-          {arr<JsonObj>(content.bottomCards).map((bc, bci) => (
+          {arr<JsonObj>(content.bottomCards).map((bc, bci) => {
+            const bcStyle = mergeStyleProps(leftStyle, bc);
+            return (
             <EditableBlock
               key={bci}
               sectionId="left_content"
               label="Left & Bottom Cards"
               className="h-full"
             >
-              <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col justify-between h-full">
+              <div
+                style={getLgBorderStyle(bcStyle, "all")}
+                className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 flex flex-col justify-between h-full"
+              >
                 <div className="space-y-4">
-                  <h3 className="text-xl font-bold text-gray800">{str(bc.title)}</h3>
-                  <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal">
+                  <h3
+                    style={getLgHeadingStyle(bcStyle)}
+                    className="text-xl font-bold text-gray800"
+                  >
+                    {str(bc.title)}
+                  </h3>
+                  <p
+                    style={getLgTextStyle(bcStyle)}
+                    className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
+                  >
                     {str(bc.paragraph)}
                   </p>
                 </div>
               </div>
             </EditableBlock>
-          ))}
+            );
+          })}
         </div>
-      )}
+        );
+      })()}
 
       {(layoutVariant === "t2_i2" || layoutVariant === "t2_i3") && (() => {
         const left = (content.leftCard || {}) as JsonObj;
+        const leftCStyle = mergeStyleProps(leftStyle, left);
         const right = (content.rightInsightCard || {}) as JsonObj;
         return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <EditableBlock sectionId="left_content" label="Left Detail Card" className="h-full">
-              <div className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col justify-between gap-5 h-full">
-                <h3 className="text-xl font-bold text-gray800">{str(left.title)}</h3>
-                <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal">
+              <div
+                style={getLgBorderStyle(leftCStyle, "all")}
+                className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col justify-between gap-5 h-full"
+              >
+                <h3
+                  style={getLgHeadingStyle(leftCStyle)}
+                  className="text-xl font-bold text-gray800"
+                >
+                  {str(left.title)}
+                </h3>
+                <p
+                  style={getLgTextStyle(leftCStyle)}
+                  className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
+                >
                   {str(left.paragraph)}
                 </p>
               </div>
@@ -4094,24 +4669,46 @@ function LgInsightDetailCmsView({
 
       {layoutVariant === "t2_i4" && (() => {
         const left = (content.leftCard || {}) as JsonObj;
+        const leftCStyle = mergeStyleProps(leftStyle, left);
         const rightSec = (content.rightSection || {}) as JsonObj;
+        const rsStyle = mergeStyleProps(rightStyle, rightSec);
         const innerInsight = (rightSec.insightCard || {}) as JsonObj;
         return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             <EditableBlock sectionId="left_content" label="Left Detail Card" className="h-full">
-              <div className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 h-full">
-                <h3 className="text-xl font-bold text-gray800">{str(left.title)}</h3>
-                <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal">
+              <div
+                style={getLgBorderStyle(leftCStyle, "all")}
+                className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 h-full"
+              >
+                <h3
+                  style={getLgHeadingStyle(leftCStyle)}
+                  className="text-xl font-bold text-gray800"
+                >
+                  {str(left.title)}
+                </h3>
+                <p
+                  style={getLgTextStyle(leftCStyle)}
+                  className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
+                >
                   {str(left.paragraph)}
                 </p>
               </div>
             </EditableBlock>
             <EditableBlock sectionId="right_content" label="Contextualisation Section" className="h-full">
-              <section className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 h-full">
-                <h2 className="text-xl font-bold text-gray800">
+              <section
+                style={getLgBorderStyle(rsStyle, "all")}
+                className="bg-white rounded-2xl border border-gray200 p-6 space-y-5 h-full"
+              >
+                <h2
+                  style={getLgHeadingStyle(rsStyle)}
+                  className="text-xl font-bold text-gray800"
+                >
                   {str(rightSec.heading)}
                 </h2>
-                <div className="space-y-5">
+                <div
+                  style={getLgTextStyle(rsStyle)}
+                  className="space-y-5"
+                >
                   <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
                     {str(rightSec.listIntro)}
                   </p>
@@ -4122,7 +4719,10 @@ function LgInsightDetailCmsView({
                   </ul>
                 </div>
                 {renderIndustryInsightCard(innerInsight, { withBorder: false })}
-                <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                <p
+                  style={getLgTextStyle(rsStyle)}
+                  className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                >
                   {str(rightSec.closingParagraph)}
                 </p>
               </section>
@@ -4155,6 +4755,8 @@ function LgWorkforceStrategiesCmsView({
   const prevCta = (content.prevCta || {}) as JsonObj;
   const nextCta = (content.nextCta || {}) as JsonObj;
   const strategies = arr<JsonObj>(content.strategies);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const strategiesSectionStyle = getSectionStyleObj(content, "strategies");
 
   return (
     <div className="space-y-8">
@@ -4184,17 +4786,29 @@ function LgWorkforceStrategiesCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="Strategies Hero & Graphic">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 flex flex-col lg:flex-row items-center justify-between gap-6">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 flex flex-col lg:flex-row items-center justify-between gap-6"
+        >
           <div className="space-y-3 flex-1">
-            <span className="text-xs font-semibold text-notes uppercase tracking-wider block">
+            <span
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs font-semibold text-notes uppercase tracking-wider block"
+            >
               {str(content.eyebrow, "THE CULMINATION OF THIS REPORT")}
             </span>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up"
+            >
               {str(content.titleLine1, "2026 Proposed Local Government")}
               <br />
               {str(content.titleLine2, "Workforce Strategies")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6 animate-slide-up-delay">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6 animate-slide-up-delay"
+            >
               {str(content.intro)}
             </p>
           </div>
@@ -4216,13 +4830,18 @@ function LgWorkforceStrategiesCmsView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {strategies.map((st, si) => {
           const isOpen = !!openMap[si];
-          const borderCol = str(st.borderColor, si === 0 ? "#9CAA54" : "#046D2A");
+          const sStyle = mergeStyleProps(strategiesSectionStyle, st);
+          const borderCol = str(
+            st.borderColor,
+            sStyle.borderColor || (si === 0 ? "#9CAA54" : "#046D2A")
+          );
           return (
             <div
               key={si}
               style={{
                 animationDelay: `${0.15 + si * 0.15}s`,
                 borderTopColor: borderCol,
+                ...getLgBorderStyle(sStyle, "top"),
               }}
               className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-5"
             >
@@ -4243,11 +4862,14 @@ function LgWorkforceStrategiesCmsView({
                 </button>
               </div>
 
-              <h2 className="text-lg sm:text-xl font-bold text-gray800 leading-snug">
+              <h2
+                style={getLgHeadingStyle(sStyle)}
+                className="text-lg sm:text-xl font-bold text-gray800 leading-snug"
+              >
                 {str(st.title)}
               </h2>
 
-              <div className="space-y-3">
+              <div className="space-y-3" style={getLgTextStyle(sStyle)}>
                 <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
                   <span className="font-bold text-gray800">Objective:</span>{" "}
                   {str(st.objective)}
@@ -4268,6 +4890,7 @@ function LgWorkforceStrategiesCmsView({
               >
                 <div className="overflow-hidden min-h-0">
                   <div
+                    style={getLgTextStyle(sStyle)}
                     className={`transition-opacity duration-[1000ms] ease-out pt-4 border-t border-gray200 space-y-4 ${
                       isOpen ? "opacity-100 delay-150" : "opacity-0"
                     }`}
@@ -4298,6 +4921,8 @@ function LgUpdate2025StrategiesCmsView({
   const nextCta = (content.nextCta || {}) as JsonObj;
   const challengeCards = arr<JsonObj>(content.challengeCards);
   const projects = arr<JsonObj>(content.projects);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const projectsSectionStyle = getSectionStyleObj(content, "projects");
 
   return (
     <div className="space-y-8">
@@ -4323,21 +4948,35 @@ function LgUpdate2025StrategiesCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="2025 Challenges & Intro">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 space-y-6">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 space-y-6"
+        >
           <div className="space-y-3">
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#046D2A] animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-2xl sm:text-3xl font-bold text-[#046D2A] animate-slide-up"
+            >
               {str(content.title, "Workforce Insights: Update on 2025 Strategies")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal animate-slide-up-delay"
+            >
               {str(content.intro)}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {challengeCards.map((c, ci) => (
+            {challengeCards.map((c, ci) => {
+              const cStyle = mergeStyleProps(heroStyle, c);
+              return (
               <div
                 key={ci}
-                style={{ animationDelay: `${0.35 + ci * 0.5}s` }}
+                style={{
+                  animationDelay: `${0.35 + ci * 0.5}s`,
+                  ...getLgBorderStyle(cStyle, "all"),
+                }}
                 className="border border-gray200 rounded-2xl p-5 flex items-start gap-4 animate-card-entrance-slow"
               >
                 <div className="w-14 h-14 rounded-full bg-[#F0F5DF] flex items-center justify-center shrink-0 border border-gray200">
@@ -4348,16 +4987,28 @@ function LgUpdate2025StrategiesCmsView({
                   />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-gray800">{str(c.title)}</h3>
-                  <p className="text-xs text-gray600 leading-relaxed">
+                  <h3
+                    style={getLgHeadingStyle(cStyle)}
+                    className="text-sm font-bold text-gray800"
+                  >
+                    {str(c.title)}
+                  </h3>
+                  <p
+                    style={getLgTextStyle(cStyle)}
+                    className="text-xs text-gray600 leading-relaxed"
+                  >
                     {str(c.text)}
                   </p>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
-          <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full xl:w-2/3">
+          <p
+            style={getLgTextStyle(heroStyle)}
+            className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full xl:w-2/3"
+          >
             {str(content.closingIntro)}
           </p>
         </div>
@@ -4367,13 +5018,18 @@ function LgUpdate2025StrategiesCmsView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {projects.map((proj, pi) => {
           const isOpen = !!openMap[pi];
-          const borderCol = str(proj.borderColor, pi === 0 ? "#9CAA54" : "#046D2A");
+          const pStyle = mergeStyleProps(projectsSectionStyle, proj);
+          const borderCol = str(
+            proj.borderColor,
+            pStyle.borderColor || (pi === 0 ? "#9CAA54" : "#046D2A")
+          );
           return (
             <div
               key={pi}
               style={{
                 animationDelay: `${0.15 + pi * 0.15}s`,
                 borderTopColor: borderCol,
+                ...getLgBorderStyle(pStyle, "top"),
               }}
               className="animate-card-entrance bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-5"
             >
@@ -4394,11 +5050,17 @@ function LgUpdate2025StrategiesCmsView({
                 </button>
               </div>
 
-              <h2 className="text-lg sm:text-xl font-bold text-gray800 leading-snug">
+              <h2
+                style={getLgHeadingStyle(pStyle)}
+                className="text-lg sm:text-xl font-bold text-gray800 leading-snug"
+              >
                 {str(proj.title)}
               </h2>
 
-              <div className="space-y-4 text-xs sm:text-sm text-gray600 leading-relaxed">
+              <div
+                style={getLgTextStyle(pStyle)}
+                className="space-y-4 text-xs sm:text-sm text-gray600 leading-relaxed"
+              >
                 {arr<string>(proj.introParagraphs).map((p, idx) => (
                   <p key={idx}>{p}</p>
                 ))}
@@ -4499,6 +5161,9 @@ function LgExistingStrategiesCmsView({
     strategies.find((s) => num(s.id) === selectedId) || strategies[0] || {};
   const prevCta = (content.prevCta || {}) as JsonObj;
   const nextCta = (content.nextCta || {}) as JsonObj;
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const strategiesSectionStyle = getSectionStyleObj(content, "strategies");
+  const selectedStyle = mergeStyleProps(strategiesSectionStyle, selectedStrategy);
 
   return (
     <div className="space-y-8">
@@ -4528,12 +5193,21 @@ function LgExistingStrategiesCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="Existing Strategies Hero">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6"
+        >
           <div className="space-y-3 flex-1">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up"
+            >
               {str(content.title, "Existing Industry-Sector Strategies")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6 animate-slide-up-delay">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6 animate-slide-up-delay"
+            >
               {str(content.intro)}
             </p>
           </div>
@@ -4566,13 +5240,17 @@ function LgExistingStrategiesCmsView({
           {strategies.map((item, idx) => {
             const idVal = num(item.id, idx + 1);
             const isSelected = idVal === selectedId;
+            const iStyle = mergeStyleProps(strategiesSectionStyle, item);
             return (
               <React.Fragment key={idVal}>
                 <button
                   type="button"
                   aria-pressed={isSelected}
                   data-report-surface="neutral"
-                  style={{ animationDelay: `${0.06 + idx * 0.04}s` }}
+                  style={{
+                    animationDelay: `${0.06 + idx * 0.04}s`,
+                    ...getLgBorderStyle(iStyle, "all"),
+                  }}
                   onClick={() =>
                     setSelectedId(
                       isSelected
@@ -4590,10 +5268,16 @@ function LgExistingStrategiesCmsView({
                   }`}
                 >
                   <span className="space-y-4 flex-1">
-                    <span className="text-xs font-semibold text-lg-dark uppercase block">
+                    <span
+                      style={getLgTextStyle(iStyle)}
+                      className="text-xs font-semibold text-lg-dark uppercase block"
+                    >
                       {str(item.code)}
                     </span>
-                    <span className="font-bold text-gray800 leading-normal">
+                    <span
+                      style={getLgHeadingStyle(iStyle)}
+                      className="font-bold text-gray800 leading-normal"
+                    >
                       {str(item.title)}
                     </span>
                   </span>
@@ -4704,10 +5388,14 @@ function LgExistingStrategiesCmsView({
 
           <div
             key={`desktop-strategy-${selectedId}`}
+            style={getLgBorderStyle(selectedStyle, "all")}
             className="bg-[#FAFAF0] rounded-2xl p-6 sm:p-8 space-y-5 animate-content-switch"
           >
             <div className="space-y-5">
-              <h2 className="text-lg sm:text-xl font-bold text-gray800 leading-snug">
+              <h2
+                style={getLgHeadingStyle(selectedStyle)}
+                className="text-lg sm:text-xl font-bold text-gray800 leading-snug"
+              >
                 {String(num(selectedStrategy.id, 1)).padStart(2, "0")} ·{" "}
                 {str(selectedStrategy.title)}
               </h2>
@@ -4727,7 +5415,10 @@ function LgExistingStrategiesCmsView({
               )}
             </div>
 
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal">
+            <p
+              style={getLgTextStyle(selectedStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
+            >
               <LgRichInline text={str(selectedStrategy.description)} />
             </p>
 
@@ -4738,18 +5429,30 @@ function LgExistingStrategiesCmsView({
                 HOW THIS INFORMS PUBLIC SKILLS AUSTRALIA&apos;S WORK
               </span>
               <div className="space-y-5">
-                {arr<JsonObj>(selectedStrategy.impactItems).map((imp, idx) => (
+                {arr<JsonObj>(selectedStrategy.impactItems).map((imp, idx) => {
+                  const impStyle = mergeStyleProps(selectedStyle, imp);
+                  return (
                   <div
                     key={idx}
                     data-report-surface="neutral"
+                    style={getLgBorderStyle(impStyle, "left")}
                     className="bg-[#F0F5DF] rounded-xl border-l-12 border-l-[#9CAA54] p-4 sm:p-5 space-y-3"
                   >
-                    <h3 className="font-medium text-gray800">{str(imp.title)}</h3>
-                    <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                    <h3
+                      style={getLgHeadingStyle(impStyle)}
+                      className="font-medium text-gray800"
+                    >
+                      {str(imp.title)}
+                    </h3>
+                    <p
+                      style={getLgTextStyle(impStyle)}
+                      className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                    >
                       <LgRichInline text={str(imp.description)} />
                     </p>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -5026,6 +5729,9 @@ function LgFederalInitiativesCmsView({
   );
   const prevCta = (content.prevCta || {}) as JsonObj;
   const nextCta = (content.nextCta || {}) as JsonObj;
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const initSectionStyle = getSectionStyleObj(content, "initiatives");
+  const selectedInitStyle = mergeStyleProps(initSectionStyle, selectedItem);
 
   return (
     <div className="space-y-8">
@@ -5051,12 +5757,21 @@ function LgFederalInitiativesCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="Federal Initiatives Hero">
-        <div className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6"
+        >
           <div className="space-y-3 flex-1">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray800 leading-tight animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray800 leading-tight animate-slide-up"
+            >
               {str(content.title, "Federal Government Initiatives")}
             </h1>
-            <p className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6 animate-slide-up-delay">
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6 animate-slide-up-delay"
+            >
               {str(content.intro)}
             </p>
           </div>
@@ -5089,13 +5804,17 @@ function LgFederalInitiativesCmsView({
           {initiatives.map((item, idx) => {
             const idVal = num(item.id, idx);
             const isSelected = idVal === selectedId;
+            const iStyle = mergeStyleProps(initSectionStyle, item);
             return (
               <React.Fragment key={idVal}>
                 <button
                   type="button"
                   aria-pressed={isSelected}
                   data-report-surface="neutral"
-                  style={{ animationDelay: `${0.06 + idx * 0.04}s` }}
+                  style={{
+                    animationDelay: `${0.06 + idx * 0.04}s`,
+                    ...getLgBorderStyle(iStyle, "all"),
+                  }}
                   onClick={() =>
                     setSelectedId(
                       isSelected
@@ -5113,10 +5832,16 @@ function LgFederalInitiativesCmsView({
                   }`}
                 >
                   <span className="space-y-4 flex-1">
-                    <span className="text-xs font-semibold text-notes block">
+                    <span
+                      style={getLgTextStyle(iStyle)}
+                      className="text-xs font-semibold text-notes block"
+                    >
                       {String(idx + 1).padStart(2, "0")}
                     </span>
-                    <span className="font-bold text-gray800 leading-normal">
+                    <span
+                      style={getLgHeadingStyle(iStyle)}
+                      className="font-bold text-gray800 leading-normal"
+                    >
                       {str(item.title)}
                     </span>
                   </span>
@@ -5212,10 +5937,14 @@ function LgFederalInitiativesCmsView({
 
           <div
             key={`desktop-init-${selectedId}`}
+            style={getLgBorderStyle(selectedInitStyle, "all")}
             className="bg-[#FAFAF0] rounded-2xl p-6 sm:p-8 space-y-5 animate-content-switch"
           >
             <div className="space-y-5">
-              <h2 className="text-lg sm:text-xl font-bold text-gray800 leading-snug">
+              <h2
+                style={getLgHeadingStyle(selectedInitStyle)}
+                className="text-lg sm:text-xl font-bold text-gray800 leading-snug"
+              >
                 {String(selectedIndex + 1).padStart(2, "0")} ·{" "}
                 {str(selectedItem.title)}
               </h2>
@@ -5223,7 +5952,10 @@ function LgFederalInitiativesCmsView({
                 {str(selectedItem.subtitle)}
               </p>
             </div>
-            <div className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal">
+            <div
+              style={getLgTextStyle(selectedInitStyle)}
+              className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal"
+            >
               <LgInitiativeDescription item={selectedItem} />
             </div>
             <hr className="border-t border-gray200 my-4" />
@@ -5233,9 +5965,13 @@ function LgFederalInitiativesCmsView({
               </span>
               <div
                 data-report-surface="neutral"
+                style={getLgBorderStyle(selectedInitStyle, "left")}
                 className="bg-[#F0F5DF] rounded-xl border-l-12 border-l-[#9CAA54] p-4 sm:p-5 space-y-3"
               >
-                <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
+                <p
+                  style={getLgTextStyle(selectedInitStyle)}
+                  className="text-xs sm:text-sm text-gray600 leading-relaxed"
+                >
                   <LgInitiativeImpactDescription item={selectedItem} />
                 </p>
               </div>
@@ -5260,6 +5996,9 @@ function LgLookingForwardCmsView({
 }) {
   const prevCta = (content.prevCta || {}) as JsonObj;
   const cards = arr<JsonObj>(content.cards);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const cardsSectionStyle = getSectionStyleObj(content, "cards");
+  const summaryStyle = getSectionStyleObj(content, "summary_box");
 
   return (
     <div className="space-y-8">
@@ -5279,18 +6018,28 @@ function LgLookingForwardCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="2027 & Beyond Hero">
-        <div className="group bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 transition-[border-color,box-shadow] duration-300 hover:border-[#B2DB79] hover:shadow-md">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="group bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 transition-[border-color,box-shadow] duration-300 hover:border-[#B2DB79] hover:shadow-md"
+        >
           <div className="space-y-3 flex-1">
-            <span className="text-xs font-semibold text-notes uppercase tracking-wider block">
+            <span
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs font-semibold text-notes uppercase tracking-wider block"
+            >
               {str(content.eyebrow, "LOOKING FORWARD")}
             </span>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up"
+            >
               {str(content.title, "2027 and Beyond")}
             </h1>
             <div className="space-y-3 animate-slide-up-delay">
               {arr<string>(content.introParagraphs).map((p, idx) => (
                 <p
                   key={idx}
+                  style={getLgTextStyle(heroStyle)}
                   className="text-xs sm:text-sm text-gray600 leading-relaxed font-normal w-full lg:w-5/6"
                 >
                   <LgRichInline
@@ -5316,7 +6065,9 @@ function LgLookingForwardCmsView({
 
       <EditableBlock sectionId="cards" label="Line of Inquiry Cards">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          {cards.map((c, ci) => (
+          {cards.map((c, ci) => {
+            const cStyle = mergeStyleProps(cardsSectionStyle, c);
+            return (
             <div
               key={ci}
               style={{
@@ -5325,6 +6076,7 @@ function LgLookingForwardCmsView({
                   c.borderColor,
                   ci < 2 ? "#9CAA54" : "#046D2A"
                 ),
+                ...getLgBorderStyle(cStyle, "top"),
               }}
               className="group bg-white rounded-2xl border border-gray200 border-t-12 p-6 space-y-4 flex flex-col justify-between transition-all duration-200 hover:border-2 hover:border-[#728C28] animate-card-entrance-slow"
             >
@@ -5336,20 +6088,30 @@ function LgLookingForwardCmsView({
                     className="w-6 h-6 object-contain"
                   />
                 </div>
-                <span className="text-xs font-semibold text-notes uppercase block">
+                <span
+                  style={getLgTextStyle(cStyle)}
+                  className="text-xs font-semibold text-notes uppercase block"
+                >
                   {str(c.eyebrow)}
                 </span>
-                <h3 className="text-base sm:text-lg font-bold text-gray800 leading-snug">
+                <h3
+                  style={getLgHeadingStyle(cStyle)}
+                  className="text-base sm:text-lg font-bold text-gray800 leading-snug"
+                >
                   {str(c.title)}
                 </h3>
                 {str(c.description) && (
-                  <p className="text-xs text-gray600 leading-relaxed font-normal">
+                  <p
+                    style={getLgTextStyle(cStyle)}
+                    className="text-xs text-gray600 leading-relaxed font-normal"
+                  >
                     {str(c.description)}
                   </p>
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </EditableBlock>
 
@@ -5360,10 +6122,14 @@ function LgLookingForwardCmsView({
               animationDelay: "1.85s",
               backgroundColor: "rgba(138, 201, 0, 0.1)",
               borderWidth: 2,
+              ...getLgBorderStyle(summaryStyle, "all"),
             }}
             className="border border-[#B2DB79] rounded-2xl p-5 transition-[border-color,box-shadow] duration-300 hover:border-[#728C28] hover:shadow-md animate-card-entrance-slow"
           >
-            <p className="text-sm text-gray600 leading-relaxed w-full xl:w-1/2">
+            <p
+              style={getLgTextStyle(summaryStyle)}
+              className="text-sm text-gray600 leading-relaxed w-full xl:w-1/2"
+            >
               <LgRichInline
                 text={str(content.summaryBoxText)}
                 boldClassName="font-bold text-lg-dark"
@@ -5417,6 +6183,9 @@ function LgDownloadsCmsView({
   const prevCta = (content.prevCta || {}) as JsonObj;
   const full = (content.fullReport || {}) as JsonObj;
   const previous = arr<JsonObj>(content.previousReports);
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const fullStyle = mergeStyleProps(getSectionStyleObj(content, "full_report"), full);
+  const prevSectionStyle = getSectionStyleObj(content, "previous_reports");
 
   return (
     <div className="space-y-8">
@@ -5436,12 +6205,21 @@ function LgDownloadsCmsView({
       </LocalGovernmentReportUtilityRow>
 
       <EditableBlock sectionId="hero" label="Downloads Hero Header">
-        <div className="relative bg-white border border-gray200 rounded-2xl p-6 overflow-hidden flex items-center justify-between min-h-[140px]">
+        <div
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="relative bg-white border border-gray200 rounded-2xl p-6 overflow-hidden flex items-center justify-between min-h-[140px]"
+        >
           <div className="space-y-1 relative z-10 min-w-0 flex-1">
-            <span className="text-xs font-bold text-[#9CAA54] uppercase tracking-wider block">
+            <span
+              style={getLgTextStyle(heroStyle)}
+              className="text-xs font-bold text-[#9CAA54] uppercase tracking-wider block"
+            >
               {str(content.eyebrow, "Download PDF")}
             </span>
-            <h1 className="text-2xl sm:text-3xl lg:text-[clamp(1.5rem,2.5vw,2.25rem)] lg:whitespace-nowrap font-bold text-[#046D2A] leading-tight animate-slide-up">
+            <h1
+              style={getLgHeadingStyle(heroStyle)}
+              className="text-2xl sm:text-3xl lg:text-[clamp(1.5rem,2.5vw,2.25rem)] lg:whitespace-nowrap font-bold text-[#046D2A] leading-tight animate-slide-up"
+            >
               {str(content.title, "Local Government Workforce Insights Reports PDFs")}
             </h1>
           </div>
@@ -5459,11 +6237,17 @@ function LgDownloadsCmsView({
         <EditableBlock sectionId="full_report" label="Full Report PDF Card" className="flex flex-col">
           <div
             data-report-surface="neutral"
-            style={{ animationDelay: "0.15s" }}
+            style={{
+              animationDelay: "0.15s",
+              ...getLgBorderStyle(fullStyle, "all"),
+            }}
             className="animate-card-entrance bg-[#046D2A] border border-gray200 text-white rounded-2xl p-6 flex flex-col justify-between space-y-6 flex-1"
           >
             <div className="space-y-6">
-              <span className="text-xs font-bold text-white/80 uppercase tracking-wider block">
+              <span
+                style={getLgTextStyle(fullStyle)}
+                className="text-xs font-bold text-white/80 uppercase tracking-wider block"
+              >
                 {str(full.badge, "FULL REPORT")}
               </span>
               <div className="w-16 h-16 flex items-center justify-center shrink-0">
@@ -5474,10 +6258,16 @@ function LgDownloadsCmsView({
                 />
               </div>
               <div className="space-y-3">
-                <h2 className="text-xl font-bold text-white leading-snug">
+                <h2
+                  style={getLgHeadingStyle(fullStyle)}
+                  className="text-xl font-bold text-white leading-snug"
+                >
                   {str(full.title)}
                 </h2>
-                <p className="text-sm text-white/90 leading-relaxed font-normal">
+                <p
+                  style={getLgTextStyle(fullStyle)}
+                  className="text-sm text-white/90 leading-relaxed font-normal"
+                >
                   {str(full.description)}
                 </p>
               </div>
@@ -5498,24 +6288,38 @@ function LgDownloadsCmsView({
 
         <EditableBlock sectionId="previous_reports" label="Previous Reports Card" className="flex flex-col">
           <div
-            style={{ animationDelay: "0.27s" }}
+            style={{
+              animationDelay: "0.27s",
+              ...getLgBorderStyle(prevSectionStyle, "top"),
+            }}
             className="animate-card-entrance bg-white border border-gray200 border-t-[12px] border-t-[#9CAA54] rounded-2xl p-6 flex flex-col justify-between space-y-6 flex-1"
           >
             <div className="space-y-6">
-              <span className="text-xs font-semibold text-gray600 uppercase tracking-wider block">
+              <span
+                style={getLgHeadingStyle(prevSectionStyle)}
+                className="text-xs font-semibold text-gray600 uppercase tracking-wider block"
+              >
                 {str(content.previousHeading, "PREVIOUS REPORTS")}
               </span>
               <div className="space-y-4">
-                {previous.map((pr, idx) => (
+                {previous.map((pr, idx) => {
+                  const prStyle = mergeStyleProps(prevSectionStyle, pr);
+                  return (
                   <a
                     key={idx}
                     href={str(pr.url, "#")}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ animationDelay: `${0.33 + idx * 0.06}s` }}
+                    style={{
+                      animationDelay: `${0.33 + idx * 0.06}s`,
+                      ...getLgBorderStyle(prStyle, "all"),
+                    }}
                     className="animate-card-entrance bg-[#9CAA5433] border border-[#9CAA54] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors hover:bg-[#EAF1D6] hover:border-[#728C28] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#728C28] no-underline"
                   >
-                    <span className="text-xs sm:text-sm font-bold text-gray800">
+                    <span
+                      style={getLgHeadingStyle(prStyle)}
+                      className="text-xs sm:text-sm font-bold text-gray800"
+                    >
                       {str(pr.title)}
                     </span>
                     <ExternalLink
@@ -5523,7 +6327,8 @@ function LgDownloadsCmsView({
                       aria-hidden="true"
                     />
                   </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
