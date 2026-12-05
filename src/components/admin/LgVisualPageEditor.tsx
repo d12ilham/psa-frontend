@@ -5,14 +5,12 @@ import Link from "next/link";
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Columns2,
   Eye,
   EyeOff,
   ExternalLink,
-  Image as ImageIcon,
   ListChecks,
   MousePointerClick,
   PanelLeft,
@@ -53,13 +51,6 @@ import {
   type LgHeroButtonIcon,
   type LgHeroButtonVariant,
 } from "@/lib/lgHeroButtons";
-import {
-  getHeroBackgroundObj,
-  getLgHeroBackgroundStyle,
-  type LgHeroBackground,
-  type LgHeroBgPosition,
-  type LgHeroBgSize,
-} from "@/lib/lgHeroBackground";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import { SITE_SETTINGS } from "@/config/reports/sectors";
 import type {
@@ -717,197 +708,6 @@ function HeroButtonsField({
   );
 }
 
-const HERO_BG_SIZES: Array<{ value: LgHeroBgSize; label: string }> = [
-  { value: "cover", label: "Cover" },
-  { value: "contain", label: "Contain" },
-];
-
-const HERO_BG_POSITIONS: Array<{ value: LgHeroBgPosition; label: string }> = [
-  { value: "right", label: "Right" },
-  { value: "top", label: "Top" },
-  { value: "bottom", label: "Bottom" },
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-];
-
-function HeroBackgroundField({
-  value,
-  advancedMode,
-  onChange,
-}: {
-  value: LgHeroBackground;
-  advancedMode?: boolean;
-  onChange: (next: LgHeroBackground | undefined) => void;
-}) {
-  const [open, setOpen] = useState(Boolean(value.url));
-  const hasBg = Boolean(value.url);
-
-  const update = (patch: Partial<LgHeroBackground>) => {
-    const merged: LgHeroBackground = { ...value, ...patch };
-    if (!merged.url) {
-      onChange(undefined);
-    } else {
-      onChange({
-        url: merged.url,
-        size: merged.size || "cover",
-        position: merged.position || "right",
-      });
-    }
-  };
-
-  return (
-    <div className="rounded-xl border border-[#E5E8DA] bg-white overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#252D02] bg-[#F7F8F0] hover:bg-[#F0F5DF] cursor-pointer"
-      >
-        <span className="inline-flex items-center gap-2 min-w-0">
-          <ImageIcon className="w-3.5 h-3.5 text-[#598303] shrink-0" />
-          <span className="truncate">Hero Background Image / Wave</span>
-          {hasBg && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#F0F5DF] border border-[#B2DB79] text-[10px] text-[#416102] shrink-0">
-              {value.url && (
-                <img
-                  src={value.url}
-                  alt=""
-                  className="w-3 h-3 rounded-sm object-cover"
-                />
-              )}
-              <span>Active</span>
-            </span>
-          )}
-        </span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-[#535862] shrink-0 transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {open && (
-        <div className="p-3 border-t border-[#E5E8DA] space-y-3 bg-white">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-bold uppercase text-[#535862]">
-              Quick Presets
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => onChange(undefined)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                  !hasBg
-                    ? "bg-[#252D02] text-white border-[#252D02]"
-                    : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA]"
-                }`}
-              >
-                None
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    url: "/images/wave-right.png",
-                    size: "contain",
-                    position: "right",
-                  })
-                }
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                  value.url === "/images/wave-right.png"
-                    ? "bg-[#046D2A] text-white border-[#046D2A]"
-                    : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA]"
-                }`}
-              >
-                Wave Right
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    url: "/images/wave-left.png",
-                    size: "contain",
-                    position: "left",
-                  })
-                }
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                  value.url === "/images/wave-left.png"
-                    ? "bg-[#046D2A] text-white border-[#046D2A]"
-                    : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA]"
-                }`}
-              >
-                Wave Left
-              </button>
-            </div>
-          </div>
-
-          <FriendlyImagePicker
-            label="Select or Upload Background Image"
-            value={value.url || ""}
-            advancedMode={advancedMode}
-            onChange={(url) =>
-              url ? update({ url }) : onChange(undefined)
-            }
-          />
-
-          {hasBg && (
-            <>
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold uppercase text-[#535862]">
-                  Background Size
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {HERO_BG_SIZES.map((sOpt) => {
-                    const active = (value.size || "cover") === sOpt.value;
-                    return (
-                      <button
-                        key={sOpt.value}
-                        type="button"
-                        onClick={() => update({ size: sOpt.value })}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                          active
-                            ? "bg-[#046D2A] text-white border-[#046D2A]"
-                            : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA]"
-                        }`}
-                      >
-                        {sOpt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold uppercase text-[#535862]">
-                  Background Position
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {HERO_BG_POSITIONS.map((pOpt) => {
-                    const active = (value.position || "right") === pOpt.value;
-                    return (
-                      <button
-                        key={pOpt.value}
-                        type="button"
-                        onClick={() => update({ position: pOpt.value })}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                          active
-                            ? "bg-[#046D2A] text-white border-[#046D2A]"
-                            : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA]"
-                        }`}
-                      >
-                        {pOpt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function StrategiesListFields({
   strategies,
   advancedMode,
@@ -1468,13 +1268,7 @@ function LgTransitionVisualPreview({
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 pb-12 z-10 relative px-6">
         <EditableBlock sectionId="hero" label="Headline & Prompt" className="w-full max-w-5xl mx-auto mb-8">
-          <div
-            style={{
-              ...getLgBorderStyle(heroStyle, "all"),
-              ...getLgHeroBackgroundStyle(tc),
-            }}
-            className="text-center space-y-5 p-4 rounded-2xl overflow-hidden"
-          >
+          <div style={getLgBorderStyle(heroStyle, "all")} className="text-center space-y-5 p-4 rounded-2xl">
             <p
               style={getLgEyebrowColorStyle(tc, getLgTextStyle(heroStyle))}
               className="text-xs font-semibold uppercase tracking-wider text-[#046D2A]"
@@ -1641,7 +1435,7 @@ export function LgSectionForm({
         onChangePage={onChangePage}
       />
       {sectionId === "hero" && (
-        <div className="pt-3 border-t border-[#E5E8DA] space-y-4">
+        <div className="pt-3 border-t border-[#E5E8DA]">
           <HeroButtonsField
             buttons={heroButtons}
             pages={pages}
@@ -1649,19 +1443,6 @@ export function LgSectionForm({
             onChange={(nextBtns) =>
               onChangePage({ content: { ...content, heroButtons: nextBtns } })
             }
-          />
-          <HeroBackgroundField
-            value={getHeroBackgroundObj(content)}
-            advancedMode={advancedMode}
-            onChange={(nextBg) => {
-              const nextContent: JsonObj = { ...content };
-              if (!nextBg || !nextBg.url) {
-                delete nextContent.heroBackground;
-              } else {
-                nextContent.heroBackground = nextBg;
-              }
-              onChangePage({ content: nextContent });
-            }}
           />
         </div>
       )}
