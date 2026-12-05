@@ -57,6 +57,7 @@ import {
   getLgHeadingStyle,
   getLgTextStyle,
 } from "@/lib/lgStyleHelpers";
+import { getLgHeroBackgroundStyle } from "@/lib/lgHeroBackground";
 import {
   DEFAULT_LANDING_EXEC_DESC,
   DEFAULT_LANDING_INTRO_DESC,
@@ -1194,8 +1195,11 @@ export function CmsReportLandingView({
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 sm:pt-14 pb-12 z-10 relative px-4">
         <div
-          className="max-w-5xl mx-auto text-center mb-8 sm:mb-10 space-y-6 rounded-2xl"
-          style={getLgBorderStyle(lgHeroStyle, "all")}
+          className="max-w-5xl mx-auto text-center mb-8 sm:mb-10 space-y-6 rounded-2xl overflow-hidden"
+          style={{
+            ...getLgBorderStyle(lgHeroStyle, "all"),
+            ...(isLgLanding ? getLgHeroBackgroundStyle(tc) : {}),
+          }}
         >
           <div className="animate-slide-up space-y-4">
             <p

@@ -28,6 +28,10 @@ import {
   resolveLgHeroButtons,
   type LgHeroButton,
 } from "@/lib/lgHeroButtons";
+import {
+  getHeroBackgroundObj,
+  getLgHeroBackgroundStyle,
+} from "@/lib/lgHeroBackground";
 import type { CmsFootnote, PublicReportPageResponse } from "@/lib/cmsApi";
 
 type JsonObj = Record<string, unknown>;
@@ -405,7 +409,10 @@ function LgIntroductionCmsView({
 
   return (
     <div className="space-y-5">
-      <div className="bg-white border border-gray200 rounded-2xl p-6 flex flex-col lg:flex-row items-start gap-8 lg:gap-8 xl:gap-[100px]">
+      <div
+        style={getLgHeroBackgroundStyle(content)}
+        className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden flex flex-col lg:flex-row items-start gap-8 lg:gap-8 xl:gap-[100px]"
+      >
         <EditableBlock
           sectionId="hero"
           label="Hero & Buttons"
@@ -734,13 +741,18 @@ function LgAboutCmsView({
       <EditableBlock sectionId="hero" label="About Hero & Partnership">
         <div
           className="bg-white border border-gray200 rounded-2xl p-6 relative overflow-hidden space-y-6"
-          style={getLgBorderStyle(heroSecStyle, "all")}
+          style={{
+            ...getLgBorderStyle(heroSecStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
         >
-          <img
-            src={str(content.waveImage, "/images/wave-right.png")}
-            alt=""
-            className="absolute top-0 right-0 w-80 pointer-events-none opacity-40 z-0 object-contain object-top-right select-none animate-hero-rotate"
-          />
+          {!getHeroBackgroundObj(content).url && (
+            <img
+              src={str(content.waveImage, "/images/wave-right.png")}
+              alt=""
+              className="absolute top-0 right-0 w-80 pointer-events-none opacity-40 z-0 object-contain object-top-right select-none animate-hero-rotate"
+            />
+          )}
 
           <div className="relative z-10 max-w-3xl space-y-4">
             <h1
@@ -1005,7 +1017,10 @@ function LgMethodologyCmsView({
 
   return (
     <div className="space-y-8">
-      <div className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div
+        style={getLgHeroBackgroundStyle(content)}
+        className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8"
+      >
         <EditableBlock
           sectionId="hero"
           label="Methodology Intro & Steps"
@@ -1458,8 +1473,11 @@ function LgExecutiveSummaryCmsView({
     <div className="space-y-6">
       <EditableBlock sectionId="hero" label="Hero & Flow Graphics">
         <div
-          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-          style={getLgBorderStyle(heroSecStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={{
+            ...getLgBorderStyle(heroSecStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
         >
           <div className="lg:col-span-7 space-y-4">
             <h1
@@ -1950,8 +1968,11 @@ function LgDriversOfChangeCmsView({
     <div className="space-y-6">
       <EditableBlock sectionId="hero" label="Drivers Intro & Diagram">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
         >
           <div className="lg:col-span-8 space-y-4">
             <h1
@@ -2267,8 +2288,11 @@ function LgIndustryOverviewCmsView({
   return (
     <div className="space-y-6">
       <div
-        style={getLgBorderStyle(heroStyle, "all")}
-        className="bg-white border border-gray200 rounded-2xl p-6 space-y-8"
+        style={{
+          ...getLgBorderStyle(heroStyle, "all"),
+          ...getLgHeroBackgroundStyle(content),
+        }}
+        className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden space-y-8"
       >
         <EditableBlock sectionId="hero" label="Overview Hero & Diagram">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -3929,8 +3953,11 @@ function LgIndustryProfileCmsView({
     <div className="space-y-5">
       <EditableBlock sectionId="hero" label="Profile Intro & Graphic">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
         >
           <div className="lg:col-span-8 space-y-4">
             <h1
@@ -4163,8 +4190,11 @@ function LgWorkforceInsightsCmsView({
 
       <EditableBlock sectionId="hero" label="Insights Hero & Intro">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
         >
           <div className="lg:col-span-8 space-y-4">
             <h1
@@ -4918,8 +4948,11 @@ function LgWorkforceStrategiesCmsView({
 
       <EditableBlock sectionId="hero" label="Strategies Hero & Graphic">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 flex flex-col lg:flex-row items-center justify-between gap-6"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-6"
         >
           <div className="space-y-3 flex-1">
             <span
@@ -5084,8 +5117,11 @@ function LgUpdate2025StrategiesCmsView({
 
       <EditableBlock sectionId="hero" label="2025 Challenges & Intro">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 space-y-6"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 overflow-hidden space-y-6"
         >
           <div className="space-y-3">
             <h1
@@ -5333,8 +5369,11 @@ function LgExistingStrategiesCmsView({
 
       <EditableBlock sectionId="hero" label="Existing Strategies Hero">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-6"
         >
           <div className="space-y-3 flex-1">
             <h1
@@ -5901,8 +5940,11 @@ function LgFederalInitiativesCmsView({
 
       <EditableBlock sectionId="hero" label="Federal Initiatives Hero">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-6"
         >
           <div className="space-y-3 flex-1">
             <h1
@@ -6166,8 +6208,11 @@ function LgLookingForwardCmsView({
 
       <EditableBlock sectionId="hero" label="2027 & Beyond Hero">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
-          className="group bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 transition-[border-color,box-shadow] duration-300 hover:border-[#B2DB79] hover:shadow-md"
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
+          className="group bg-white border border-gray200 rounded-2xl p-6 sm:p-8 overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-6 transition-[border-color,box-shadow] duration-300 hover:border-[#B2DB79] hover:shadow-md"
         >
           <div className="space-y-3 flex-1">
             <span
@@ -6357,7 +6402,10 @@ function LgDownloadsCmsView({
 
       <EditableBlock sectionId="hero" label="Downloads Hero Header">
         <div
-          style={getLgBorderStyle(heroStyle, "all")}
+          style={{
+            ...getLgBorderStyle(heroStyle, "all"),
+            ...getLgHeroBackgroundStyle(content),
+          }}
           className="relative bg-white border border-gray200 rounded-2xl p-6 overflow-hidden flex items-center justify-between min-h-[140px]"
         >
           <div className="space-y-2 relative z-10 min-w-0 flex-1">
