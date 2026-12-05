@@ -231,10 +231,10 @@ export default function EditReportPage({
       )}
 
       {report && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Chapter List Sidebar */}
           {!(sidebarCollapsed && isLgVisualEditable) && (
-            <div className="lg:col-span-4 xl:col-span-3 space-y-3">
+            <div className="lg:col-span-4 xl:col-span-3 space-y-3 lg:sticky lg:top-24 lg:self-start">
               <button
                 type="button"
                 onClick={() => setSelectedTab("settings")}
@@ -262,7 +262,7 @@ export default function EditReportPage({
                   </button>
                 </div>
 
-                <div className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
+                <div className="space-y-1 max-h-[calc(100vh-14rem)] overflow-y-auto pr-1">
                   {pages.map((p, idx) => (
                     <div
                       key={p.id}

@@ -22,6 +22,12 @@ import {
   getLgHeadingStyle,
   getLgTextStyle,
 } from "@/lib/lgStyleHelpers";
+import {
+  getDefaultIntroHeroButtons,
+  getLgEyebrowColorStyle,
+  resolveLgHeroButtons,
+  type LgHeroButton,
+} from "@/lib/lgHeroButtons";
 import type { CmsFootnote, PublicReportPageResponse } from "@/lib/cmsApi";
 
 type JsonObj = Record<string, unknown>;
@@ -245,6 +251,119 @@ function LgSourcesCard({
   );
 }
 
+const LG_HERO_BTN_CLASS: Record<LgHeroButton["variant"], string> = {
+  dark: "bg-lg-dark hover:bg-[#046D2A] text-white font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
+  primary:
+    "bg-[#8AC900] hover:bg-[#77A60D] text-[#1B240E] font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
+  "outline-green":
+    "border border-[#B2DB79] bg-[#FAFAF0] hover:bg-gray-50 text-notes font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
+  "outline-white":
+    "border border-gray200 bg-white hover:bg-gray-50 text-[#252D02] font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
+  custom:
+    "border font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-opacity hover:opacity-90 cursor-pointer no-underline",
+};
+
+const LG_HERO_BTN_ACTION: Record<LgHeroButton["variant"], string> = {
+  dark: "download",
+  primary: "primary",
+  "outline-green": "secondary",
+  "outline-white": "secondary",
+  custom: "primary",
+};
+
+function LgHeroBtnIcon({ icon }: { icon?: LgHeroButton["icon"] }) {
+  if (icon === "download") return <Download className="h-3.5 w-3.5 shrink-0" />;
+  if (icon === "arrow") return <ArrowRight className="h-3.5 w-3.5 shrink-0" />;
+  if (icon === "external")
+    return <ExternalLink className="h-3.5 w-3.5 shrink-0" />;
+  return null;
+}
+
+export function LgHeroActionButtons({
+  buttons,
+  onNavigate,
+  align = "left",
+}: {
+  buttons: LgHeroButton[];
+  onNavigate: (pt: string) => void;
+  align?: "left" | "center";
+}) {
+  if (!buttons || buttons.length === 0) return null;
+
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-3 pt-2 ${
+        align === "center" ? "justify-center" : ""
+      }`}
+    >
+      {buttons.map((btn, idx) => {
+        const cls = LG_HERO_BTN_CLASS[btn.variant] || LG_HERO_BTN_CLASS.primary;
+        const actionAttr = LG_HERO_BTN_ACTION[btn.variant] || "primary";
+        const customStyle =
+          btn.variant === "custom"
+            ? {
+                backgroundColor: btn.customBgColor || "#046D2A",
+                color: btn.customTextColor || "#FFFFFF",
+                borderColor: btn.customBorderColor || "transparent",
+              }
+            : undefined;
+        const inner = (
+          <>
+            <span>{btn.label || "Button"}</span>
+            <LgHeroBtnIcon icon={btn.icon} />
+          </>
+        );
+
+        if (btn.linkType === "page") {
+          return (
+            <button
+              key={idx}
+              type="button"
+              data-report-action={actionAttr}
+              style={customStyle}
+              onClick={() => onNavigate(btn.pageType || "introduction")}
+              className={cls}
+            >
+              {inner}
+            </button>
+          );
+        }
+
+        const href = btn.href || "#";
+        const isExternal =
+          Boolean(btn.openInNewTab) || /^(https?:|mailto:)/i.test(href);
+        if (isExternal) {
+          return (
+            <a
+              key={idx}
+              data-report-action={actionAttr}
+              style={customStyle}
+              href={href}
+              target={btn.openInNewTab ? "_blank" : undefined}
+              rel={btn.openInNewTab ? "noopener noreferrer" : undefined}
+              className={cls}
+            >
+              {inner}
+            </a>
+          );
+        }
+
+        return (
+          <Link
+            key={idx}
+            data-report-action={actionAttr}
+            style={customStyle}
+            href={href}
+            className={cls}
+          >
+            {inner}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ── 1. INTRODUCTION TEMPLATE ── */
 function LgIntroductionCmsView({
   data,
@@ -298,7 +417,10 @@ function LgIntroductionCmsView({
           >
             <div className="space-y-4">
               <div className="animate-slide-up space-y-2">
-                <span className="text-xs font-semibold text-notes uppercase block">
+                <span
+                  className="text-xs font-semibold text-notes uppercase block"
+                  style={getLgEyebrowColorStyle(content)}
+                >
                   {str(content.eyebrow, "INTRODUCTION")}
                 </span>
                 <h1
@@ -328,46 +450,17 @@ function LgIntroductionCmsView({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                data-report-action="download"
-                onClick={() => onNavigate("downloads")}
-                className="bg-lg-dark hover:bg-[#046D2A] text-white font-bold text-xs px-5 py-2.5 rounded-full flex items-center gap-2 transition-colors cursor-pointer"
-              >
-                <span>Download {String(data.report.year || "2026")} PDF</span>
-                <Download className="h-3.5 w-3.5" />
-              </button>
-              <Link
-                data-report-action="secondary"
-                href={str(
-                  content.previousReportHref,
-                  "/reports/local-government-workforce-insights-report-2025/downloads"
-                )}
-                className="border border-[#B2DB79] bg-[#FAFAF0] hover:bg-gray-50 text-notes font-bold text-xs px-5 py-2.5 rounded-full transition-colors cursor-pointer no-underline"
-              >
-                Previous Report
-              </Link>
-              {data.report.psaSectorPageUrl ? (
-                <a
-                  data-report-action="secondary"
-                  href={data.report.psaSectorPageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="border border-gray200 bg-white hover:bg-gray-50 text-[#252D02] font-bold text-xs px-5 py-2.5 rounded-full transition-colors cursor-pointer no-underline"
-                >
-                  PSA Website
-                </a>
-              ) : (
-                <button
-                  data-report-action="secondary"
-                  type="button"
-                  disabled
-                  className="border border-gray200 bg-white text-[#252D02] font-bold text-xs px-5 py-2.5 rounded-full"
-                >
-                  PSA Website
-                </button>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(
+                content,
+                getDefaultIntroHeroButtons(
+                  data.report.year || "2026",
+                  str(content.previousReportHref),
+                  data.report.psaSectorPageUrl
+                )
               )}
-            </div>
+              onNavigate={onNavigate}
+            />
           </div>
         </EditableBlock>
 
@@ -598,9 +691,11 @@ function LgIntroductionCmsView({
 function LgAboutCmsView({
   data,
   content,
+  onNavigate,
 }: {
   data: PublicReportPageResponse;
   content: JsonObj;
+  onNavigate: (pt: string) => void;
 }) {
   const undertakesRef = useRef<HTMLDivElement>(null);
   const [isUndertakesVisible, setIsUndertakesVisible] = useState(true);
@@ -660,6 +755,10 @@ function LgAboutCmsView({
             >
               <LgRichInline text={str(content.intro)} />
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
 
           <div
@@ -933,6 +1032,10 @@ function LgMethodologyCmsView({
                   </p>
                 ))}
               </div>
+              <LgHeroActionButtons
+                buttons={resolveLgHeroButtons(content)}
+                onNavigate={onNavigate}
+              />
             </div>
 
             <div className="space-y-4 pt-2">
@@ -1374,6 +1477,10 @@ function LgExecutiveSummaryCmsView({
                 boldClassName="font-semibold text-lg-dark"
               />
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
 
           <div className="lg:col-span-5 flex items-center justify-center lg:justify-end overflow-x-auto py-2">
@@ -1807,9 +1914,11 @@ function LgExecutiveSummaryCmsView({
 function LgDriversOfChangeCmsView({
   data,
   content,
+  onNavigate,
 }: {
   data: PublicReportPageResponse;
   content: JsonObj;
+  onNavigate: (pt: string) => void;
 }) {
   const [activeDriverId, setActiveDriverId] = useState<number | null>(null);
   const [activeMegatrendId, setActiveMegatrendId] = useState<string | null>(null);
@@ -1862,6 +1971,10 @@ function LgDriversOfChangeCmsView({
                 </p>
               ))}
             </div>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
 
           <div className="lg:col-span-4 flex justify-center lg:justify-end p-2">
@@ -2177,6 +2290,10 @@ function LgIndustryOverviewCmsView({
               >
                 <LgRichInline text={str(content.intro)} />
               </p>
+              <LgHeroActionButtons
+                buttons={resolveLgHeroButtons(content)}
+                onNavigate={onNavigate}
+              />
             </div>
 
             <div className="lg:col-span-4 flex justify-center lg:justify-end p-2">
@@ -3770,7 +3887,13 @@ function LgReportBarChart({
   );
 }
 
-function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
+function LgIndustryProfileCmsView({
+  content,
+  onNavigate,
+}: {
+  content: JsonObj;
+  onNavigate: (pt: string) => void;
+}) {
   const [activeGrowthBar, setActiveGrowthBar] = useState<number | null>(4);
   const [activeTrainingBar, setActiveTrainingBar] = useState<number | null>(null);
   const [chartsLoaded, setChartsLoaded] = useState(false);
@@ -3822,6 +3945,10 @@ function LgIndustryProfileCmsView({ content }: { content: JsonObj }) {
             >
               <LgRichInline text={str(content.intro)} />
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
 
           <div className="lg:col-span-4 flex items-center justify-center lg:justify-end p-2">
@@ -4052,6 +4179,10 @@ function LgWorkforceInsightsCmsView({
             >
               {str(content.intro)}
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
           <div className="lg:col-span-4 flex items-center justify-center lg:justify-end p-2">
             <img
@@ -4335,7 +4466,7 @@ function LgInsightDetailCmsView({
             </span>
             <div className="space-y-3 flex-1">
               <span
-                style={getLgTextStyle(headerStyle)}
+                style={getLgEyebrowColorStyle(content, getLgTextStyle(headerStyle))}
                 className="text-xs font-semibold text-notes block"
               >
                 {str(content.eyebrow)}
@@ -4792,7 +4923,7 @@ function LgWorkforceStrategiesCmsView({
         >
           <div className="space-y-3 flex-1">
             <span
-              style={getLgTextStyle(heroStyle)}
+              style={getLgEyebrowColorStyle(content, getLgTextStyle(heroStyle))}
               className="text-xs font-semibold text-notes uppercase tracking-wider block"
             >
               {str(content.eyebrow, "THE CULMINATION OF THIS REPORT")}
@@ -4811,6 +4942,10 @@ function LgWorkforceStrategiesCmsView({
             >
               {str(content.intro)}
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end">
             <img
@@ -5011,6 +5146,10 @@ function LgUpdate2025StrategiesCmsView({
           >
             {str(content.closingIntro)}
           </p>
+          <LgHeroActionButtons
+            buttons={resolveLgHeroButtons(content)}
+            onNavigate={onNavigate}
+          />
         </div>
       </EditableBlock>
 
@@ -5210,6 +5349,10 @@ function LgExistingStrategiesCmsView({
             >
               {str(content.intro)}
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end">
             <img
@@ -5774,6 +5917,10 @@ function LgFederalInitiativesCmsView({
             >
               {str(content.intro)}
             </p>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end">
             <img
@@ -6024,7 +6171,7 @@ function LgLookingForwardCmsView({
         >
           <div className="space-y-3 flex-1">
             <span
-              style={getLgTextStyle(heroStyle)}
+              style={getLgEyebrowColorStyle(content, getLgTextStyle(heroStyle))}
               className="text-xs font-semibold text-notes uppercase tracking-wider block"
             >
               {str(content.eyebrow, "LOOKING FORWARD")}
@@ -6049,6 +6196,10 @@ function LgLookingForwardCmsView({
                 </p>
               ))}
             </div>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none">
             <img
@@ -6209,9 +6360,9 @@ function LgDownloadsCmsView({
           style={getLgBorderStyle(heroStyle, "all")}
           className="relative bg-white border border-gray200 rounded-2xl p-6 overflow-hidden flex items-center justify-between min-h-[140px]"
         >
-          <div className="space-y-1 relative z-10 min-w-0 flex-1">
+          <div className="space-y-2 relative z-10 min-w-0 flex-1">
             <span
-              style={getLgTextStyle(heroStyle)}
+              style={getLgEyebrowColorStyle(content, getLgTextStyle(heroStyle))}
               className="text-xs font-bold text-[#9CAA54] uppercase tracking-wider block"
             >
               {str(content.eyebrow, "Download PDF")}
@@ -6222,6 +6373,10 @@ function LgDownloadsCmsView({
             >
               {str(content.title, "Local Government Workforce Insights Reports PDFs")}
             </h1>
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(content)}
+              onNavigate={onNavigate}
+            />
           </div>
           <div className="absolute right-0 top-0 bottom-0 h-full flex items-center justify-end pointer-events-none">
             <img
@@ -6362,7 +6517,9 @@ export function LocalGovernmentCmsPageView({
         />
       );
     case "about":
-      return <LgAboutCmsView data={data} content={content} />;
+      return (
+        <LgAboutCmsView data={data} content={content} onNavigate={onNavigate} />
+      );
     case "methodology":
       return (
         <LgMethodologyCmsView
@@ -6380,7 +6537,13 @@ export function LocalGovernmentCmsPageView({
         />
       );
     case "drivers_of_change":
-      return <LgDriversOfChangeCmsView data={data} content={content} />;
+      return (
+        <LgDriversOfChangeCmsView
+          data={data}
+          content={content}
+          onNavigate={onNavigate}
+        />
+      );
     case "industry_overview":
       return (
         <LgIndustryOverviewCmsView
@@ -6393,7 +6556,9 @@ export function LocalGovernmentCmsPageView({
     case "state_territory":
       return <LgStateTerritoryCmsView data={data} content={content} />;
     case "industry_profile":
-      return <LgIndustryProfileCmsView content={content} />;
+      return (
+        <LgIndustryProfileCmsView content={content} onNavigate={onNavigate} />
+      );
     case "workforce_insights":
       return (
         <LgWorkforceInsightsCmsView

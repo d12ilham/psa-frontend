@@ -46,8 +46,10 @@ import AnimatedCounter from "@/components/common/AnimatedCounter";
 import AustraliaInteractiveMap from "@/components/common/AustraliaInteractiveMap";
 import {
   LG_CUSTOM_UTILITY_PAGES,
+  LgHeroActionButtons,
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
+import { resolveLgHeroButtons } from "@/lib/lgHeroButtons";
 import {
   getSectionStyleObj,
   mergeStyleProps,
@@ -1199,7 +1201,9 @@ export function CmsReportLandingView({
             <p
               className="text-xs sm:text-xs font-semibold uppercase tracking-wider"
               style={{
-                color: isCorrectionalServices ? "#598303" : "#046D2A",
+                color:
+                  str(tc.eyebrowColor) ||
+                  (isCorrectionalServices ? "#598303" : "#046D2A"),
               }}
             >
               {str(tc.eyebrow, `${report.year} • PUBLIC SKILLS AUSTRALIA`)}
@@ -1220,6 +1224,15 @@ export function CmsReportLandingView({
               "Choose how you explore the digital report; begin with the introduction for a comprehensive overview, or go straight to the executive summary for the key insights and strategies."
             )}
           </p>
+          {isLgLanding && (
+            <LgHeroActionButtons
+              buttons={resolveLgHeroButtons(tc)}
+              align="center"
+              onNavigate={(pt) =>
+                router.push(`${basePath}/${pt}${previewSuffix}`)
+              }
+            />
+          )}
         </div>
 
         <div className="max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-stretch">

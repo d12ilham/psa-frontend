@@ -99,7 +99,9 @@ export default function AdminShell({
       <aside
         data-admin-ui="true"
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#252D02] text-white flex flex-col transition-transform duration-200 ${
-          sidebarOpen ? "lg:static lg:translate-x-0" : "lg:hidden"
+          sidebarOpen
+            ? "lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0"
+            : "lg:hidden"
         } ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
