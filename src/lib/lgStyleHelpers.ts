@@ -6,6 +6,7 @@ export interface LgStyleProps {
   borderColor?: string;
   borderWidth?: number;
   borderSide?: LgBorderSide;
+  eyebrowColor?: string;
   headingColor?: string;
   headingSize?: string;
   textColor?: string;
@@ -56,6 +57,9 @@ export function mergeStyleProps(
   const borderSide =
     validSide(card.borderSide) ?? validSide(sec.borderSide);
 
+  const eyebrowColor =
+    nonEmptyStr(card.eyebrowColor) ?? nonEmptyStr(sec.eyebrowColor);
+
   const headingColor =
     nonEmptyStr(card.headingColor) ?? nonEmptyStr(sec.headingColor);
 
@@ -72,6 +76,7 @@ export function mergeStyleProps(
     borderColor,
     borderWidth,
     borderSide,
+    eyebrowColor,
     headingColor,
     headingSize,
     textColor,

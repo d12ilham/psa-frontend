@@ -1413,6 +1413,16 @@ export function LgSectionForm({
 
   const allSectionStyles = (content.sectionStyles || {}) as Record<string, JsonObj>;
   const secStyleObj = (allSectionStyles[sectionId] || {}) as JsonObj;
+  const hasSectionEyebrow =
+    (sectionId === "hero" &&
+      [
+        "transition",
+        "introduction",
+        "workforce_strategies",
+        "looking_forward",
+        "downloads",
+      ].includes(tpl)) ||
+    (sectionId === "header" && tpl === "insight_detail");
 
   const handleChangeSectionStyle = (nextStyle: LgStyleProps) => {
     const cleaned = applyStyleProps({}, nextStyle);
@@ -1427,6 +1437,13 @@ export function LgSectionForm({
       delete nextContent.sectionStyles;
     } else {
       nextContent.sectionStyles = nextStyles;
+    }
+    if (hasSectionEyebrow) {
+      if (nextStyle.eyebrowColor) {
+        nextContent.eyebrowColor = nextStyle.eyebrowColor;
+      } else {
+        delete nextContent.eyebrowColor;
+      }
     }
     onChangePage({ content: nextContent });
   };
@@ -1503,7 +1520,13 @@ export function LgSectionForm({
         <div className="pt-3 border-t border-[#E5E8DA]">
           <FriendlyAppearancePanel
             title="Section Border, Colour & Font Sizes"
-            value={pickStyleProps(secStyleObj)}
+            value={{
+              ...pickStyleProps(secStyleObj),
+              ...(hasSectionEyebrow
+                ? { eyebrowColor: str(content.eyebrowColor) || undefined }
+                : {}),
+            }}
+            showEyebrowColor={hasSectionEyebrow}
             advancedMode={advancedMode}
             onChange={handleChangeSectionStyle}
           />
@@ -1599,12 +1622,6 @@ function LgSectionFormFields({
               placeholder="2026 • PUBLIC SKILLS AUSTRALIA"
             />
           </div>
-          <FriendlyThemeColorPicker
-            label="Eyebrow Label Colour"
-            value={str(content.eyebrowColor) || undefined}
-            advancedMode={advancedMode}
-            onChange={(hex) => patch({ eyebrowColor: hex || "" })}
-          />
           <div>
             <FLabel>Report Main Headline</FLabel>
             <TextInput
@@ -1694,12 +1711,6 @@ function LgSectionFormFields({
               onChange={(v) => patch({ eyebrow: v })}
             />
           </div>
-          <FriendlyThemeColorPicker
-            label="Eyebrow Label Colour"
-            value={str(content.eyebrowColor) || undefined}
-            advancedMode={advancedMode}
-            onChange={(hex) => patch({ eyebrowColor: hex || "" })}
-          />
           <div>
             <FLabel>Title Line 1</FLabel>
             <TextInput
@@ -3805,12 +3816,6 @@ function LgSectionFormFields({
               onChange={(v) => patch({ eyebrow: v })}
             />
           </div>
-          <FriendlyThemeColorPicker
-            label="Eyebrow Label Colour"
-            value={str(content.eyebrowColor) || undefined}
-            advancedMode={advancedMode}
-            onChange={(hex) => patch({ eyebrowColor: hex || "" })}
-          />
           <div>
             <FLabel>Theme Title</FLabel>
             <TextInput
@@ -4382,12 +4387,6 @@ function LgSectionFormFields({
             value={str(content.eyebrow)}
             onChange={(v) => patch({ eyebrow: v })}
             placeholder="Eyebrow"
-          />
-          <FriendlyThemeColorPicker
-            label="Eyebrow Label Colour"
-            value={str(content.eyebrowColor) || undefined}
-            advancedMode={advancedMode}
-            onChange={(hex) => patch({ eyebrowColor: hex || "" })}
           />
           <TextInput
             value={str(content.titleLine1)}
@@ -5039,12 +5038,6 @@ function LgSectionFormFields({
             onChange={(v) => patch({ eyebrow: v })}
             placeholder="LOOKING FORWARD"
           />
-          <FriendlyThemeColorPicker
-            label="Eyebrow Label Colour"
-            value={str(content.eyebrowColor) || undefined}
-            advancedMode={advancedMode}
-            onChange={(hex) => patch({ eyebrowColor: hex || "" })}
-          />
           <TextInput
             value={str(content.title)}
             onChange={(v) => patch({ title: v })}
@@ -5193,12 +5186,6 @@ function LgSectionFormFields({
           <TextInput
             value={str(content.eyebrow)}
             onChange={(v) => patch({ eyebrow: v })}
-          />
-          <FriendlyThemeColorPicker
-            label="Eyebrow Label Colour"
-            value={str(content.eyebrowColor) || undefined}
-            advancedMode={advancedMode}
-            onChange={(hex) => patch({ eyebrowColor: hex || "" })}
           />
           <TextInput
             value={str(content.title)}

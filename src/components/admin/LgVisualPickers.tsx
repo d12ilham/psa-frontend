@@ -650,6 +650,7 @@ export function FriendlyAppearancePanel({
   title = "Appearance: Border & Text Colours",
   value,
   showBorder = true,
+  showEyebrowColor = false,
   showHeadingColor = true,
   showTextColor = true,
   advancedMode = false,
@@ -658,6 +659,7 @@ export function FriendlyAppearancePanel({
   title?: string;
   value: LgStyleProps;
   showBorder?: boolean;
+  showEyebrowColor?: boolean;
   showHeadingColor?: boolean;
   showTextColor?: boolean;
   advancedMode?: boolean;
@@ -669,6 +671,7 @@ export function FriendlyAppearancePanel({
     value.borderColor ||
       value.borderWidth !== undefined ||
       value.borderSide ||
+      value.eyebrowColor ||
       value.headingColor ||
       value.headingSize ||
       value.textColor ||
@@ -696,6 +699,12 @@ export function FriendlyAppearancePanel({
                 <span
                   className="w-2.5 h-2.5 rounded-full border border-black/15"
                   style={{ backgroundColor: value.borderColor }}
+                />
+              )}
+              {value.eyebrowColor && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15"
+                  style={{ backgroundColor: value.eyebrowColor }}
                 />
               )}
               {value.headingColor && (
@@ -732,6 +741,7 @@ export function FriendlyAppearancePanel({
                     borderColor: undefined,
                     borderWidth: undefined,
                     borderSide: undefined,
+                    eyebrowColor: undefined,
                     headingColor: undefined,
                     headingSize: undefined,
                     textColor: undefined,
@@ -804,6 +814,15 @@ export function FriendlyAppearancePanel({
                 onChange={(hex) => update({ borderColor: hex })}
               />
             </div>
+          )}
+
+          {showEyebrowColor && (
+            <FriendlyThemeColorPicker
+              label="Eyebrow Label Colour"
+              value={value.eyebrowColor}
+              advancedMode={advancedMode}
+              onChange={(hex) => update({ eyebrowColor: hex })}
+            />
           )}
 
           {showHeadingColor && (
