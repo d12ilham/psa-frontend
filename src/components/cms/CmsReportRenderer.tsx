@@ -49,6 +49,16 @@ import {
   LgHeroActionButtons,
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
+import {
+  LgBuilderContentProvider,
+  LgCustomSectionSlot,
+  LgSectionElementsRenderer,
+} from "@/components/cms/LgCustomBlocksRenderer";
+import {
+  getCustomSections,
+  getHiddenSections,
+  getSectionExtras,
+} from "@/lib/lgCustomBlocks";
 import { resolveLgHeroButtons } from "@/lib/lgHeroButtons";
 import {
   getSectionStyleObj,
@@ -1142,6 +1152,32 @@ export function CmsReportLandingView({
   const lgExecCardStyle = isLgLanding
     ? mergeStyleProps(getSectionStyleObj(tc, "exec_card"))
     : {};
+  const hiddenLg = isLgLanding ? getHiddenSections(tc) : [];
+  const lgCustomSections = isLgLanding ? getCustomSections(tc) : [];
+  const lgHeroExtras = isLgLanding ? getSectionExtras(tc, "hero") : [];
+  const lgIntroExtras = isLgLanding ? getSectionExtras(tc, "intro_card") : [];
+  const lgExecExtras = isLgLanding ? getSectionExtras(tc, "exec_card") : [];
+  const lgNav = (pt: string) => router.push(`${basePath}/${pt}${previewSuffix}`);
+  const hasTopLgSlots = lgCustomSections.some(
+    (s) =>
+      s.anchorSectionId === "__top__" ||
+      (s.anchorSectionId === "hero" && (s.placement || "after") === "before")
+  );
+  const hasMidLgSlots = lgCustomSections.some(
+    (s) =>
+      (s.anchorSectionId === "hero" && (s.placement || "after") === "after") ||
+      (s.anchorSectionId === "intro_card" &&
+        (s.placement || "after") === "before") ||
+      (s.anchorSectionId === "exec_card" &&
+        (s.placement || "after") === "before")
+  );
+  const hasBottomLgSlots = lgCustomSections.some(
+    (s) =>
+      s.anchorSectionId === "__bottom__" ||
+      (s.anchorSectionId === "intro_card" &&
+        (s.placement || "after") === "after") ||
+      (s.anchorSectionId === "exec_card" && (s.placement || "after") === "after")
+  );
 
   return (
     <div
@@ -1193,6 +1229,14 @@ export function CmsReportLandingView({
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 sm:pt-14 pb-12 z-10 relative px-4">
+        <LgBuilderContentProvider content={tc} onNavigate={lgNav}>
+        {hasTopLgSlots && (
+          <div className="max-w-5xl mx-auto w-full space-y-6 mb-8">
+            <LgCustomSectionSlot anchor="__top__" />
+            <LgCustomSectionSlot anchor="hero" placement="before" />
+          </div>
+        )}
+        {!(isLgLanding && hiddenLg.includes("hero")) && (
         <div
           className="max-w-5xl mx-auto text-center mb-8 sm:mb-10 space-y-6 rounded-2xl"
           style={getLgBorderStyle(lgHeroStyle, "all")}
@@ -1228,14 +1272,35 @@ export function CmsReportLandingView({
             <LgHeroActionButtons
               buttons={resolveLgHeroButtons(tc)}
               align="center"
-              onNavigate={(pt) =>
-                router.push(`${basePath}/${pt}${previewSuffix}`)
-              }
+              onNavigate={lgNav}
             />
           )}
+          {lgHeroExtras.length > 0 && (
+            <div className="text-left pt-2">
+              <LgSectionElementsRenderer
+                elements={lgHeroExtras}
+                onNavigate={lgNav}
+              />
+            </div>
+          )}
         </div>
+        )}
 
+        {hasMidLgSlots && (
+          <div className="max-w-5xl mx-auto w-full space-y-6 mb-8">
+            <LgCustomSectionSlot anchor="hero" placement="after" />
+            <LgCustomSectionSlot anchor="intro_card" placement="before" />
+            <LgCustomSectionSlot anchor="exec_card" placement="before" />
+          </div>
+        )}
+
+        {!(
+          isLgLanding &&
+          hiddenLg.includes("intro_card") &&
+          hiddenLg.includes("exec_card")
+        ) && (
         <div className="max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-stretch">
+          {!(isLgLanding && hiddenLg.includes("intro_card")) && (
           <div
             style={{
               animationDelay: "0.15s",
@@ -1267,6 +1332,14 @@ export function CmsReportLandingView({
               >
                 {introDesc}
               </p>
+              {lgIntroExtras.length > 0 && (
+                <div className="mb-6">
+                  <LgSectionElementsRenderer
+                    elements={lgIntroExtras}
+                    onNavigate={lgNav}
+                  />
+                </div>
+              )}
             </div>
             <div>
               <button
@@ -1287,7 +1360,9 @@ export function CmsReportLandingView({
               </button>
             </div>
           </div>
+          )}
 
+          {!(isLgLanding && hiddenLg.includes("exec_card")) && (
           <div
             style={{
               animationDelay: "0.30s",
@@ -1319,6 +1394,14 @@ export function CmsReportLandingView({
               >
                 {execDesc}
               </p>
+              {lgExecExtras.length > 0 && (
+                <div className="mb-6">
+                  <LgSectionElementsRenderer
+                    elements={lgExecExtras}
+                    onNavigate={lgNav}
+                  />
+                </div>
+              )}
             </div>
             <div>
               <button
@@ -1340,7 +1423,18 @@ export function CmsReportLandingView({
               </button>
             </div>
           </div>
+          )}
         </div>
+        )}
+
+        {hasBottomLgSlots && (
+          <div className="max-w-5xl mx-auto w-full space-y-6 mt-8">
+            <LgCustomSectionSlot anchor="intro_card" placement="after" />
+            <LgCustomSectionSlot anchor="exec_card" placement="after" />
+            <LgCustomSectionSlot anchor="__bottom__" />
+          </div>
+        )}
+        </LgBuilderContentProvider>
       </main>
 
       <footer

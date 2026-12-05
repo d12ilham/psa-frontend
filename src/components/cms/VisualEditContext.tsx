@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext } from "react";
 import { Pencil } from "lucide-react";
+import { useLgBuilderContent } from "@/components/cms/LgBuilderContext";
+import { getHiddenSections } from "@/lib/lgCustomBlocks";
 
 export interface VisualEditContextValue {
   enabled: boolean;
@@ -53,9 +55,26 @@ export function EditableBlock({
   children: React.ReactNode;
 }) {
   const { enabled, activeSectionId, onSelectSection } = useVisualEdit();
+  const { content, renderSectionExtras } = useLgBuilderContent();
+
+  if (getHiddenSections(content).includes(sectionId)) {
+    return null;
+  }
+
+  const extras = renderSectionExtras ? renderSectionExtras(sectionId) : null;
 
   if (!enabled) {
-    return className ? <div className={className}>{children}</div> : <>{children}</>;
+    return className ? (
+      <div className={className}>
+        {children}
+        {extras}
+      </div>
+    ) : (
+      <>
+        {children}
+        {extras}
+      </>
+    );
   }
 
   const isActive = activeSectionId === sectionId;
@@ -100,6 +119,7 @@ export function EditableBlock({
         <span>{isActive ? `Editing: ${label}` : `Edit ${label}`}</span>
       </button>
       {children}
+      {extras}
     </div>
   );
 }

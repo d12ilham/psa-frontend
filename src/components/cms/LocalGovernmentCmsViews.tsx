@@ -26,9 +26,20 @@ import {
   getDefaultIntroHeroButtons,
   getLgEyebrowColorStyle,
   resolveLgHeroButtons,
-  type LgHeroButton,
 } from "@/lib/lgHeroButtons";
+import {
+  LgHeroActionButtons,
+  LgRichInline,
+} from "@/components/cms/LgHeroActionButtons";
+import {
+  LgBuilderContentProvider,
+  LgCustomSectionSlot,
+} from "@/components/cms/LgCustomBlocksRenderer";
+import { LgInteractiveChart } from "@/components/cms/LgInteractiveChart";
+import type { LgChartType } from "@/lib/lgCustomBlocks";
 import type { CmsFootnote, PublicReportPageResponse } from "@/lib/cmsApi";
+
+export { LgHeroActionButtons };
 
 type JsonObj = Record<string, unknown>;
 
@@ -64,78 +75,6 @@ export const LG_CUSTOM_UTILITY_PAGES = new Set([
   "looking_forward",
   "downloads",
 ]);
-
-function renderPlainOrEm(text: string): React.ReactNode {
-  const parts = text.split(/(\*[^*]+\*)/g);
-  return parts.map((p, idx) => {
-    if (p.startsWith("*") && p.endsWith("*") && p.length > 2) {
-      return <em key={idx}>{p.slice(1, -1)}</em>;
-    }
-    return <React.Fragment key={idx}>{p}</React.Fragment>;
-  });
-}
-
-function LgRichInline({
-  text,
-  boldClassName = "font-semibold text-[#728C28]",
-  footnoteHrefPrefix = "#footnote-",
-}: {
-  text: string;
-  boldClassName?: string;
-  footnoteHrefPrefix?: string;
-}) {
-  if (!text) return null;
-  const tokens = text.split(
-    /(\[[^\]]+\]\(https?:\/\/[^)]+\)|\[\[\d+\]\]|\*\*[^*]+\*\*|\*[^*]+\*|\n)/g
-  );
-  return (
-    <>
-      {tokens.map((tok, i) => {
-        if (!tok) return null;
-        if (tok === "\n") return <br key={i} />;
-        const linkMatch = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(tok);
-        if (linkMatch) {
-          return (
-            <a
-              key={i}
-              href={linkMatch[2]}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-active underline underline-offset-2 hover:text-lg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-active"
-            >
-              {renderPlainOrEm(linkMatch[1])}
-            </a>
-          );
-        }
-        const fnMatch = /^\[\[(\d+)\]\]$/.exec(tok);
-        if (fnMatch) {
-          return (
-            <sup key={i}>
-              <a
-                href={`${footnoteHrefPrefix}${fnMatch[1]}`}
-                className="text-inherit no-underline hover:underline"
-                aria-label={`Footnote ${fnMatch[1]}`}
-              >
-                {fnMatch[1]}
-              </a>
-            </sup>
-          );
-        }
-        if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
-          return (
-            <span key={i} className={boldClassName}>
-              {tok.slice(2, -2)}
-            </span>
-          );
-        }
-        if (tok.startsWith("*") && tok.endsWith("*") && tok.length > 2) {
-          return <em key={i}>{tok.slice(1, -1)}</em>;
-        }
-        return <React.Fragment key={i}>{tok}</React.Fragment>;
-      })}
-    </>
-  );
-}
 
 function LgFootnoteRow({ fn }: { fn: CmsFootnote }) {
   const hasInlineLinks =
@@ -251,119 +190,6 @@ function LgSourcesCard({
   );
 }
 
-const LG_HERO_BTN_CLASS: Record<LgHeroButton["variant"], string> = {
-  dark: "bg-lg-dark hover:bg-[#046D2A] text-white font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
-  primary:
-    "bg-[#8AC900] hover:bg-[#77A60D] text-[#1B240E] font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
-  "outline-green":
-    "border border-[#B2DB79] bg-[#FAFAF0] hover:bg-gray-50 text-notes font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
-  "outline-white":
-    "border border-gray200 bg-white hover:bg-gray-50 text-[#252D02] font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-colors cursor-pointer no-underline",
-  custom:
-    "border font-bold text-xs px-5 py-2.5 rounded-full inline-flex items-center gap-2 transition-opacity hover:opacity-90 cursor-pointer no-underline",
-};
-
-const LG_HERO_BTN_ACTION: Record<LgHeroButton["variant"], string> = {
-  dark: "download",
-  primary: "primary",
-  "outline-green": "secondary",
-  "outline-white": "secondary",
-  custom: "primary",
-};
-
-function LgHeroBtnIcon({ icon }: { icon?: LgHeroButton["icon"] }) {
-  if (icon === "download") return <Download className="h-3.5 w-3.5 shrink-0" />;
-  if (icon === "arrow") return <ArrowRight className="h-3.5 w-3.5 shrink-0" />;
-  if (icon === "external")
-    return <ExternalLink className="h-3.5 w-3.5 shrink-0" />;
-  return null;
-}
-
-export function LgHeroActionButtons({
-  buttons,
-  onNavigate,
-  align = "left",
-}: {
-  buttons: LgHeroButton[];
-  onNavigate: (pt: string) => void;
-  align?: "left" | "center";
-}) {
-  if (!buttons || buttons.length === 0) return null;
-
-  return (
-    <div
-      className={`flex flex-wrap items-center gap-3 pt-2 ${
-        align === "center" ? "justify-center" : ""
-      }`}
-    >
-      {buttons.map((btn, idx) => {
-        const cls = LG_HERO_BTN_CLASS[btn.variant] || LG_HERO_BTN_CLASS.primary;
-        const actionAttr = LG_HERO_BTN_ACTION[btn.variant] || "primary";
-        const customStyle =
-          btn.variant === "custom"
-            ? {
-                backgroundColor: btn.customBgColor || "#046D2A",
-                color: btn.customTextColor || "#FFFFFF",
-                borderColor: btn.customBorderColor || "transparent",
-              }
-            : undefined;
-        const inner = (
-          <>
-            <span>{btn.label || "Button"}</span>
-            <LgHeroBtnIcon icon={btn.icon} />
-          </>
-        );
-
-        if (btn.linkType === "page") {
-          return (
-            <button
-              key={idx}
-              type="button"
-              data-report-action={actionAttr}
-              style={customStyle}
-              onClick={() => onNavigate(btn.pageType || "introduction")}
-              className={cls}
-            >
-              {inner}
-            </button>
-          );
-        }
-
-        const href = btn.href || "#";
-        const isExternal =
-          Boolean(btn.openInNewTab) || /^(https?:|mailto:)/i.test(href);
-        if (isExternal) {
-          return (
-            <a
-              key={idx}
-              data-report-action={actionAttr}
-              style={customStyle}
-              href={href}
-              target={btn.openInNewTab ? "_blank" : undefined}
-              rel={btn.openInNewTab ? "noopener noreferrer" : undefined}
-              className={cls}
-            >
-              {inner}
-            </a>
-          );
-        }
-
-        return (
-          <Link
-            key={idx}
-            data-report-action={actionAttr}
-            style={customStyle}
-            href={href}
-            className={cls}
-          >
-            {inner}
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ── 1. INTRODUCTION TEMPLATE ── */
 function LgIntroductionCmsView({
   data,
@@ -405,6 +231,9 @@ function LgIntroductionCmsView({
 
   return (
     <div className="space-y-5">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
+      <LgCustomSectionSlot anchor="glance" placement="before" />
       <div className="bg-white border border-gray200 rounded-2xl p-6 flex flex-col lg:flex-row items-start gap-8 lg:gap-8 xl:gap-[100px]">
         <EditableBlock
           sectionId="hero"
@@ -542,7 +371,10 @@ function LgIntroductionCmsView({
           </div>
         </EditableBlock>
       </div>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot anchor="glance" placement="after" />
 
+      <LgCustomSectionSlot anchor="structure" placement="before" />
       <EditableBlock sectionId="structure" label="Report Structure Cards">
         <div ref={structureRef} id="structure" className="space-y-6">
           <h2
@@ -638,7 +470,9 @@ function LgIntroductionCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="structure" placement="after" />
 
+      <LgCustomSectionSlot anchor="banners" placement="before" />
       <EditableBlock sectionId="banners" label="About & Methodology Banners">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {featureBanners.map((b, bi) => {
@@ -683,6 +517,8 @@ function LgIntroductionCmsView({
           })}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="banners" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -731,6 +567,8 @@ function LgAboutCmsView({
 
   return (
     <div className="space-y-8">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="About Hero & Partnership">
         <div
           className="bg-white border border-gray200 rounded-2xl p-6 relative overflow-hidden space-y-6"
@@ -790,7 +628,9 @@ function LgAboutCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="cards" placement="before" />
       <EditableBlock sectionId="cards" label="Core Functions Cards">
         <div ref={undertakesRef} className="space-y-6">
           <div className="border-b border-gray200 pb-3">
@@ -848,6 +688,8 @@ function LgAboutCmsView({
         </div>
       </EditableBlock>
 
+      <LgCustomSectionSlot anchor="cards" placement="after" />
+      <LgCustomSectionSlot anchor="commitment" placement="before" />
       <div className="space-y-4">
         <EditableBlock sectionId="commitment" label="Our Commitment Box">
           <div
@@ -897,6 +739,8 @@ function LgAboutCmsView({
           <LgVisualFootnotesAnchor footnotes={footnotes} />
         )}
       </div>
+      <LgCustomSectionSlot anchor="commitment" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -1005,6 +849,9 @@ function LgMethodologyCmsView({
 
   return (
     <div className="space-y-8">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
+      <LgCustomSectionSlot anchor="representatives" placement="before" />
       <div className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <EditableBlock
           sectionId="hero"
@@ -1101,7 +948,10 @@ function LgMethodologyCmsView({
           </div>
         </EditableBlock>
       </div>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot anchor="representatives" placement="after" />
 
+      <LgCustomSectionSlot anchor="research" placement="before" />
       <EditableBlock sectionId="research" label="Council Engagement Stats">
         <div
           ref={researchRef}
@@ -1172,7 +1022,9 @@ function LgMethodologyCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="research" placement="after" />
 
+      <LgCustomSectionSlot anchor="governance" placement="before" />
       <EditableBlock sectionId="governance" label="Governance Process">
         <div
           ref={governanceRef}
@@ -1230,7 +1082,9 @@ function LgMethodologyCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="governance" placement="after" />
 
+      <LgCustomSectionSlot anchor="bottom_cards" placement="before" />
       <EditableBlock sectionId="bottom_cards" label="Data Sources & Thanks">
         <div ref={sourcesRef} className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {bottomCards.map((bc, idx) => {
@@ -1274,6 +1128,7 @@ function LgMethodologyCmsView({
           })}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="bottom_cards" placement="after" />
 
       {footnotes.length > 0 ? (
         <EditableBlock sectionId="footnotes" label="Footnotes & Sources">
@@ -1295,6 +1150,7 @@ function LgMethodologyCmsView({
       ) : (
         <LgVisualFootnotesAnchor footnotes={footnotes} />
       )}
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -1456,6 +1312,8 @@ function LgExecutiveSummaryCmsView({
 
   return (
     <div className="space-y-6">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Hero & Flow Graphics">
         <div
           className="bg-white border border-gray200 rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
@@ -1514,8 +1372,10 @@ function LgExecutiveSummaryCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
       {/* Section Banner 1: Drivers of Change */}
+      <LgCustomSectionSlot anchor="drivers_banner" placement="before" />
       <EditableBlock sectionId="drivers_banner" label="Drivers of Change Banner">
         <div
           className="bg-white rounded-2xl border border-gray200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
@@ -1556,8 +1416,10 @@ function LgExecutiveSummaryCmsView({
           </button>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="drivers_banner" placement="after" />
 
       {/* Section 2: Two Themes, Seven Workforce Insights */}
+      <LgCustomSectionSlot anchor="themes" placement="before" />
       <EditableBlock
         sectionId="themes"
         label="Workforce Themes & Insights"
@@ -1715,8 +1577,10 @@ function LgExecutiveSummaryCmsView({
           )}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="themes" placement="after" />
 
       {/* Section 3: 2026 Proposed Strategies */}
+      <LgCustomSectionSlot anchor="strategies" placement="before" />
       <EditableBlock
         sectionId="strategies"
         label="2026 Proposed Strategies"
@@ -1843,8 +1707,10 @@ function LgExecutiveSummaryCmsView({
         </div>
       </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="strategies" placement="after" />
 
       {/* Section Banner 4: 2027 and Beyond */}
+      <LgCustomSectionSlot anchor="looking_forward" placement="before" />
       <EditableBlock sectionId="looking_forward" label="Looking Forward & Links">
         <div className="space-y-6">
           <div
@@ -1904,8 +1770,12 @@ function LgExecutiveSummaryCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="themes" placement="after" />
 
+      <LgCustomSectionSlot anchor="footnotes" placement="before" />
       <LgSourcesCard heading="Footnotes" footnotes={data.page.footnotes || []} />
+      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -1948,6 +1818,8 @@ function LgDriversOfChangeCmsView({
 
   return (
     <div className="space-y-6">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Drivers Intro & Diagram">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -1997,8 +1869,10 @@ function LgDriversOfChangeCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
       {/* SECTION 2: FOUR KEY DRIVERS */}
+      <LgCustomSectionSlot anchor="drivers" placement="before" />
       <EditableBlock sectionId="drivers" label="Four Key Drivers" interactive>
         <div className="space-y-6">
           <div className="border-b border-gray200 pb-3">
@@ -2120,8 +1994,10 @@ function LgDriversOfChangeCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="drivers" placement="after" />
 
       {/* SECTION 3: NINE MEGATRENDS */}
+      <LgCustomSectionSlot anchor="megatrends" placement="before" />
       <EditableBlock sectionId="megatrends" label="Nine Megatrends" interactive>
         <div id="nine-megatrends" className="space-y-6">
           <div className="border-b border-gray200 pb-3">
@@ -2231,12 +2107,14 @@ function LgDriversOfChangeCmsView({
           </p>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="megatrends" placement="after" />
 
       <LgSourcesCard
         heading="Sources"
         footnotes={data.page.footnotes || []}
         narrow
       />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -2266,6 +2144,9 @@ function LgIndustryOverviewCmsView({
 
   return (
     <div className="space-y-6">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
+      <LgCustomSectionSlot anchor="stats" placement="before" />
       <div
         style={getLgBorderStyle(heroStyle, "all")}
         className="bg-white border border-gray200 rounded-2xl p-6 space-y-8"
@@ -2375,7 +2256,10 @@ function LgIndustryOverviewCmsView({
           </div>
         </EditableBlock>
       </div>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot anchor="stats" placement="after" />
 
+      <LgCustomSectionSlot anchor="workforce" placement="before" />
       <EditableBlock sectionId="workforce" label="Multidisciplinary Workforce">
         <div
           style={getLgBorderStyle(wfStyle, "all")}
@@ -2408,7 +2292,9 @@ function LgIndustryOverviewCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="workforce" placement="after" />
 
+      <LgCustomSectionSlot anchor="callouts" placement="before" />
       <EditableBlock sectionId="callouts" label="Profile Callouts">
         <div className="space-y-6">
           <p
@@ -2456,12 +2342,14 @@ function LgIndustryOverviewCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="callouts" placement="after" />
 
       <LgSourcesCard
         heading="Sources"
         footnotes={data.page.footnotes || []}
         twoColumns
       />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -2663,6 +2551,8 @@ function LgStateTerritoryCmsView({
 
   return (
     <div className="space-y-6">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="header" placement="before" />
       <EditableBlock sectionId="header" label="Profile Header" interactive>
         <div
           style={getLgBorderStyle(headerStyle, "all")}
@@ -2701,7 +2591,9 @@ function LgStateTerritoryCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="header" placement="after" />
 
+      <LgCustomSectionSlot anchor="states" placement="before" />
       <EditableBlock sectionId="states" label="State Profiles & Data" interactive>
       {viewMode === "single" && (
         <div
@@ -3732,6 +3624,8 @@ function LgStateTerritoryCmsView({
         </div>
       )}
       </EditableBlock>
+      <LgCustomSectionSlot anchor="states" placement="after" />
+      <LgCustomSectionSlot anchor="footnotes" placement="before" />
       {visualEditEnabled && (
         <EditableBlock sectionId="footnotes" label="Council & Source Footnotes">
           <div className="bg-[#FAFAF0] border border-dashed border-[#B2DB79] rounded-2xl p-4 text-center text-xs font-semibold text-[#598303]">
@@ -3740,6 +3634,8 @@ function LgStateTerritoryCmsView({
           </div>
         </EditableBlock>
       )}
+      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -3925,8 +3821,41 @@ function LgIndustryProfileCmsView({
       colors: arr<string>(s.colors).length ? arr<string>(s.colors) : undefined,
     }));
 
+  const mapChartStatItems = (
+    chartObj: JsonObj,
+    yrs: string[],
+    rawSeries: { name: string; values: number[]; color: string; colors?: string[] }[]
+  ) => {
+    const customItems = arr<JsonObj>(chartObj.items);
+    if (customItems.length > 0) {
+      return customItems.map((it) => ({
+        label: str(it.label),
+        value: num(it.value, 0),
+        color: str(it.color) || undefined,
+      }));
+    }
+    if (rawSeries.length <= 1) {
+      const s = rawSeries[0];
+      if (!s) return [];
+      return yrs.map((yr, yi) => ({
+        label: yr,
+        value: s.values[yi] ?? 0,
+        color: s.colors?.[yi] || s.color,
+      }));
+    }
+    return yrs.flatMap((yr, yi) =>
+      rawSeries.map((s) => ({
+        label: s.name ? `${yr} · ${s.name}` : yr,
+        value: s.values[yi] ?? 0,
+        color: s.colors?.[yi] || s.color,
+      }))
+    );
+  };
+
   return (
     <div className="space-y-5">
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Profile Intro & Graphic">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -3960,7 +3889,10 @@ function LgIndustryProfileCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="growth_chart" placement="before" />
+      <LgCustomSectionSlot anchor="training_chart" placement="before" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <EditableBlock
           sectionId="growth_chart"
@@ -3981,15 +3913,29 @@ function LgIndustryProfileCmsView({
               >
                 {str(growthChart.title)}
               </h3>
-              <LgReportBarChart
-                years={arr<string>(growthChart.years)}
-                series={mapSeries(growthChart.series)}
-                min={num(growthChart.min, 160000)}
-                max={num(growthChart.max, 218000)}
-                loaded={chartsLoaded}
-                activeIndex={activeGrowthBar}
-                onActiveIndexChange={setActiveGrowthBar}
-              />
+              {str(growthChart.chartType, "bar") !== "bar" ? (
+                <LgInteractiveChart
+                  chartType={str(growthChart.chartType, "bar") as LgChartType}
+                  items={mapChartStatItems(
+                    growthChart,
+                    arr<string>(growthChart.years),
+                    mapSeries(growthChart.series)
+                  )}
+                  defaultColor={str(mapSeries(growthChart.series)[0]?.color, "#8AC900")}
+                  unitSuffix={str(growthChart.unitSuffix)}
+                  showValues={growthChart.showValues !== false}
+                />
+              ) : (
+                <LgReportBarChart
+                  years={arr<string>(growthChart.years)}
+                  series={mapSeries(growthChart.series)}
+                  min={num(growthChart.min, 160000)}
+                  max={num(growthChart.max, 218000)}
+                  loaded={chartsLoaded}
+                  activeIndex={activeGrowthBar}
+                  onActiveIndexChange={setActiveGrowthBar}
+                />
+              )}
             </div>
             <p
               style={getLgTextStyle(growthChartStyle)}
@@ -4030,15 +3976,29 @@ function LgIndustryProfileCmsView({
                   </span>
                 ))}
               </div>
-              <LgReportBarChart
-                years={arr<string>(trainingChart.years)}
-                series={mapSeries(trainingChart.series)}
-                min={num(trainingChart.min, 0)}
-                max={num(trainingChart.max, 1000)}
-                loaded={chartsLoaded}
-                activeIndex={activeTrainingBar}
-                onActiveIndexChange={setActiveTrainingBar}
-              />
+              {str(trainingChart.chartType, "bar") !== "bar" ? (
+                <LgInteractiveChart
+                  chartType={str(trainingChart.chartType, "bar") as LgChartType}
+                  items={mapChartStatItems(
+                    trainingChart,
+                    arr<string>(trainingChart.years),
+                    mapSeries(trainingChart.series)
+                  )}
+                  defaultColor={str(mapSeries(trainingChart.series)[0]?.color, "#8AC900")}
+                  unitSuffix={str(trainingChart.unitSuffix)}
+                  showValues={trainingChart.showValues !== false}
+                />
+              ) : (
+                <LgReportBarChart
+                  years={arr<string>(trainingChart.years)}
+                  series={mapSeries(trainingChart.series)}
+                  min={num(trainingChart.min, 0)}
+                  max={num(trainingChart.max, 1000)}
+                  loaded={chartsLoaded}
+                  activeIndex={activeTrainingBar}
+                  onActiveIndexChange={setActiveTrainingBar}
+                />
+              )}
             </div>
             <p
               style={getLgTextStyle(trainingChartStyle)}
@@ -4049,7 +4009,10 @@ function LgIndustryProfileCmsView({
           </div>
         </EditableBlock>
       </div>
+      <LgCustomSectionSlot anchor="growth_chart" placement="after" />
+      <LgCustomSectionSlot anchor="training_chart" placement="after" />
 
+      <LgCustomSectionSlot anchor="assets" placement="before" />
       <EditableBlock sectionId="assets" label="Asset Management Cards">
         <div
           style={getLgBorderStyle(assetsSectionStyle, "all")}
@@ -4118,6 +4081,8 @@ function LgIndustryProfileCmsView({
           </p>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="assets" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -4161,6 +4126,8 @@ function LgWorkforceInsightsCmsView({
         />
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Insights Hero & Intro">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -4193,7 +4160,9 @@ function LgWorkforceInsightsCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="themes" placement="before" />
       <EditableBlock sectionId="themes" label="Themes & Insight Cards" interactive>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {themes.map((theme, tIdx) => {
@@ -4305,8 +4274,12 @@ function LgWorkforceInsightsCmsView({
         })}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="themes" placement="after" />
 
+      <LgCustomSectionSlot anchor="footnotes" placement="before" />
       <LgSourcesCard heading="Footnotes" footnotes={data.page.footnotes || []} />
+      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -4451,6 +4424,8 @@ function LgInsightDetailCmsView({
         </div>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="header" placement="before" />
       {/* HERO BANNER */}
       <EditableBlock sectionId="header" label="Theme & Insight Headline">
         <div className="bg-white border border-gray200 rounded-2xl p-6">
@@ -4487,6 +4462,9 @@ function LgInsightDetailCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="header" placement="after" />
+      <LgCustomSectionSlot anchor="left_content" placement="before" />
+      <LgCustomSectionSlot anchor="right_content" placement="before" />
 
       {layoutVariant === "t1_i1" && (() => {
         const left = (content.leftCard || {}) as JsonObj;
@@ -4862,6 +4840,9 @@ function LgInsightDetailCmsView({
         );
       })()}
 
+      <LgCustomSectionSlot anchor="left_content" placement="after" />
+      <LgCustomSectionSlot anchor="right_content" placement="after" />
+      <LgCustomSectionSlot anchor="footnotes" placement="before" />
       {useVisualEdit().enabled && (
         <EditableBlock sectionId="footnotes" label="Footnotes & Sources">
           <div className="bg-[#FAFAF0] border border-dashed border-[#B2DB79] rounded-2xl p-4 text-center text-xs font-semibold text-[#598303]">
@@ -4870,6 +4851,8 @@ function LgInsightDetailCmsView({
           </div>
         </EditableBlock>
       )}
+      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -4916,6 +4899,8 @@ function LgWorkforceStrategiesCmsView({
         </EditableBlock>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Strategies Hero & Graphic">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -4956,7 +4941,9 @@ function LgWorkforceStrategiesCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="strategies" placement="before" />
       <EditableBlock
         sectionId="strategies"
         label="Proposed Strategies Cards"
@@ -5039,6 +5026,8 @@ function LgWorkforceStrategiesCmsView({
         })}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="strategies" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -5082,6 +5071,8 @@ function LgUpdate2025StrategiesCmsView({
         </EditableBlock>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="2025 Challenges & Intro">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -5152,7 +5143,9 @@ function LgUpdate2025StrategiesCmsView({
           />
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="projects" placement="before" />
       <EditableBlock sectionId="projects" label="2025 Project Cards" interactive>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {projects.map((proj, pi) => {
@@ -5277,6 +5270,8 @@ function LgUpdate2025StrategiesCmsView({
         })}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="projects" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -5331,6 +5326,8 @@ function LgExistingStrategiesCmsView({
         </EditableBlock>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Existing Strategies Hero">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -5363,7 +5360,9 @@ function LgExistingStrategiesCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="strategies" placement="before" />
       <EditableBlock
         sectionId="strategies"
         label="Existing Strategies List"
@@ -5602,6 +5601,8 @@ function LgExistingStrategiesCmsView({
         </div>
       </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="strategies" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -5899,6 +5900,8 @@ function LgFederalInitiativesCmsView({
         </EditableBlock>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Federal Initiatives Hero">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -5931,7 +5934,9 @@ function LgFederalInitiativesCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="initiatives" placement="before" />
       <EditableBlock
         sectionId="initiatives"
         label="Federal Initiatives List"
@@ -6127,6 +6132,8 @@ function LgFederalInitiativesCmsView({
         </div>
       </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="initiatives" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -6164,6 +6171,8 @@ function LgLookingForwardCmsView({
         </EditableBlock>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="2027 & Beyond Hero">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -6213,7 +6222,9 @@ function LgLookingForwardCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="cards" placement="before" />
       <EditableBlock sectionId="cards" label="Line of Inquiry Cards">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {cards.map((c, ci) => {
@@ -6265,7 +6276,9 @@ function LgLookingForwardCmsView({
           })}
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="cards" placement="after" />
 
+      <LgCustomSectionSlot anchor="summary_box" placement="before" />
       <EditableBlock sectionId="summary_box" label="Summary Callout & Actions">
         <div className="space-y-6">
           <div
@@ -6319,6 +6332,8 @@ function LgLookingForwardCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="summary_box" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -6355,6 +6370,8 @@ function LgDownloadsCmsView({
         </EditableBlock>
       </LocalGovernmentReportUtilityRow>
 
+      <LgCustomSectionSlot anchor="__top__" />
+      <LgCustomSectionSlot anchor="hero" placement="before" />
       <EditableBlock sectionId="hero" label="Downloads Hero Header">
         <div
           style={getLgBorderStyle(heroStyle, "all")}
@@ -6387,7 +6404,10 @@ function LgDownloadsCmsView({
           </div>
         </div>
       </EditableBlock>
+      <LgCustomSectionSlot anchor="hero" placement="after" />
 
+      <LgCustomSectionSlot anchor="full_report" placement="before" />
+      <LgCustomSectionSlot anchor="previous_reports" placement="before" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <EditableBlock sectionId="full_report" label="Full Report PDF Card" className="flex flex-col">
           <div
@@ -6489,6 +6509,9 @@ function LgDownloadsCmsView({
           </div>
         </EditableBlock>
       </div>
+      <LgCustomSectionSlot anchor="full_report" placement="after" />
+      <LgCustomSectionSlot anchor="previous_reports" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
 }
@@ -6507,116 +6530,124 @@ export function LocalGovernmentCmsPageView({
 }) {
   const tpl = str(content.lgTemplate, data.page.pageType.toLowerCase());
 
-  switch (tpl) {
-    case "introduction":
-      return (
-        <LgIntroductionCmsView
-          data={data}
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "about":
-      return (
-        <LgAboutCmsView data={data} content={content} onNavigate={onNavigate} />
-      );
-    case "methodology":
-      return (
-        <LgMethodologyCmsView
-          data={data}
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "executive_summary":
-      return (
-        <LgExecutiveSummaryCmsView
-          data={data}
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "drivers_of_change":
-      return (
-        <LgDriversOfChangeCmsView
-          data={data}
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "industry_overview":
-      return (
-        <LgIndustryOverviewCmsView
-          data={data}
-          content={content}
-          shellSlug={shellSlug}
-          onNavigate={onNavigate}
-        />
-      );
-    case "state_territory":
-      return <LgStateTerritoryCmsView data={data} content={content} />;
-    case "industry_profile":
-      return (
-        <LgIndustryProfileCmsView content={content} onNavigate={onNavigate} />
-      );
-    case "workforce_insights":
-      return (
-        <LgWorkforceInsightsCmsView
-          data={data}
-          content={content}
-          shellSlug={shellSlug}
-          onNavigate={onNavigate}
-        />
-      );
-    case "insight_detail":
-      return (
-        <LgInsightDetailCmsView
-          data={data}
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "workforce_strategies":
-      return (
-        <LgWorkforceStrategiesCmsView
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "update_2025_strategies":
-      return (
-        <LgUpdate2025StrategiesCmsView
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "existing_strategies":
-      return (
-        <LgExistingStrategiesCmsView
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "federal_initiatives":
-      return (
-        <LgFederalInitiativesCmsView
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "looking_forward":
-      return (
-        <LgLookingForwardCmsView
-          data={data}
-          content={content}
-          onNavigate={onNavigate}
-        />
-      );
-    case "downloads":
-      return (
-        <LgDownloadsCmsView content={content} onNavigate={onNavigate} />
-      );
-    default:
-      return null;
-  }
+  const renderTemplate = () => {
+    switch (tpl) {
+      case "introduction":
+        return (
+          <LgIntroductionCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "about":
+        return (
+          <LgAboutCmsView data={data} content={content} onNavigate={onNavigate} />
+        );
+      case "methodology":
+        return (
+          <LgMethodologyCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "executive_summary":
+        return (
+          <LgExecutiveSummaryCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "drivers_of_change":
+        return (
+          <LgDriversOfChangeCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "industry_overview":
+        return (
+          <LgIndustryOverviewCmsView
+            data={data}
+            content={content}
+            shellSlug={shellSlug}
+            onNavigate={onNavigate}
+          />
+        );
+      case "state_territory":
+        return <LgStateTerritoryCmsView data={data} content={content} />;
+      case "industry_profile":
+        return (
+          <LgIndustryProfileCmsView content={content} onNavigate={onNavigate} />
+        );
+      case "workforce_insights":
+        return (
+          <LgWorkforceInsightsCmsView
+            data={data}
+            content={content}
+            shellSlug={shellSlug}
+            onNavigate={onNavigate}
+          />
+        );
+      case "insight_detail":
+        return (
+          <LgInsightDetailCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "workforce_strategies":
+        return (
+          <LgWorkforceStrategiesCmsView
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "update_2025_strategies":
+        return (
+          <LgUpdate2025StrategiesCmsView
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "existing_strategies":
+        return (
+          <LgExistingStrategiesCmsView
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "federal_initiatives":
+        return (
+          <LgFederalInitiativesCmsView
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "looking_forward":
+        return (
+          <LgLookingForwardCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
+      case "downloads":
+        return (
+          <LgDownloadsCmsView content={content} onNavigate={onNavigate} />
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <LgBuilderContentProvider content={content} onNavigate={onNavigate}>
+      {renderTemplate()}
+    </LgBuilderContentProvider>
+  );
 }

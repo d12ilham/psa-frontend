@@ -7,7 +7,9 @@ export interface LgStyleProps {
   borderWidth?: number;
   borderSide?: LgBorderSide;
   headingColor?: string;
+  headingSize?: string;
   textColor?: string;
+  textSize?: string;
 }
 
 type JsonObj = Record<string, unknown>;
@@ -57,15 +59,23 @@ export function mergeStyleProps(
   const headingColor =
     nonEmptyStr(card.headingColor) ?? nonEmptyStr(sec.headingColor);
 
+  const headingSize =
+    nonEmptyStr(card.headingSize) ?? nonEmptyStr(sec.headingSize);
+
   const textColor =
     nonEmptyStr(card.textColor) ?? nonEmptyStr(sec.textColor);
+
+  const textSize =
+    nonEmptyStr(card.textSize) ?? nonEmptyStr(sec.textSize);
 
   return {
     borderColor,
     borderWidth,
     borderSide,
     headingColor,
+    headingSize,
     textColor,
+    textSize,
   };
 }
 
@@ -123,11 +133,19 @@ export function getLgBorderStyle(
 export function getLgHeadingStyle(
   style: LgStyleProps
 ): React.CSSProperties | undefined {
-  return style.headingColor ? { color: style.headingColor } : undefined;
+  if (!style.headingColor && !style.headingSize) return undefined;
+  return {
+    ...(style.headingColor ? { color: style.headingColor } : {}),
+    ...(style.headingSize ? { fontSize: style.headingSize } : {}),
+  };
 }
 
 export function getLgTextStyle(
   style: LgStyleProps
 ): React.CSSProperties | undefined {
-  return style.textColor ? { color: style.textColor } : undefined;
+  if (!style.textColor && !style.textSize) return undefined;
+  return {
+    ...(style.textColor ? { color: style.textColor } : {}),
+    ...(style.textSize ? { fontSize: style.textSize } : {}),
+  };
 }

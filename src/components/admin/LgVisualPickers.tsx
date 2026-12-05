@@ -581,6 +581,71 @@ const BORDER_SIDE_OPTIONS: Array<{
   { label: "Left Line", value: "left" },
 ];
 
+export const HEADING_SIZE_OPTIONS: Array<{
+  label: string;
+  value: string | undefined;
+}> = [
+  { label: "Default", value: undefined },
+  { label: "SM", value: "16px" },
+  { label: "MD", value: "20px" },
+  { label: "LG", value: "24px" },
+  { label: "XL", value: "30px" },
+  { label: "2XL", value: "36px" },
+  { label: "3XL", value: "42px" },
+];
+
+export const BODY_SIZE_OPTIONS: Array<{
+  label: string;
+  value: string | undefined;
+}> = [
+  { label: "Default", value: undefined },
+  { label: "XS", value: "12px" },
+  { label: "SM", value: "14px" },
+  { label: "Base", value: "16px" },
+  { label: "LG", value: "18px" },
+  { label: "XL", value: "20px" },
+];
+
+export function FriendlyFontSizePicker({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value?: string;
+  options: Array<{ label: string; value: string | undefined }>;
+  onChange: (size: string | undefined) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label className="block text-[11px] font-bold uppercase text-[#535862]">
+        {label}
+      </label>
+      <div className="flex flex-wrap gap-1">
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => onChange(opt.value)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                active
+                  ? "bg-[#046D2A] text-white border-[#046D2A]"
+                  : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+              }`}
+              title={opt.value ? `Font size: ${opt.value}` : "Reset to default size"}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function FriendlyAppearancePanel({
   title = "Appearance: Border & Text Colours",
   value,
@@ -605,7 +670,9 @@ export function FriendlyAppearancePanel({
       value.borderWidth !== undefined ||
       value.borderSide ||
       value.headingColor ||
-      value.textColor
+      value.headingSize ||
+      value.textColor ||
+      value.textSize
   );
 
   const update = (patch: Partial<LgStyleProps>) => {
@@ -666,7 +733,9 @@ export function FriendlyAppearancePanel({
                     borderWidth: undefined,
                     borderSide: undefined,
                     headingColor: undefined,
+                    headingSize: undefined,
                     textColor: undefined,
+                    textSize: undefined,
                   })
                 }
                 className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
@@ -738,21 +807,37 @@ export function FriendlyAppearancePanel({
           )}
 
           {showHeadingColor && (
-            <FriendlyThemeColorPicker
-              label="Heading Text Colour"
-              value={value.headingColor}
-              advancedMode={advancedMode}
-              onChange={(hex) => update({ headingColor: hex })}
-            />
+            <div className="space-y-2.5">
+              <FriendlyThemeColorPicker
+                label="Heading Text Colour"
+                value={value.headingColor}
+                advancedMode={advancedMode}
+                onChange={(hex) => update({ headingColor: hex })}
+              />
+              <FriendlyFontSizePicker
+                label="Heading Font Size"
+                value={value.headingSize}
+                options={HEADING_SIZE_OPTIONS}
+                onChange={(sz) => update({ headingSize: sz })}
+              />
+            </div>
           )}
 
           {showTextColor && (
-            <FriendlyThemeColorPicker
-              label="Body Text Colour"
-              value={value.textColor}
-              advancedMode={advancedMode}
-              onChange={(hex) => update({ textColor: hex })}
-            />
+            <div className="space-y-2.5">
+              <FriendlyThemeColorPicker
+                label="Body Text Colour"
+                value={value.textColor}
+                advancedMode={advancedMode}
+                onChange={(hex) => update({ textColor: hex })}
+              />
+              <FriendlyFontSizePicker
+                label="Body Font Size"
+                value={value.textSize}
+                options={BODY_SIZE_OPTIONS}
+                onChange={(sz) => update({ textSize: sz })}
+              />
+            </div>
           )}
         </div>
       )}

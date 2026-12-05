@@ -3,10 +3,10 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDown,
-  ArrowUp,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Columns2,
   Eye,
   EyeOff,
@@ -15,6 +15,7 @@ import {
   MousePointerClick,
   PanelLeft,
   Plus,
+  RotateCcw,
   Save,
   SlidersHorizontal,
   Trash2,
@@ -24,6 +25,10 @@ import {
   LgHeroActionButtons,
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
+import {
+  LgBuilderContentProvider,
+  LgCustomSectionSlot,
+} from "@/components/cms/LgCustomBlocksRenderer";
 import {
   EditableBlock,
   VisualEditProvider,
@@ -36,6 +41,12 @@ import {
   FriendlyThemeColorPicker,
   SimpleRichTextTip,
 } from "@/components/admin/LgVisualPickers";
+import { LgHeroButtonsField } from "@/components/admin/LgHeroButtonsField";
+import {
+  LgAddSectionModal,
+  LgCustomSectionForm,
+  LgElementsListEditor,
+} from "@/components/admin/LgCustomSectionEditor";
 import {
   getLgBorderStyle,
   getLgHeadingStyle,
@@ -47,10 +58,15 @@ import {
   getDefaultIntroHeroButtons,
   getLgEyebrowColorStyle,
   resolveLgHeroButtons,
-  type LgHeroButton,
-  type LgHeroButtonIcon,
-  type LgHeroButtonVariant,
 } from "@/lib/lgHeroButtons";
+import {
+  getCustomSections,
+  getHiddenSections,
+  getSectionExtras,
+  type LgChartType,
+  type LgCustomSection,
+  type LgSectionElement,
+} from "@/lib/lgCustomBlocks";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import { SITE_SETTINGS } from "@/config/reports/sectors";
 import type {
@@ -399,7 +415,9 @@ function pickStyleProps(obj?: JsonObj): LgStyleProps {
         ? obj.borderSide
         : undefined,
     headingColor: typeof obj.headingColor === "string" && obj.headingColor ? obj.headingColor : undefined,
+    headingSize: typeof obj.headingSize === "string" && obj.headingSize ? obj.headingSize : undefined,
     textColor: typeof obj.textColor === "string" && obj.textColor ? obj.textColor : undefined,
+    textSize: typeof obj.textSize === "string" && obj.textSize ? obj.textSize : undefined,
   };
 }
 
@@ -413,8 +431,12 @@ function applyStyleProps(obj: JsonObj, next: LgStyleProps): JsonObj {
   else delete out.borderSide;
   if (next.headingColor !== undefined) out.headingColor = next.headingColor;
   else delete out.headingColor;
+  if (next.headingSize !== undefined) out.headingSize = next.headingSize;
+  else delete out.headingSize;
   if (next.textColor !== undefined) out.textColor = next.textColor;
   else delete out.textColor;
+  if (next.textSize !== undefined) out.textSize = next.textSize;
+  else delete out.textSize;
   return out;
 }
 
@@ -444,269 +466,7 @@ function CardStyleControl({
   );
 }
 
-const HERO_BTN_VARIANTS: Array<{
-  value: LgHeroButtonVariant;
-  label: string;
-  swatch: string;
-}> = [
-  { value: "dark", label: "Dark Green", swatch: "#046D2A" },
-  { value: "primary", label: "PSA Lime", swatch: "#8AC900" },
-  { value: "outline-green", label: "Light Green", swatch: "#F0F5DF" },
-  { value: "outline-white", label: "White Outline", swatch: "#FFFFFF" },
-  { value: "custom", label: "Custom", swatch: "#598303" },
-];
-
-const HERO_BTN_ICONS: Array<{ value: LgHeroButtonIcon; label: string }> = [
-  { value: "none", label: "None" },
-  { value: "download", label: "Download" },
-  { value: "arrow", label: "Arrow →" },
-  { value: "external", label: "External ↗" },
-];
-
-function HeroButtonsField({
-  buttons,
-  pages,
-  advancedMode,
-  onChange,
-}: {
-  buttons: LgHeroButton[];
-  pages: CmsChapterPage[];
-  advancedMode: boolean;
-  onChange: (next: LgHeroButton[]) => void;
-}) {
-  const update = (idx: number, nextBtn: LgHeroButton) => {
-    const copy = [...buttons];
-    copy[idx] = nextBtn;
-    onChange(copy);
-  };
-
-  const move = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= buttons.length) return;
-    const copy = [...buttons];
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(target, 0, moved);
-    onChange(copy);
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <FLabel>Hero Action Buttons ({buttons.length})</FLabel>
-        <button
-          type="button"
-          onClick={() =>
-            onChange([
-              ...buttons,
-              {
-                label: "New Button",
-                variant: "primary",
-                icon: "arrow",
-                linkType: "page",
-                pageType: "executive_summary",
-              },
-            ])
-          }
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" /> Add Button
-        </button>
-      </div>
-
-      {buttons.length === 0 && (
-        <p className="text-xs text-[#535862] italic bg-[#F7F8F0] border border-dashed border-[#E5E8DA] rounded-xl px-3 py-2.5">
-          No hero buttons yet. Click &ldquo;+ Add Button&rdquo; to add one.
-        </p>
-      )}
-
-      {buttons.map((btn, idx) => (
-        <div
-          key={idx}
-          className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] space-y-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase text-[#535862]">
-              Button #{idx + 1}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={idx === 0}
-                onClick={() => move(idx, -1)}
-                className="p-1 rounded border border-[#E5E8DA] bg-white text-[#252D02] disabled:opacity-30 cursor-pointer"
-                title="Move left / up"
-              >
-                <ArrowUp className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={idx === buttons.length - 1}
-                onClick={() => move(idx, 1)}
-                className="p-1 rounded border border-[#E5E8DA] bg-white text-[#252D02] disabled:opacity-30 cursor-pointer"
-                title="Move right / down"
-              >
-                <ArrowDown className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange(buttons.filter((_, i) => i !== idx))}
-                className="p-1 rounded border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
-                title="Remove button"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <FLabel>Button Label</FLabel>
-            <TextInput
-              value={btn.label}
-              onChange={(v) => update(idx, { ...btn, label: v })}
-              placeholder="Explore Report"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <FLabel>Button Variation</FLabel>
-            <div className="flex flex-wrap gap-1.5">
-              {HERO_BTN_VARIANTS.map((vOpt) => {
-                const active = btn.variant === vOpt.value;
-                return (
-                  <button
-                    key={vOpt.value}
-                    type="button"
-                    onClick={() => update(idx, { ...btn, variant: vOpt.value })}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                      active
-                        ? "bg-[#252D02] text-white border-[#252D02]"
-                        : "bg-white text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                      style={{ backgroundColor: vOpt.swatch }}
-                    />
-                    <span>{vOpt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {btn.variant === "custom" && (
-            <div className="p-2.5 rounded-lg bg-white border border-[#E5E8DA] space-y-2.5">
-              <FriendlyThemeColorPicker
-                label="Button Background"
-                value={btn.customBgColor || "#046D2A"}
-                advancedMode={advancedMode}
-                onChange={(hex) =>
-                  update(idx, { ...btn, customBgColor: hex || "#046D2A" })
-                }
-              />
-              <FriendlyThemeColorPicker
-                label="Button Text"
-                value={btn.customTextColor || "#FFFFFF"}
-                advancedMode={advancedMode}
-                onChange={(hex) =>
-                  update(idx, { ...btn, customTextColor: hex || "#FFFFFF" })
-                }
-              />
-              <FriendlyThemeColorPicker
-                label="Button Border"
-                value={btn.customBorderColor}
-                advancedMode={advancedMode}
-                onChange={(hex) =>
-                  update(idx, { ...btn, customBorderColor: hex })
-                }
-              />
-            </div>
-          )}
-
-          <div className="space-y-1">
-            <FLabel>Icon</FLabel>
-            <div className="flex flex-wrap gap-1.5">
-              {HERO_BTN_ICONS.map((iOpt) => {
-                const active = (btn.icon || "none") === iOpt.value;
-                return (
-                  <button
-                    key={iOpt.value}
-                    type="button"
-                    onClick={() => update(idx, { ...btn, icon: iOpt.value })}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
-                      active
-                        ? "bg-[#046D2A] text-white border-[#046D2A]"
-                        : "bg-white text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
-                    }`}
-                  >
-                    {iOpt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <FLabel>Link Destination Type</FLabel>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => update(idx, { ...btn, linkType: "page" })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                  btn.linkType === "page"
-                    ? "bg-[#F0F5DF] text-[#252D02] border-[#8AC900]"
-                    : "bg-white text-[#535862] border-[#E5E8DA]"
-                }`}
-              >
-                Report Chapter
-              </button>
-              <button
-                type="button"
-                onClick={() => update(idx, { ...btn, linkType: "url" })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                  btn.linkType === "url"
-                    ? "bg-[#F0F5DF] text-[#252D02] border-[#8AC900]"
-                    : "bg-white text-[#535862] border-[#E5E8DA]"
-                }`}
-              >
-                Custom / External URL
-              </button>
-            </div>
-
-            {btn.linkType === "page" ? (
-              <FriendlyPageLinkSelect
-                label="Opens Chapter"
-                value={btn.pageType || "introduction"}
-                pages={pages}
-                advancedMode={advancedMode}
-                onChange={(pt) => update(idx, { ...btn, pageType: pt })}
-              />
-            ) : (
-              <div className="space-y-2">
-                <TextInput
-                  value={btn.href || ""}
-                  onChange={(v) => update(idx, { ...btn, href: v })}
-                  placeholder="https://... or /reports/..."
-                />
-                <label className="inline-flex items-center gap-2 text-xs text-[#252D02] font-semibold cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(btn.openInNewTab)}
-                    onChange={(e) =>
-                      update(idx, { ...btn, openInNewTab: e.target.checked })
-                    }
-                    className="rounded border-[#E5E8DA]"
-                  />
-                  <span>Open link in a new tab</span>
-                </label>
-              </div>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+/* HeroButtonsField extracted to @/components/admin/LgHeroButtonsField */
 
 function StrategiesListFields({
   strategies,
@@ -1107,12 +867,69 @@ function ThemesListFields({
 
 function ChartFields({
   chart,
+  advancedMode = false,
   onChange,
 }: {
   chart: JsonObj;
+  advancedMode?: boolean;
   onChange: (next: JsonObj) => void;
 }) {
+  const years = arr<string>(chart.years);
   const series = arr<JsonObj>(chart.series);
+  const chartType = (str(chart.chartType, "bar") || "bar") as LgChartType;
+
+  const updateYearAt = (yi: number, nextLabel: string) => {
+    const nextYears = [...years];
+    nextYears[yi] = nextLabel;
+    onChange({ ...chart, years: nextYears });
+  };
+
+  const updateStatValue = (si: number, yi: number, val: number) => {
+    const nextSeries = series.map((s, idx) => {
+      if (idx !== si) return s;
+      const nextVals = [...arr<number>(s.values)];
+      while (nextVals.length <= yi) nextVals.push(0);
+      nextVals[yi] = val;
+      return { ...s, values: nextVals };
+    });
+    onChange({ ...chart, series: nextSeries });
+  };
+
+  const handleAddDataPoint = () => {
+    const nextYears = [...years, `Stat ${years.length + 1}`];
+    const baseSeries =
+      series.length > 0
+        ? series
+        : [{ name: "Series 1", color: "#598303", values: years.map(() => 0) }];
+    const nextSeries = baseSeries.map((s) => ({
+      ...s,
+      values: [...arr<number>(s.values), 0],
+    }));
+    onChange({ ...chart, years: nextYears, series: nextSeries });
+  };
+
+  const handleRemoveDataPoint = (yi: number) => {
+    const nextYears = years.filter((_, i) => i !== yi);
+    const nextSeries = series.map((s) => ({
+      ...s,
+      values: arr<number>(s.values).filter((_, i) => i !== yi),
+    }));
+    onChange({ ...chart, years: nextYears, series: nextSeries });
+  };
+
+  const handleAddSeries = () => {
+    const palette = ["#8AC900", "#598303", "#046D2A", "#9CAA54"];
+    const nextSeries = [
+      ...series,
+      {
+        name: `Series ${series.length + 1}`,
+        color: palette[series.length % palette.length],
+        values: years.map(() => 0),
+      },
+    ];
+    onChange({ ...chart, series: nextSeries });
+  };
+
   return (
     <div className="space-y-3">
       <div>
@@ -1122,79 +939,193 @@ function ChartFields({
           onChange={(v) => onChange({ ...chart, title: v })}
         />
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <FLabel>Minimum Scale</FLabel>
-          <TextInput
-            value={String(num(chart.min))}
-            onChange={(v) => onChange({ ...chart, min: Number(v) || 0 })}
-          />
-        </div>
-        <div>
-          <FLabel>Maximum Scale</FLabel>
-          <TextInput
-            value={String(num(chart.max))}
-            onChange={(v) => onChange({ ...chart, max: Number(v) || 0 })}
-          />
+
+      <div className="space-y-1">
+        <FLabel>Chart Style / Type</FLabel>
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              ["bar", "Vertical Bar"],
+              ["horizontal_bar", "Horizontal Bar"],
+              ["line", "Line Chart"],
+              ["donut", "Donut Chart"],
+            ] as const
+          ).map(([val, lbl]) => {
+            const active = chartType === val;
+            return (
+              <button
+                key={val}
+                type="button"
+                onClick={() => onChange({ ...chart, chartType: val })}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                  active
+                    ? "bg-[#046D2A] text-white border-[#046D2A]"
+                    : "bg-white text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
+                }`}
+              >
+                {lbl}
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div>
-        <FLabel>Year Labels (comma separated)</FLabel>
-        <TextInput
-          value={arr<string>(chart.years).join(", ")}
-          onChange={(v) =>
-            onChange({
-              ...chart,
-              years: v.split(",").map((s) => s.trim()),
-            })
-          }
-        />
-      </div>
-      {series.map((s, si) => (
-        <div
-          key={si}
-          className="p-3 rounded-xl bg-[#FAFAF0] border border-[#E5E8DA] space-y-2"
-        >
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <FLabel>Data Series Name</FLabel>
-              <TextInput
-                value={str(s.name)}
-                onChange={(v) => {
-                  const n = [...series];
-                  n[si] = { ...s, name: v };
-                  onChange({ ...chart, series: n });
-                }}
-              />
-            </div>
-            <div>
-              <FLabel>Bar Colour</FLabel>
-              <TextInput
-                value={str(s.color)}
-                onChange={(v) => {
-                  const n = [...series];
-                  n[si] = { ...s, color: v };
-                  onChange({ ...chart, series: n });
-                }}
-              />
-            </div>
+
+      {chartType === "bar" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <FLabel>Minimum Scale</FLabel>
+            <TextInput
+              value={String(num(chart.min))}
+              onChange={(v) => onChange({ ...chart, min: Number(v) || 0 })}
+            />
           </div>
           <div>
-            <FLabel>Values (comma separated numbers)</FLabel>
+            <FLabel>Maximum Scale</FLabel>
             <TextInput
-              value={arr<number>(s.values).join(", ")}
-              onChange={(v) => {
+              value={String(num(chart.max))}
+              onChange={(v) => onChange({ ...chart, max: Number(v) || 0 })}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2 items-end">
+          <div>
+            <FLabel>Value Unit Suffix</FLabel>
+            <TextInput
+              value={str(chart.unitSuffix)}
+              onChange={(v) => onChange({ ...chart, unitSuffix: v })}
+              placeholder="e.g. % or k"
+            />
+          </div>
+          <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={chart.showValues !== false}
+              onChange={(e) =>
+                onChange({ ...chart, showValues: e.target.checked })
+              }
+            />
+            <span>Show Values</span>
+          </label>
+        </div>
+      )}
+
+      {/* Series Colours & Names */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <FLabel>Data Series &amp; Colours ({series.length})</FLabel>
+          <button
+            type="button"
+            onClick={handleAddSeries}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Add Series
+          </button>
+        </div>
+        {series.map((s, si) => (
+          <div
+            key={si}
+            className="p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-2"
+          >
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <FLabel>Series #{si + 1} Name</FLabel>
+                <TextInput
+                  value={str(s.name)}
+                  onChange={(v) => {
+                    const n = [...series];
+                    n[si] = { ...s, name: v };
+                    onChange({ ...chart, series: n });
+                  }}
+                />
+              </div>
+              {series.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...chart,
+                      series: series.filter((_, idx) => idx !== si),
+                    })
+                  }
+                  className="p-2 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                  title="Remove series"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <FriendlyThemeColorPicker
+              label="Series Colour"
+              value={str(s.color, "#598303")}
+              advancedMode={advancedMode}
+              onChange={(hex) => {
                 const n = [...series];
-                n[si] = {
-                  ...s,
-                  values: v.split(",").map((x) => Number(x.trim()) || 0),
-                };
+                n[si] = { ...s, color: hex || "#598303" };
                 onChange({ ...chart, series: n });
               }}
             />
           </div>
+        ))}
+      </div>
+
+      {/* Data Points / Stats Rows */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <FLabel>Stats / Data Points ({years.length})</FLabel>
+          <button
+            type="button"
+            onClick={handleAddDataPoint}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Add Stat
+          </button>
         </div>
-      ))}
+        {years.map((yr, yi) => (
+          <div
+            key={yi}
+            className="p-2.5 rounded-xl bg-white border border-[#E5E8DA] space-y-2"
+          >
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <FLabel>Label #{yi + 1}</FLabel>
+                <TextInput
+                  value={yr}
+                  onChange={(v) => updateYearAt(yi, v)}
+                  placeholder="2025"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => handleRemoveDataPoint(yi)}
+                className="p-2 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                title="Remove stat row"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {series.map((s, si) => {
+                const vals = arr<number>(s.values);
+                return (
+                  <div key={si}>
+                    <FLabel>{str(s.name, `Series ${si + 1}`)} Value</FLabel>
+                    <input
+                      type="number"
+                      value={String(vals[yi] ?? 0)}
+                      onChange={(e) =>
+                        updateStatValue(si, yi, Number(e.target.value) || 0)
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-sm text-[#252D02] focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div>
         <FLabel>Chart Source Citation</FLabel>
         <TextArea
@@ -1223,6 +1154,28 @@ function LgTransitionVisualPreview({
   const heroStyle = getSectionStyleObj(tc, "hero");
   const introStyle = getSectionStyleObj(tc, "intro_card");
   const execStyle = getSectionStyleObj(tc, "exec_card");
+  const customSections = getCustomSections(tc);
+  const hiddenSections = getHiddenSections(tc);
+  const hasTopSlots = customSections.some(
+    (s) =>
+      s.anchorSectionId === "__top__" ||
+      (s.anchorSectionId === "hero" && (s.placement || "after") === "before")
+  );
+  const hasMidSlots = customSections.some(
+    (s) =>
+      (s.anchorSectionId === "hero" && (s.placement || "after") === "after") ||
+      (s.anchorSectionId === "intro_card" &&
+        (s.placement || "after") === "before") ||
+      (s.anchorSectionId === "exec_card" &&
+        (s.placement || "after") === "before")
+  );
+  const hasBottomSlots = customSections.some(
+    (s) =>
+      s.anchorSectionId === "__bottom__" ||
+      (s.anchorSectionId === "intro_card" &&
+        (s.placement || "after") === "after") ||
+      (s.anchorSectionId === "exec_card" && (s.placement || "after") === "after")
+  );
   const logoUrl =
     siteSettings?.logoDarkUrl ||
     siteSettings?.logoLightUrl ||
@@ -1267,6 +1220,13 @@ function LgTransitionVisualPreview({
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 pb-12 z-10 relative px-6">
+        <LgBuilderContentProvider content={tc} onNavigate={onSelectPageByType}>
+        {hasTopSlots && (
+          <div className="w-full max-w-5xl mx-auto space-y-6 mb-8">
+            <LgCustomSectionSlot anchor="__top__" />
+            <LgCustomSectionSlot anchor="hero" placement="before" />
+          </div>
+        )}
         <EditableBlock sectionId="hero" label="Headline & Prompt" className="w-full max-w-5xl mx-auto mb-8">
           <div style={getLgBorderStyle(heroStyle, "all")} className="text-center space-y-5 p-4 rounded-2xl">
             <p
@@ -1295,6 +1255,18 @@ function LgTransitionVisualPreview({
           </div>
         </EditableBlock>
 
+        {hasMidSlots && (
+          <div className="w-full max-w-5xl mx-auto space-y-6 mb-8">
+            <LgCustomSectionSlot anchor="hero" placement="after" />
+            <LgCustomSectionSlot anchor="intro_card" placement="before" />
+            <LgCustomSectionSlot anchor="exec_card" placement="before" />
+          </div>
+        )}
+
+        {!(
+          hiddenSections.includes("intro_card") &&
+          hiddenSections.includes("exec_card")
+        ) && (
         <div className="max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
           <EditableBlock sectionId="intro_card" label="Introduction Card" className="flex flex-col">
             <div
@@ -1364,6 +1336,16 @@ function LgTransitionVisualPreview({
             </div>
           </EditableBlock>
         </div>
+        )}
+
+        {hasBottomSlots && (
+          <div className="w-full max-w-5xl mx-auto space-y-6 mt-8">
+            <LgCustomSectionSlot anchor="intro_card" placement="after" />
+            <LgCustomSectionSlot anchor="exec_card" placement="after" />
+            <LgCustomSectionSlot anchor="__bottom__" />
+          </div>
+        )}
+        </LgBuilderContentProvider>
       </main>
     </div>
   );
@@ -1376,20 +1358,59 @@ export function LgSectionForm({
   pages,
   report,
   advancedMode,
+  builtInSections,
   onChangePage,
+  onSectionRemoved,
 }: {
   sectionId: string;
   page: CmsChapterPage;
   pages: CmsChapterPage[];
   report?: CmsReport;
   advancedMode: boolean;
+  builtInSections?: LgSectionDef[];
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
+  onSectionRemoved?: () => void;
 }) {
+  const [extrasExpanded, setExtrasExpanded] = useState(false);
   const content = (page.content || {}) as JsonObj;
   const tpl =
     page.pageType === "transition"
       ? "transition"
       : str(content.lgTemplate, page.pageType);
+  const anchorSections = builtInSections || getLgSectionsForPage(page.pageType, tpl);
+  const customSections = getCustomSections(content);
+  const matchedCustom = customSections.find((s) => s.id === sectionId);
+
+  if (matchedCustom) {
+    return (
+      <LgCustomSectionForm
+        section={matchedCustom}
+        existingSections={anchorSections}
+        pages={pages}
+        advancedMode={advancedMode}
+        onChange={(nextSec: LgCustomSection) => {
+          const nextList = customSections.map((s) =>
+            s.id === matchedCustom.id ? nextSec : s
+          );
+          onChangePage({
+            content: { ...content, customSections: nextList },
+          });
+        }}
+        onDelete={() => {
+          const nextList = customSections.filter((s) => s.id !== matchedCustom.id);
+          const nextContent: JsonObj = { ...content };
+          if (nextList.length === 0) {
+            delete nextContent.customSections;
+          } else {
+            nextContent.customSections = nextList;
+          }
+          onChangePage({ content: nextContent });
+          onSectionRemoved?.();
+        }}
+      />
+    );
+  }
+
   const allSectionStyles = (content.sectionStyles || {}) as Record<string, JsonObj>;
   const secStyleObj = (allSectionStyles[sectionId] || {}) as JsonObj;
 
@@ -1424,6 +1445,38 @@ export function LgSectionForm({
 
   const showSectionAppearance =
     sectionId !== "footnotes" && sectionId !== "nav_ctas";
+  const sectionExtras = getSectionExtras(content, sectionId);
+  const allExtrasMap =
+    content.sectionExtras && typeof content.sectionExtras === "object"
+      ? ({ ...(content.sectionExtras as Record<string, LgSectionElement[]>) } as Record<
+          string,
+          LgSectionElement[]
+        >)
+      : {};
+
+  const handleUpdateExtras = (nextExtras: LgSectionElement[]) => {
+    if (nextExtras.length === 0) {
+      delete allExtrasMap[sectionId];
+    } else {
+      allExtrasMap[sectionId] = nextExtras;
+    }
+    const nextContent: JsonObj = { ...content };
+    if (Object.keys(allExtrasMap).length === 0) {
+      delete nextContent.sectionExtras;
+    } else {
+      nextContent.sectionExtras = allExtrasMap;
+    }
+    onChangePage({ content: nextContent });
+  };
+
+  const handleHideSection = () => {
+    const currentHidden = getHiddenSections(content);
+    if (currentHidden.includes(sectionId)) return;
+    onChangePage({
+      content: { ...content, hiddenSections: [...currentHidden, sectionId] },
+    });
+    onSectionRemoved?.();
+  };
 
   return (
     <div className="space-y-5">
@@ -1436,7 +1489,7 @@ export function LgSectionForm({
       />
       {sectionId === "hero" && (
         <div className="pt-3 border-t border-[#E5E8DA]">
-          <HeroButtonsField
+          <LgHeroButtonsField
             buttons={heroButtons}
             pages={pages}
             advancedMode={advancedMode}
@@ -1449,11 +1502,47 @@ export function LgSectionForm({
       {showSectionAppearance && (
         <div className="pt-3 border-t border-[#E5E8DA]">
           <FriendlyAppearancePanel
-            title="Section Border & Text Colours"
+            title="Section Border, Colour & Font Sizes"
             value={pickStyleProps(secStyleObj)}
             advancedMode={advancedMode}
             onChange={handleChangeSectionStyle}
           />
+        </div>
+      )}
+      {showSectionAppearance && (
+        <div className="pt-3 border-t border-[#E5E8DA] space-y-3">
+          <button
+            type="button"
+            onClick={() => setExtrasExpanded((v) => !v)}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F7F8F0] hover:bg-[#F0F5DF] border border-[#E5E8DA] text-xs font-extrabold text-[#252D02] cursor-pointer"
+          >
+            <span>
+              Add / Edit Extra Elements in Section ({sectionExtras.length})
+            </span>
+            {extrasExpanded || sectionExtras.length > 0 ? (
+              <ChevronUp className="w-4 h-4 text-[#598303]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#598303]" />
+            )}
+          </button>
+          {(extrasExpanded || sectionExtras.length > 0) && (
+            <LgElementsListEditor
+              elements={sectionExtras}
+              pages={pages}
+              advancedMode={advancedMode}
+              emptyMessage="Add extra headings, charts, stat boxes, cards, buttons, or images inside this section."
+              onChange={handleUpdateExtras}
+            />
+          )}
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={handleHideSection}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
+            >
+              <EyeOff className="w-3.5 h-3.5" /> Remove Section from Page
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -3520,6 +3609,7 @@ function LgSectionFormFields({
       return (
         <ChartFields
           chart={(content.growthChart || {}) as JsonObj}
+          advancedMode={advancedMode}
           onChange={(nc) => patch({ growthChart: nc })}
         />
       );
@@ -3528,6 +3618,7 @@ function LgSectionFormFields({
       return (
         <ChartFields
           chart={(content.trainingChart || {}) as JsonObj}
+          advancedMode={advancedMode}
           onChange={(nc) => patch({ trainingChart: nc })}
         />
       );
@@ -5289,6 +5380,7 @@ export default function LgVisualPageEditor({
 }) {
   const [viewMode, setViewMode] = useState<ViewMode>("visual");
   const [advancedMode, setAdvancedMode] = useState(false);
+  const [addSectionOpen, setAddSectionOpen] = useState(false);
   const [showRawJson, setShowRawJson] = useState(false);
   const [rawText, setRawText] = useState(() =>
     JSON.stringify(page.content || {}, null, 2)
@@ -5296,10 +5388,57 @@ export default function LgVisualPageEditor({
   const [rawError, setRawError] = useState<string | null>(null);
 
   const lgTemplate = str(page.content?.lgTemplate);
-  const sections = useMemo(
+  const builtInSections = useMemo(
     () => getLgSectionsForPage(page.pageType, lgTemplate),
     [page.pageType, lgTemplate]
   );
+  const hiddenSections = useMemo(
+    () => getHiddenSections(page.content),
+    [page.content]
+  );
+  const customSections = useMemo(
+    () => getCustomSections(page.content),
+    [page.content]
+  );
+  const sections = useMemo(() => {
+    const out: Array<LgSectionDef & { isCustom?: boolean }> = [];
+    const placedIds = new Set<string>();
+    const pushCustom = (anchorId: string, placement: "before" | "after") => {
+      customSections.forEach((cs) => {
+        if (
+          !placedIds.has(cs.id) &&
+          cs.anchorSectionId === anchorId &&
+          (cs.placement || "after") === placement
+        ) {
+          placedIds.add(cs.id);
+          out.push({ id: cs.id, label: cs.label, isCustom: true });
+        }
+      });
+    };
+
+    customSections.forEach((cs) => {
+      if (cs.anchorSectionId === "__top__") {
+        placedIds.add(cs.id);
+        out.push({ id: cs.id, label: cs.label, isCustom: true });
+      }
+    });
+
+    builtInSections.forEach((sec) => {
+      pushCustom(sec.id, "before");
+      if (!hiddenSections.includes(sec.id)) {
+        out.push(sec);
+      }
+      pushCustom(sec.id, "after");
+    });
+
+    customSections.forEach((cs) => {
+      if (!placedIds.has(cs.id)) {
+        placedIds.add(cs.id);
+        out.push({ id: cs.id, label: cs.label, isCustom: true });
+      }
+    });
+    return out;
+  }, [builtInSections, customSections, hiddenSections]);
 
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
 
@@ -5502,7 +5641,7 @@ export default function LgVisualPageEditor({
           </div>
         </div>
 
-        {/* Editable Section Quick-Jump Pills */}
+        {/* Editable Section Quick-Jump Pills + Add Section */}
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E8DA]">
           <span className="text-[11px] font-bold uppercase text-[#535862] mr-1">
             Editable Blocks:
@@ -5514,16 +5653,28 @@ export default function LgVisualPageEditor({
                 key={sec.id}
                 type="button"
                 onClick={() => handleSelectSection(sec.id)}
-                className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
                   active
                     ? "bg-[#046D2A] text-white border-[#046D2A]"
-                    : "bg-[#FAFAF0] text-[#416102] border-[#E5E8DA] hover:border-[#8AC900]"
+                    : "bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#416102] border-[#E5E8DA] hover:border-[#8AC900]"
                 }`}
               >
-                {sec.label}
+                {sec.isCustom && (
+                  <span className="text-[10px] uppercase tracking-wider opacity-80">
+                    +
+                  </span>
+                )}
+                <span>{sec.label}</span>
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setAddSectionOpen(true)}
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#8AC900] hover:bg-[#77A60D] text-[#252D02] cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Section
+          </button>
           {advancedMode && (
             <button
               type="button"
@@ -5542,6 +5693,40 @@ export default function LgVisualPageEditor({
             </button>
           )}
         </div>
+
+        {/* Hidden Sections Restore Bar */}
+        {hiddenSections.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-dashed border-[#E5E8DA]">
+            <span className="text-[11px] font-bold uppercase text-[#535862] mr-1">
+              Removed Sections:
+            </span>
+            {hiddenSections.map((hid) => {
+              const secDef = builtInSections.find((b) => b.id === hid);
+              return (
+                <button
+                  key={hid}
+                  type="button"
+                  onClick={() => {
+                    const nextHidden = hiddenSections.filter((x) => x !== hid);
+                    const nextContent: JsonObj = { ...(page.content || {}) };
+                    if (nextHidden.length === 0) {
+                      delete nextContent.hiddenSections;
+                    } else {
+                      nextContent.hiddenSections = nextHidden;
+                    }
+                    onChangePage({ content: nextContent });
+                    setActiveSectionId(hid);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#416102] cursor-pointer"
+                  title="Restore this section to the page"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Restore {secDef?.label || hid}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Advanced Page Meta Bar */}
         {advancedMode && (
@@ -5648,7 +5833,9 @@ export default function LgVisualPageEditor({
                 pages={pages}
                 report={report}
                 advancedMode={advancedMode}
+                builtInSections={builtInSections}
                 onChangePage={onChangePage}
+                onSectionRemoved={() => setActiveSectionId(null)}
               />
             </div>
           ))}
@@ -5776,7 +5963,9 @@ export default function LgVisualPageEditor({
                   pages={pages}
                   report={report}
                   advancedMode={advancedMode}
+                  builtInSections={builtInSections}
                   onChangePage={onChangePage}
+                  onSectionRemoved={() => setActiveSectionId(null)}
                 />
               </div>
 
@@ -5812,6 +6001,20 @@ export default function LgVisualPageEditor({
           )}
         </div>
       )}
+
+      <LgAddSectionModal
+        open={addSectionOpen}
+        existingSections={builtInSections}
+        onClose={() => setAddSectionOpen(false)}
+        onAdd={(newSec) => {
+          const nextList = [...customSections, newSec];
+          onChangePage({
+            content: { ...(page.content || {}), customSections: nextList },
+          });
+          setShowRawJson(false);
+          setActiveSectionId(newSec.id);
+        }}
+      />
     </div>
   );
 }
