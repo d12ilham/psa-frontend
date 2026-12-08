@@ -124,6 +124,13 @@ export type LgSectionElement =
 
 export type LgSectionElementType = LgSectionElement["type"];
 
+export type LgSectionColumnLayout = "1" | "2" | "2_left" | "2_right" | "3" | "4";
+
+export interface LgCustomSectionColumn {
+  id: string;
+  elements: LgSectionElement[];
+}
+
 export interface LgCustomSection {
   id: string;
   label: string;
@@ -131,7 +138,74 @@ export interface LgCustomSection {
   placement: "before" | "after";
   backgroundColor?: string;
   style?: LgStyleProps;
+  columnLayout?: LgSectionColumnLayout;
+  columns?: LgCustomSectionColumn[];
   elements: LgSectionElement[];
+}
+
+export function getColumnCountForLayout(
+  layout?: LgSectionColumnLayout
+): number {
+  if (layout === "2" || layout === "2_left" || layout === "2_right") return 2;
+  if (layout === "3") return 3;
+  if (layout === "4") return 4;
+  return 1;
+}
+
+export function getSectionColumns(
+  section: LgCustomSection
+): LgCustomSectionColumn[] {
+  if (Array.isArray(section.columns) && section.columns.length > 0) {
+    return section.columns.map((c, idx) => ({
+      id: typeof c?.id === "string" && c.id ? c.id : `col_${idx + 1}`,
+      elements: Array.isArray(c?.elements) ? c.elements : [],
+    }));
+  }
+  return [{ id: "col_1", elements: Array.isArray(section.elements) ? section.elements : [] }];
+}
+
+export function resizeSectionColumns(
+  section: LgCustomSection,
+  nextLayout: LgSectionColumnLayout
+): LgCustomSection {
+  const currentCols = getSectionColumns(section);
+  const nextCount = getColumnCountForLayout(nextLayout);
+
+  if (nextCount <= 1) {
+    const flattened = currentCols.flatMap((c) => c.elements);
+    const { columns: _removed, ...rest } = section;
+    void _removed;
+    return {
+      ...rest,
+      columnLayout: "1",
+      elements: flattened,
+    };
+  }
+
+  const nextCols: LgCustomSectionColumn[] = [];
+  for (let i = 0; i < nextCount; i++) {
+    const existing = currentCols[i];
+    nextCols.push({
+      id: existing?.id || `col_${i + 1}`,
+      elements: existing ? [...existing.elements] : [],
+    });
+  }
+
+  // Merge any elements from dropped trailing columns into the last kept column
+  if (currentCols.length > nextCount) {
+    const overflow = currentCols.slice(nextCount).flatMap((c) => c.elements);
+    nextCols[nextCount - 1] = {
+      ...nextCols[nextCount - 1],
+      elements: [...nextCols[nextCount - 1].elements, ...overflow],
+    };
+  }
+
+  return {
+    ...section,
+    columnLayout: nextLayout,
+    columns: nextCols,
+    elements: [],
+  };
 }
 
 export type LgSectionPreset =
@@ -277,7 +351,8 @@ export function createPresetSection(
   preset: LgSectionPreset,
   anchorSectionId: string,
   placement: "before" | "after" = "after",
-  customTitle?: string
+  customTitle?: string,
+  columnLayout: LgSectionColumnLayout = "1"
 ): LgCustomSection {
   const id = `custom_${Date.now().toString(36)}_${Math.random()
     .toString(36)
@@ -328,13 +403,30 @@ export function createPresetSection(
       ];
       break;
     case "blank":
-    default:
-      label = label || "Custom Section";
-      elements = [
-        { type: "heading", text: label, level: "h2" },
-        createDefaultElement("paragraph"),
-      ];
+    default: {
+      const colCount = getColumnCountForLayout(columnLayout);
+      label = label || (colCount > 1 ? `${colCount}-Column Section` : "Blank Section");
+      if (colCount > 1) {
+        const columns: LgCustomSectionColumn[] = Array.from(
+          { length: colCount },
+          (_, i) => ({
+            id: `col_${i + 1}`,
+            elements: [],
+          })
+        );
+        return {
+          id,
+          label,
+          anchorSectionId,
+          placement,
+          columnLayout,
+          columns,
+          elements: [],
+        };
+      }
+      elements = [];
       break;
+    }
   }
 
   return {
@@ -342,6 +434,7 @@ export function createPresetSection(
     label,
     anchorSectionId,
     placement,
+    columnLayout: "1",
     elements,
   };
 }

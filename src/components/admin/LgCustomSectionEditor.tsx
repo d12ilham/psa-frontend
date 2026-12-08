@@ -36,10 +36,13 @@ import { LgHeroButtonsField } from "@/components/admin/LgHeroButtonsField";
 import {
   createDefaultElement,
   createPresetSection,
+  getSectionColumns,
+  resizeSectionColumns,
   type LgChartStatItem,
   type LgChartType,
   type LgCustomCardItem,
   type LgCustomSection,
+  type LgSectionColumnLayout,
   type LgSectionElement,
   type LgSectionElementType,
   type LgSectionPreset,
@@ -1209,6 +1212,62 @@ function parsePlacementValue(val: string): {
   return { anchorSectionId: "__bottom__", placement: "after" };
 }
 
+const COLUMN_LAYOUT_OPTIONS: Array<{
+  value: LgSectionColumnLayout;
+  label: string;
+  bars: number[];
+}> = [
+  { value: "1", label: "1 Column", bars: [12] },
+  { value: "2", label: "2 Columns (50/50)", bars: [6, 6] },
+  { value: "2_left", label: "2 Columns (67/33)", bars: [8, 4] },
+  { value: "2_right", label: "2 Columns (33/67)", bars: [4, 8] },
+  { value: "3", label: "3 Columns", bars: [4, 4, 4] },
+  { value: "4", label: "4 Columns", bars: [3, 3, 3, 3] },
+];
+
+function ColumnLayoutPicker({
+  value,
+  onChange,
+}: {
+  value: LgSectionColumnLayout;
+  onChange: (next: LgSectionColumnLayout) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {COLUMN_LAYOUT_OPTIONS.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors space-y-1.5 ${
+              active
+                ? "bg-[#F0F5DF] border-[#046D2A] ring-1 ring-[#046D2A]"
+                : "bg-white border-[#E5E8DA] hover:bg-[#F7F8F0]"
+            }`}
+          >
+            <div className="grid grid-cols-12 gap-1 h-4">
+              {opt.bars.map((span, bi) => (
+                <div
+                  key={bi}
+                  style={{ gridColumn: `span ${span} / span ${span}` }}
+                  className={`rounded-sm ${
+                    active ? "bg-[#046D2A]" : "bg-[#B2DB79]"
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="block text-[11px] font-extrabold text-[#252D02] leading-tight">
+              {opt.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function LgAddSectionModal({
   open,
   existingSections,
@@ -1220,7 +1279,8 @@ export function LgAddSectionModal({
   onClose: () => void;
   onAdd: (section: LgCustomSection) => void;
 }) {
-  const [preset, setPreset] = useState<LgSectionPreset>("text_callout");
+  const [preset, setPreset] = useState<LgSectionPreset>("blank");
+  const [columnLayout, setColumnLayout] = useState<LgSectionColumnLayout>("1");
   const [title, setTitle] = useState("");
   const [placementVal, setPlacementVal] = useState("__bottom__");
 
@@ -1232,12 +1292,16 @@ export function LgAddSectionModal({
       preset,
       parsed.anchorSectionId,
       parsed.placement,
-      title.trim() || undefined
+      title.trim() || undefined,
+      preset === "blank" ? columnLayout : "1"
     );
     onAdd(created);
     setTitle("");
+    setColumnLayout("1");
     onClose();
   };
+
+  const stepLabelOffset = preset === "blank" ? 1 : 0;
 
   return (
     <div
@@ -1290,8 +1354,20 @@ export function LgAddSectionModal({
             </div>
           </div>
 
+          {preset === "blank" && (
+            <div className="space-y-2 p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
+              <FLabel>2. Choose Column Layout</FLabel>
+              <ColumnLayoutPicker
+                value={columnLayout}
+                onChange={setColumnLayout}
+              />
+            </div>
+          )}
+
           <div>
-            <FLabel>2. Section Label (for Block Bar &amp; Outline)</FLabel>
+            <FLabel>
+              {2 + stepLabelOffset}. Section Label (for Block Bar &amp; Outline)
+            </FLabel>
             <TextInput
               value={title}
               onChange={setTitle}
@@ -1300,7 +1376,9 @@ export function LgAddSectionModal({
           </div>
 
           <div>
-            <FLabel>3. Where Should This Section Appear?</FLabel>
+            <FLabel>
+              {3 + stepLabelOffset}. Where Should This Section Appear?
+            </FLabel>
             <select
               value={placementVal}
               onChange={(e) => setPlacementVal(e.target.value)}
@@ -1360,10 +1438,32 @@ export function LgCustomSectionForm({
   onChange: (next: LgCustomSection) => void;
   onDelete: () => void;
 }) {
+  const [activeColIdx, setActiveColIdx] = useState(0);
   const currentPlacement = buildPlacementValue(
     section.anchorSectionId,
     section.placement || "after"
   );
+  const cols = getSectionColumns(section);
+  const resolvedLayout: LgSectionColumnLayout =
+    section.columnLayout || (cols.length > 1 ? (String(cols.length) as LgSectionColumnLayout) : "1");
+  const safeColIdx = Math.min(activeColIdx, Math.max(0, cols.length - 1));
+  const currentCol = cols[safeColIdx] || { id: "col_1", elements: [] };
+
+  const handleUpdateColumnElements = (nextElements: LgSectionElement[]) => {
+    if (cols.length <= 1 && resolvedLayout === "1") {
+      onChange({ ...section, elements: nextElements });
+      return;
+    }
+    const nextCols = cols.map((col, idx) =>
+      idx === safeColIdx ? { ...col, elements: nextElements } : col
+    );
+    onChange({
+      ...section,
+      columnLayout: resolvedLayout,
+      columns: nextCols,
+      elements: [],
+    });
+  };
 
   if (editorTab === "style") {
     return (
@@ -1430,14 +1530,53 @@ export function LgCustomSectionForm({
             <option value="__bottom__">Very Bottom of Page</option>
           </select>
         </div>
+        <div className="space-y-1.5">
+          <FLabel>Column Layout</FLabel>
+          <ColumnLayoutPicker
+            value={resolvedLayout}
+            onChange={(nextLayout) => {
+              onChange(resizeSectionColumns(section, nextLayout));
+              setActiveColIdx(0);
+            }}
+          />
+        </div>
       </div>
 
+      {cols.length > 1 && (
+        <div className="space-y-1.5">
+          <FLabel>Edit Column Elements</FLabel>
+          <div className="flex flex-wrap gap-1.5 p-1.5 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
+            {cols.map((col, idx) => {
+              const active = idx === safeColIdx;
+              return (
+                <button
+                  key={col.id || idx}
+                  type="button"
+                  onClick={() => setActiveColIdx(idx)}
+                  className={`flex-1 min-w-[90px] px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                    active
+                      ? "bg-[#046D2A] text-white"
+                      : "bg-white text-[#535862] hover:bg-[#F0F5DF] hover:text-[#252D02]"
+                  }`}
+                >
+                  Column {idx + 1} ({col.elements.length})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <LgElementsListEditor
-        elements={section.elements}
+        elements={currentCol.elements}
         pages={pages}
         advancedMode={advancedMode}
-        emptyMessage="This custom section has no elements yet. Click '+ Add Element' above to build it."
-        onChange={(elements) => onChange({ ...section, elements })}
+        emptyMessage={
+          cols.length > 1
+            ? `Column ${safeColIdx + 1} has no elements yet. Click '+ Add Element' above to add any element to Column ${safeColIdx + 1}.`
+            : "This section has no elements yet. Click '+ Add Element' above to build it."
+        }
+        onChange={handleUpdateColumnElements}
       />
 
       <div className="pt-3 border-t border-[#E5E8DA] flex justify-end">

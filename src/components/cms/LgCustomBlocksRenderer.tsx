@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { EditableBlock } from "@/components/cms/VisualEditContext";
+import { EditableBlock, useVisualEdit } from "@/components/cms/VisualEditContext";
 import {
   LgBuilderProvider,
   useLgBuilderContent,
@@ -15,8 +15,10 @@ import {
 import { LgInteractiveChart } from "@/components/cms/LgInteractiveChart";
 import {
   getCustomSections,
+  getSectionColumns,
   getSectionExtras,
   type LgCustomSection,
+  type LgSectionColumnLayout,
   type LgSectionElement,
 } from "@/lib/lgCustomBlocks";
 import {
@@ -416,6 +418,32 @@ export function LgSectionElementsRenderer({
   );
 }
 
+function sectionGridContainerClass(layout?: LgSectionColumnLayout): string {
+  if (layout === "2_left" || layout === "2_right") {
+    return "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start";
+  }
+  if (layout === "3") {
+    return "grid grid-cols-1 md:grid-cols-3 gap-6 items-start";
+  }
+  if (layout === "4") {
+    return "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-start";
+  }
+  return "grid grid-cols-1 lg:grid-cols-2 gap-6 items-start";
+}
+
+function sectionColumnSpanClass(
+  layout: LgSectionColumnLayout | undefined,
+  colIdx: number
+): string {
+  if (layout === "2_left") {
+    return colIdx === 0 ? "lg:col-span-8 min-w-0" : "lg:col-span-4 min-w-0";
+  }
+  if (layout === "2_right") {
+    return colIdx === 0 ? "lg:col-span-4 min-w-0" : "lg:col-span-8 min-w-0";
+  }
+  return "min-w-0";
+}
+
 function CustomSectionCard({
   section,
   onNavigate,
@@ -423,7 +451,13 @@ function CustomSectionCard({
   section: LgCustomSection;
   onNavigate: (pt: string) => void;
 }) {
+  const { enabled: visualEditEnabled } = useVisualEdit();
   const style = section.style || {};
+  const cols = getSectionColumns(section);
+  const isMultiCol =
+    cols.length > 1 ||
+    Boolean(section.columnLayout && section.columnLayout !== "1");
+
   return (
     <EditableBlock
       sectionId={section.id}
@@ -439,11 +473,42 @@ function CustomSectionCard({
           ...getLgBorderStyle(style, "all"),
         }}
       >
-        <LgSectionElementsRenderer
-          elements={section.elements || []}
-          onNavigate={onNavigate}
-          parentStyle={style}
-        />
+        {isMultiCol ? (
+          <div className={sectionGridContainerClass(section.columnLayout)}>
+            {cols.map((col, ci) => (
+              <div
+                key={col.id || ci}
+                className={sectionColumnSpanClass(section.columnLayout, ci)}
+              >
+                {col.elements.length > 0 ? (
+                  <LgSectionElementsRenderer
+                    elements={col.elements}
+                    onNavigate={onNavigate}
+                    parentStyle={style}
+                  />
+                ) : (
+                  visualEditEnabled && (
+                    <div className="border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0]">
+                      Column {ci + 1} — Click to add elements
+                    </div>
+                  )
+                )}
+              </div>
+            ))}
+          </div>
+        ) : cols[0]?.elements.length ? (
+          <LgSectionElementsRenderer
+            elements={cols[0].elements}
+            onNavigate={onNavigate}
+            parentStyle={style}
+          />
+        ) : (
+          visualEditEnabled && (
+            <div className="border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0]">
+              Blank Section — Click to add elements
+            </div>
+          )
+        )}
       </div>
     </EditableBlock>
   );
