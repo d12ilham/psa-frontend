@@ -36,6 +36,16 @@ interface StateInfo {
   councils: number;
 }
 
+export interface AustraliaMapColors {
+  stateFill?: string;
+  hoverFill?: string;
+  dimmedFill?: string;
+  badgeBg?: string;
+  badgeText?: string;
+  labelColor?: string;
+  borderColor?: string;
+}
+
 interface AustraliaInteractiveMapProps {
   selectedState: string; // "NATIONAL" | "NSW" | "NT" | ...
   onSelectState: (code: string) => void;
@@ -47,6 +57,8 @@ interface AustraliaInteractiveMapProps {
   showActLabel?: boolean;
   largeLabels?: boolean;
   stateNameScale?: number;
+  customColors?: AustraliaMapColors;
+  allowActSelect?: boolean;
 }
 
 export default function AustraliaInteractiveMap({
@@ -60,7 +72,16 @@ export default function AustraliaInteractiveMap({
   showActLabel = false,
   largeLabels = false,
   stateNameScale = 1,
+  customColors,
+  allowActSelect = false,
 }: AustraliaInteractiveMapProps) {
+  const defaultStateFill = customColors?.stateFill || "#9CAA54";
+  const defaultHoverFill = customColors?.hoverFill || "#8AC900";
+  const defaultDimmedFill = customColors?.dimmedFill || "#D3DCBA";
+  const defaultBadgeBg = customColors?.badgeBg || "#046D2A";
+  const defaultBadgeText = customColors?.badgeText || "#ffffff";
+  const defaultLabelColor = customColors?.labelColor || "#1F2937";
+  const defaultBorderColor = customColors?.borderColor || "#ffffff";
   const isNational = selectedState === "NATIONAL";
   const hasAccessibleStateControls = isNational && (variant === "fire" || variant === "police");
 
@@ -187,8 +208,13 @@ export default function AustraliaInteractiveMap({
   };
 
   const handleStateClick = (code: string) => {
-    if (code === "ACT" && variant !== "fire" && variant !== "police") {
-      // Preserve ACT grouping for Local Government; Public Safety selects ACT directly.
+    if (
+      code === "ACT" &&
+      !allowActSelect &&
+      variant !== "fire" &&
+      variant !== "police"
+    ) {
+      // Preserve ACT grouping for Local Government unless ACT is explicitly enabled.
       onSelectState("NSW");
     } else {
       onSelectState(code);
@@ -238,10 +264,21 @@ export default function AustraliaInteractiveMap({
             const isSelected = selectedState === state.code;
             const isHovered = hoveredState === state.code;
 
-            // Map color is #9CAA54 for all states
-            let fill = variant === "defence" ? "#F0DEB6" : variant === "fire" ? "#F8E8E3" : variant === "police" ? "#E5F2F7" : "#9CAA54";
+            // Map color defaults to #9CAA54 for all states in default variant
+            let fill =
+              variant === "defence"
+                ? "#F0DEB6"
+                : variant === "fire"
+                  ? "#F8E8E3"
+                  : variant === "police"
+                    ? "#E5F2F7"
+                    : defaultStateFill;
             let opacity = 1;
-            let stroke = isNational ? "#ffffff" : "none";
+            let stroke = isNational
+              ? variant === "default"
+                ? defaultBorderColor
+                : "#ffffff"
+              : "none";
             let strokeWidth = isNational ? 1.5 : 0;
             const filter = "none";
 
@@ -249,21 +286,28 @@ export default function AustraliaInteractiveMap({
               if ((variant === "defence" || variant === "fire" || variant === "police") && highlightedState === state.code) {
                 fill = variant === "fire" ? "#D95222" : variant === "police" ? "#1685A6" : "#D7A31A";
               } else if (isHovered) {
-                fill = variant === "defence" ? "#E5C36E" : variant === "fire" ? "#E78A69" : variant === "police" ? "#83B6C7" : "#8AC900";
-                stroke = "#ffffff";
+                fill =
+                  variant === "defence"
+                    ? "#E5C36E"
+                    : variant === "fire"
+                      ? "#E78A69"
+                      : variant === "police"
+                        ? "#83B6C7"
+                        : defaultHoverFill;
+                stroke = variant === "default" ? defaultBorderColor : "#ffffff";
                 strokeWidth = 2;
               }
             } else {
-              // Zoomed State View - no white border, map in #9CAA54
+              // Zoomed State View - no white border
               if (isSelected) {
-                fill = "#9CAA54";
+                fill = variant === "default" ? defaultStateFill : "#9CAA54";
                 stroke = "none";
                 strokeWidth = 0;
                 opacity = 1;
               } else {
                 // Surrounding states in zoomed state view: dimmed for geographic context, no white border
                 opacity = 0.28;
-                fill = "#D3DCBA";
+                fill = variant === "default" ? defaultDimmedFill : "#D3DCBA";
                 stroke = "none";
                 strokeWidth = 0;
               }
@@ -335,7 +379,17 @@ export default function AustraliaInteractiveMap({
                       height={32}
                       rx={16}
                       ry={16}
-                      fill={variant === "defence" ? (highlightedState === state.code ? "#61645E" : "#D7A31A") : variant === "fire" ? "#D95222" : variant === "police" ? "#1685A6" : "#046D2A"}
+                      fill={
+                        variant === "defence"
+                          ? highlightedState === state.code
+                            ? "#61645E"
+                            : "#D7A31A"
+                          : variant === "fire"
+                            ? "#D95222"
+                            : variant === "police"
+                              ? "#1685A6"
+                              : defaultBadgeBg
+                      }
                       stroke="#E5E7EB"
                       strokeWidth={1.2}
                     />
@@ -345,7 +399,7 @@ export default function AustraliaInteractiveMap({
                       y={labelY - 16}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill="#ffffff"
+                      fill={variant === "default" ? defaultBadgeText : "#ffffff"}
                       fontSize={14}
                       fontWeight="700"
                       fontFamily="inherit"
@@ -361,7 +415,7 @@ export default function AustraliaInteractiveMap({
                         y={labelY - 16}
                         textAnchor="end"
                         dominantBaseline="central"
-                        fill="#1F2937"
+                        fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                         fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                         fontWeight="600"
                         fontFamily="inherit"
@@ -374,7 +428,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 20 : 11) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -385,7 +439,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 46 : 25) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -399,7 +453,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 20 : 11) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -410,7 +464,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 46 : 25) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -424,7 +478,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 20 : 11) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -435,7 +489,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 46 : 25) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -449,7 +503,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 20 : 11) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -460,7 +514,7 @@ export default function AustraliaInteractiveMap({
                           x={labelX}
                           y={labelY + (largeLabels ? 46 : 25) * stateNameScale}
                           textAnchor="middle"
-                          fill="#1F2937"
+                          fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                           fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                           fontWeight="600"
                           fontFamily="inherit"
@@ -473,7 +527,7 @@ export default function AustraliaInteractiveMap({
                         x={labelX}
                         y={labelY + (largeLabels ? 22 : 14) * stateNameScale}
                         textAnchor="middle"
-                        fill="#1F2937"
+                        fill={variant === "default" ? defaultLabelColor : "#1F2937"}
                         fontSize={(largeLabels ? 18 : 11) * stateNameScale}
                         fontWeight="600"
                         fontFamily="inherit"
@@ -486,11 +540,63 @@ export default function AustraliaInteractiveMap({
               </g>
             );
           })}
-          {isNational && showActLabel && <g role="button" tabIndex={0} aria-label="Select Australian Capital Territory" aria-pressed={highlightedState === "ACT"} className="cursor-pointer" onClick={() => onSelectState("ACT")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectState("ACT"); } }}>
-            <path d="M616.8 484.9L651 506" stroke={variant === "police" ? "#0D71A3" : "#D95222"} strokeWidth={1.5} fill="none" />
-            <rect x={651} y={490} width={50} height={32} rx={16} fill={variant === "police" ? "#0D71A3" : "#D95222"} stroke="#E5E7EB" strokeWidth={1.2} />
-            <text x={676} y={506} textAnchor="middle" dominantBaseline="central" fill="white" fontSize={14} fontWeight={700} fontFamily="inherit">ACT</text>
-          </g>}
+          {isNational && showActLabel && (
+            <g
+              role="button"
+              tabIndex={0}
+              aria-label="Select Australian Capital Territory"
+              aria-pressed={highlightedState === "ACT"}
+              className="cursor-pointer"
+              onClick={() => handleStateClick("ACT")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleStateClick("ACT");
+                }
+              }}
+            >
+              <path
+                d="M616.8 484.9L651 506"
+                stroke={
+                  variant === "police"
+                    ? "#0D71A3"
+                    : variant === "fire" || variant === "defence"
+                      ? "#D95222"
+                      : defaultBadgeBg
+                }
+                strokeWidth={1.5}
+                fill="none"
+              />
+              <rect
+                x={651}
+                y={490}
+                width={50}
+                height={32}
+                rx={16}
+                fill={
+                  variant === "police"
+                    ? "#0D71A3"
+                    : variant === "fire" || variant === "defence"
+                      ? "#D95222"
+                      : defaultBadgeBg
+                }
+                stroke="#E5E7EB"
+                strokeWidth={1.2}
+              />
+              <text
+                x={676}
+                y={506}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={variant === "default" ? defaultBadgeText : "white"}
+                fontSize={14}
+                fontWeight={700}
+                fontFamily="inherit"
+              >
+                ACT
+              </text>
+            </g>
+          )}
         </g>
       </svg>
 

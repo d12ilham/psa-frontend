@@ -653,6 +653,7 @@ export function FriendlyAppearancePanel({
   showEyebrowColor = false,
   showHeadingColor = true,
   showTextColor = true,
+  defaultOpen = false,
   advancedMode = false,
   onChange,
 }: {
@@ -662,10 +663,11 @@ export function FriendlyAppearancePanel({
   showEyebrowColor?: boolean;
   showHeadingColor?: boolean;
   showTextColor?: boolean;
+  defaultOpen?: boolean;
   advancedMode?: boolean;
   onChange: (next: LgStyleProps) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   const hasCustom = Boolean(
     value.borderColor ||
@@ -688,7 +690,7 @@ export function FriendlyAppearancePanel({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#252D02] bg-[#FAFAF0]/70 hover:bg-[#F0F5DF]/60 cursor-pointer"
+        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#252D02] bg-[#F7F8F0] hover:bg-[#F0F5DF] cursor-pointer"
       >
         <span className="inline-flex items-center gap-2">
           <Palette className="w-3.5 h-3.5 text-[#598303]" />

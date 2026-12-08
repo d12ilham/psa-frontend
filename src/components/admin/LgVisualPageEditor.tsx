@@ -11,8 +11,10 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
+  FileText,
   ListChecks,
   MousePointerClick,
+  Palette,
   PanelLeft,
   Plus,
   RotateCcw,
@@ -34,7 +36,6 @@ import {
   VisualEditProvider,
 } from "@/components/cms/VisualEditContext";
 import {
-  FriendlyAppearancePanel,
   FriendlyColorPresetPicker,
   FriendlyImagePicker,
   FriendlyPageLinkSelect,
@@ -47,12 +48,13 @@ import {
   LgCustomSectionForm,
   LgElementsListEditor,
 } from "@/components/admin/LgCustomSectionEditor";
+import { LgSectionStylePanel } from "@/components/admin/LgSectionStylePanel";
+import { LgStateTerritoryEditor } from "@/components/admin/LgStateTerritoryEditor";
 import {
   getLgBorderStyle,
   getLgHeadingStyle,
   getLgTextStyle,
   getSectionStyleObj,
-  type LgStyleProps,
 } from "@/lib/lgStyleHelpers";
 import {
   getDefaultIntroHeroButtons,
@@ -405,47 +407,13 @@ function NavButtonPairFields({
   );
 }
 
-function pickStyleProps(obj?: JsonObj): LgStyleProps {
-  if (!obj) return {};
-  return {
-    borderColor: typeof obj.borderColor === "string" && obj.borderColor ? obj.borderColor : undefined,
-    borderWidth: typeof obj.borderWidth === "number" ? obj.borderWidth : undefined,
-    borderSide:
-      obj.borderSide === "all" || obj.borderSide === "top" || obj.borderSide === "left"
-        ? obj.borderSide
-        : undefined,
-    headingColor: typeof obj.headingColor === "string" && obj.headingColor ? obj.headingColor : undefined,
-    headingSize: typeof obj.headingSize === "string" && obj.headingSize ? obj.headingSize : undefined,
-    textColor: typeof obj.textColor === "string" && obj.textColor ? obj.textColor : undefined,
-    textSize: typeof obj.textSize === "string" && obj.textSize ? obj.textSize : undefined,
-  };
-}
-
-function applyStyleProps(obj: JsonObj, next: LgStyleProps): JsonObj {
-  const out: JsonObj = { ...obj };
-  if (next.borderColor !== undefined) out.borderColor = next.borderColor;
-  else delete out.borderColor;
-  if (next.borderWidth !== undefined) out.borderWidth = next.borderWidth;
-  else delete out.borderWidth;
-  if (next.borderSide !== undefined) out.borderSide = next.borderSide;
-  else delete out.borderSide;
-  if (next.headingColor !== undefined) out.headingColor = next.headingColor;
-  else delete out.headingColor;
-  if (next.headingSize !== undefined) out.headingSize = next.headingSize;
-  else delete out.headingSize;
-  if (next.textColor !== undefined) out.textColor = next.textColor;
-  else delete out.textColor;
-  if (next.textSize !== undefined) out.textSize = next.textSize;
-  else delete out.textSize;
-  return out;
-}
-
+/* Per-card styling moved into LgSectionStylePanel (Style tab); keep signature for in-form callsites */
 function CardStyleControl({
-  value,
-  advancedMode,
-  title = "Card Border & Text Styling",
-  showBorder = true,
-  onChange,
+  value: _value,
+  advancedMode: _advancedMode,
+  title: _title,
+  showBorder: _showBorder,
+  onChange: _onChange,
 }: {
   value: JsonObj;
   advancedMode?: boolean;
@@ -453,17 +421,7 @@ function CardStyleControl({
   showBorder?: boolean;
   onChange: (nextObj: JsonObj) => void;
 }) {
-  return (
-    <div className="pt-1">
-      <FriendlyAppearancePanel
-        title={title}
-        value={pickStyleProps(value)}
-        showBorder={showBorder}
-        advancedMode={advancedMode}
-        onChange={(nextStyle) => onChange(applyStyleProps(value, nextStyle))}
-      />
-    </div>
-  );
+  return null;
 }
 
 /* HeroButtonsField extracted to @/components/admin/LgHeroButtonsField */
@@ -1359,6 +1317,7 @@ export function LgSectionForm({
   report,
   advancedMode,
   builtInSections,
+  editorTab,
   onChangePage,
   onSectionRemoved,
 }: {
@@ -1368,10 +1327,12 @@ export function LgSectionForm({
   report?: CmsReport;
   advancedMode: boolean;
   builtInSections?: LgSectionDef[];
+  editorTab?: "content" | "style";
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
   onSectionRemoved?: () => void;
 }) {
   const [extrasExpanded, setExtrasExpanded] = useState(false);
+  const [localTab, setLocalTab] = useState<"content" | "style">("content");
   const content = (page.content || {}) as JsonObj;
   const tpl =
     page.pageType === "transition"
@@ -1380,39 +1341,70 @@ export function LgSectionForm({
   const anchorSections = builtInSections || getLgSectionsForPage(page.pageType, tpl);
   const customSections = getCustomSections(content);
   const matchedCustom = customSections.find((s) => s.id === sectionId);
+  const canStyle = sectionId !== "footnotes" && sectionId !== "nav_ctas";
+  const resolvedTab = canStyle ? (editorTab ?? localTab) : "content";
+
+  const showInlineTabs = editorTab === undefined && canStyle;
 
   if (matchedCustom) {
     return (
-      <LgCustomSectionForm
-        section={matchedCustom}
-        existingSections={anchorSections}
-        pages={pages}
-        advancedMode={advancedMode}
-        onChange={(nextSec: LgCustomSection) => {
-          const nextList = customSections.map((s) =>
-            s.id === matchedCustom.id ? nextSec : s
-          );
-          onChangePage({
-            content: { ...content, customSections: nextList },
-          });
-        }}
-        onDelete={() => {
-          const nextList = customSections.filter((s) => s.id !== matchedCustom.id);
-          const nextContent: JsonObj = { ...content };
-          if (nextList.length === 0) {
-            delete nextContent.customSections;
-          } else {
-            nextContent.customSections = nextList;
-          }
-          onChangePage({ content: nextContent });
-          onSectionRemoved?.();
-        }}
-      />
+      <div className="space-y-4">
+        {showInlineTabs && (
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
+            <button
+              type="button"
+              onClick={() => setLocalTab("content")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                resolvedTab === "content"
+                  ? "bg-[#046D2A] text-white"
+                  : "bg-white text-[#535862]"
+              }`}
+            >
+              Content
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocalTab("style")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                resolvedTab === "style"
+                  ? "bg-[#046D2A] text-white"
+                  : "bg-white text-[#535862]"
+              }`}
+            >
+              Style
+            </button>
+          </div>
+        )}
+        <LgCustomSectionForm
+          section={matchedCustom}
+          existingSections={anchorSections}
+          pages={pages}
+          advancedMode={advancedMode}
+          editorTab={resolvedTab}
+          onChange={(nextSec: LgCustomSection) => {
+            const nextList = customSections.map((s) =>
+              s.id === matchedCustom.id ? nextSec : s
+            );
+            onChangePage({
+              content: { ...content, customSections: nextList },
+            });
+          }}
+          onDelete={() => {
+            const nextList = customSections.filter((s) => s.id !== matchedCustom.id);
+            const nextContent: JsonObj = { ...content };
+            if (nextList.length === 0) {
+              delete nextContent.customSections;
+            } else {
+              nextContent.customSections = nextList;
+            }
+            onChangePage({ content: nextContent });
+            onSectionRemoved?.();
+          }}
+        />
+      </div>
     );
   }
 
-  const allSectionStyles = (content.sectionStyles || {}) as Record<string, JsonObj>;
-  const secStyleObj = (allSectionStyles[sectionId] || {}) as JsonObj;
   const hasSectionEyebrow =
     (sectionId === "hero" &&
       [
@@ -1423,30 +1415,6 @@ export function LgSectionForm({
         "downloads",
       ].includes(tpl)) ||
     (sectionId === "header" && tpl === "insight_detail");
-
-  const handleChangeSectionStyle = (nextStyle: LgStyleProps) => {
-    const cleaned = applyStyleProps({}, nextStyle);
-    const nextStyles = { ...allSectionStyles };
-    if (Object.keys(cleaned).length === 0) {
-      delete nextStyles[sectionId];
-    } else {
-      nextStyles[sectionId] = cleaned;
-    }
-    const nextContent: JsonObj = { ...content };
-    if (Object.keys(nextStyles).length === 0) {
-      delete nextContent.sectionStyles;
-    } else {
-      nextContent.sectionStyles = nextStyles;
-    }
-    if (hasSectionEyebrow) {
-      if (nextStyle.eyebrowColor) {
-        nextContent.eyebrowColor = nextStyle.eyebrowColor;
-      } else {
-        delete nextContent.eyebrowColor;
-      }
-    }
-    onChangePage({ content: nextContent });
-  };
 
   const heroButtons =
     tpl === "introduction"
@@ -1460,8 +1428,6 @@ export function LgSectionForm({
         )
       : resolveLgHeroButtons(content);
 
-  const showSectionAppearance =
-    sectionId !== "footnotes" && sectionId !== "nav_ctas";
   const sectionExtras = getSectionExtras(content, sectionId);
   const allExtrasMap =
     content.sectionExtras && typeof content.sectionExtras === "object"
@@ -1497,76 +1463,100 @@ export function LgSectionForm({
 
   return (
     <div className="space-y-5">
-      <LgSectionFormFields
-        sectionId={sectionId}
-        page={page}
-        pages={pages}
-        advancedMode={advancedMode}
-        onChangePage={onChangePage}
-      />
-      {sectionId === "hero" && (
-        <div className="pt-3 border-t border-[#E5E8DA]">
-          <LgHeroButtonsField
-            buttons={heroButtons}
-            pages={pages}
-            advancedMode={advancedMode}
-            onChange={(nextBtns) =>
-              onChangePage({ content: { ...content, heroButtons: nextBtns } })
-            }
-          />
-        </div>
-      )}
-      {showSectionAppearance && (
-        <div className="pt-3 border-t border-[#E5E8DA]">
-          <FriendlyAppearancePanel
-            title="Section Border, Colour & Font Sizes"
-            value={{
-              ...pickStyleProps(secStyleObj),
-              ...(hasSectionEyebrow
-                ? { eyebrowColor: str(content.eyebrowColor) || undefined }
-                : {}),
-            }}
-            showEyebrowColor={hasSectionEyebrow}
-            advancedMode={advancedMode}
-            onChange={handleChangeSectionStyle}
-          />
-        </div>
-      )}
-      {showSectionAppearance && (
-        <div className="pt-3 border-t border-[#E5E8DA] space-y-3">
+      {showInlineTabs && (
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
           <button
             type="button"
-            onClick={() => setExtrasExpanded((v) => !v)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F7F8F0] hover:bg-[#F0F5DF] border border-[#E5E8DA] text-xs font-extrabold text-[#252D02] cursor-pointer"
+            onClick={() => setLocalTab("content")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+              resolvedTab === "content"
+                ? "bg-[#046D2A] text-white"
+                : "bg-white text-[#535862]"
+            }`}
           >
-            <span>
-              Add / Edit Extra Elements in Section ({sectionExtras.length})
-            </span>
-            {extrasExpanded || sectionExtras.length > 0 ? (
-              <ChevronUp className="w-4 h-4 text-[#598303]" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-[#598303]" />
-            )}
+            Content
           </button>
-          {(extrasExpanded || sectionExtras.length > 0) && (
-            <LgElementsListEditor
-              elements={sectionExtras}
-              pages={pages}
-              advancedMode={advancedMode}
-              emptyMessage="Add extra headings, charts, stat boxes, cards, buttons, or images inside this section."
-              onChange={handleUpdateExtras}
-            />
-          )}
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={handleHideSection}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
-            >
-              <EyeOff className="w-3.5 h-3.5" /> Remove Section from Page
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setLocalTab("style")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+              resolvedTab === "style"
+                ? "bg-[#046D2A] text-white"
+                : "bg-white text-[#535862]"
+            }`}
+          >
+            Style
+          </button>
         </div>
+      )}
+
+      {resolvedTab === "style" && canStyle ? (
+        <LgSectionStylePanel
+          tpl={tpl}
+          sectionId={sectionId}
+          content={content}
+          advancedMode={advancedMode}
+          hasSectionEyebrow={hasSectionEyebrow}
+          onChangeContent={(nextContent) => onChangePage({ content: nextContent })}
+        />
+      ) : (
+        <>
+          <LgSectionFormFields
+            sectionId={sectionId}
+            page={page}
+            pages={pages}
+            advancedMode={advancedMode}
+            onChangePage={onChangePage}
+          />
+          {sectionId === "hero" && (
+            <div className="pt-3 border-t border-[#E5E8DA]">
+              <LgHeroButtonsField
+                buttons={heroButtons}
+                pages={pages}
+                advancedMode={advancedMode}
+                onChange={(nextBtns) =>
+                  onChangePage({ content: { ...content, heroButtons: nextBtns } })
+                }
+              />
+            </div>
+          )}
+          {canStyle && (
+            <div className="pt-3 border-t border-[#E5E8DA] space-y-3">
+              <button
+                type="button"
+                onClick={() => setExtrasExpanded((v) => !v)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F7F8F0] hover:bg-[#F0F5DF] border border-[#E5E8DA] text-xs font-extrabold text-[#252D02] cursor-pointer"
+              >
+                <span>
+                  Add / Edit Extra Elements in Section ({sectionExtras.length})
+                </span>
+                {extrasExpanded || sectionExtras.length > 0 ? (
+                  <ChevronUp className="w-4 h-4 text-[#598303]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[#598303]" />
+                )}
+              </button>
+              {(extrasExpanded || sectionExtras.length > 0) && (
+                <LgElementsListEditor
+                  elements={sectionExtras}
+                  pages={pages}
+                  advancedMode={advancedMode}
+                  emptyMessage="Add extra headings, charts, stat boxes, cards, buttons, or images inside this section."
+                  onChange={handleUpdateExtras}
+                />
+              )}
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={handleHideSection}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
+                >
+                  <EyeOff className="w-3.5 h-3.5" /> Remove Section from Page
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -3465,15 +3455,11 @@ function LgSectionFormFields({
 
   /* ── STATE AND TERRITORY PROFILE ── */
   if (tpl === "state_territory") {
-    const statesMap = (content.statesData || {}) as Record<string, JsonObj>;
-    const stateCodes = Object.keys(statesMap);
-    const activeCode = statesMap[activeStateCode]
-      ? activeStateCode
-      : stateCodes[0] || "NSW";
-    const activeState = (statesMap[activeCode] || {}) as JsonObj;
-    const updateActiveState = (nextS: JsonObj) =>
-      patch({ statesData: { ...statesMap, [activeCode]: nextS } });
-
+    const natMetrics = (
+      content.nationalMetrics && typeof content.nationalMetrics === "object"
+        ? content.nationalMetrics
+        : {}
+    ) as JsonObj;
     if (sectionId === "header") {
       return (
         <div className="space-y-4">
@@ -3483,6 +3469,30 @@ function LgSectionFormFields({
               value={str(content.title)}
               onChange={(v) => patch({ title: v })}
             />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <FLabel>Single State Toggle Label</FLabel>
+              <TextInput
+                value={str(natMetrics.singleTabLabel, "Single state")}
+                onChange={(v) =>
+                  patch({
+                    nationalMetrics: { ...natMetrics, singleTabLabel: v },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <FLabel>Compare Toggle Label</FLabel>
+              <TextInput
+                value={str(natMetrics.compareTabLabel, "Compare all states")}
+                onChange={(v) =>
+                  patch({
+                    nationalMetrics: { ...natMetrics, compareTabLabel: v },
+                  })
+                }
+              />
+            </div>
           </div>
           <div>
             <FLabel>ABS Data Source URL</FLabel>
@@ -3503,84 +3513,14 @@ function LgSectionFormFields({
     }
     if (sectionId === "states") {
       return (
-        <div className="space-y-4">
-          <div>
-            <FLabel>Choose State or Territory to Edit</FLabel>
-            <div className="flex flex-wrap gap-1.5">
-              {stateCodes.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setActiveStateCode(code)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                    activeCode === code
-                      ? "bg-[#8AC900] text-[#252D02] border-[#8AC900]"
-                      : "bg-white text-[#416102] border-[#E5E8DA]"
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
-          </div>
-          {activeCode && (
-            <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#FAFAF0] space-y-3">
-              <div>
-                <FLabel>Jurisdiction Name</FLabel>
-                <TextInput
-                  value={str(activeState.name)}
-                  onChange={(v) =>
-                    updateActiveState({ ...activeState, name: v })
-                  }
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <FLabel>Employees</FLabel>
-                  <TextInput
-                    value={String(activeState.employees ?? "")}
-                    onChange={(v) =>
-                      updateActiveState({ ...activeState, employees: v })
-                    }
-                  />
-                </div>
-                <div>
-                  <FLabel>Councils Count</FLabel>
-                  <TextInput
-                    value={String(activeState.councils ?? "")}
-                    onChange={(v) =>
-                      updateActiveState({
-                        ...activeState,
-                        councils: Number(v) || 0,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <StringArrayField
-                label="Top 5 Occupational Shortages"
-                items={arr<string>(activeState.topShortages)}
-                onChange={(nextList) =>
-                  updateActiveState({ ...activeState, topShortages: nextList })
-                }
-                addLabel="Add Occupation"
-                multiline={false}
-              />
-              <StringArrayField
-                label="Local Government Specific Shortages"
-                items={arr<string>(activeState.lgSpecificShortages)}
-                onChange={(nextList) =>
-                  updateActiveState({
-                    ...activeState,
-                    lgSpecificShortages: nextList,
-                  })
-                }
-                addLabel="Add Shortage"
-                multiline={false}
-              />
-            </div>
-          )}
-        </div>
+        <LgStateTerritoryEditor
+          content={content}
+          pages={pages}
+          advancedMode={advancedMode}
+          onChangeContent={(nextContent) =>
+            onChangePage({ content: nextContent })
+          }
+        />
       );
     }
   }
@@ -5366,6 +5306,7 @@ export default function LgVisualPageEditor({
   onSelectPageByType: (pageType: string) => void;
 }) {
   const [viewMode, setViewMode] = useState<ViewMode>("visual");
+  const [editorTab, setEditorTab] = useState<"content" | "style">("content");
   const [advancedMode, setAdvancedMode] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
   const [showRawJson, setShowRawJson] = useState(false);
@@ -5443,6 +5384,9 @@ export default function LgVisualPageEditor({
   const handleSelectSection = (id: string) => {
     setShowRawJson(false);
     setActiveSectionId(id);
+    if (id === "footnotes" || id === "nav_ctas") {
+      setEditorTab("content");
+    }
     if (typeof document !== "undefined") {
       const target = document.querySelector(`[data-visual-section="${id}"]`);
       target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -5451,6 +5395,37 @@ export default function LgVisualPageEditor({
 
   const activeIdx = sections.findIndex((s) => s.id === resolvedActiveSection);
   const activeDef = activeIdx >= 0 ? sections[activeIdx] : null;
+  const activeCanStyle = Boolean(
+    activeDef && activeDef.id !== "footnotes" && activeDef.id !== "nav_ctas"
+  );
+  const resolvedEditorTab = activeCanStyle ? editorTab : "content";
+  const activeHasCustomStyle = useMemo(() => {
+    if (!activeDef || !activeCanStyle) return false;
+    const contentObj = (page.content || {}) as JsonObj;
+    const stylesMap = (contentObj.sectionStyles || {}) as Record<
+      string,
+      JsonObj
+    >;
+    const secStyle = stylesMap[activeDef.id];
+    if (secStyle && Object.keys(secStyle).length > 0) return true;
+    const customSec = customSections.find((s) => s.id === activeDef.id);
+    if (
+      customSec &&
+      (customSec.backgroundColor ||
+        (customSec.style && Object.keys(customSec.style).length > 0))
+    ) {
+      return true;
+    }
+    if (
+      activeDef.id === "states" &&
+      (page.pageType === "state_territory" || lgTemplate === "state_territory") &&
+      contentObj.mapColors &&
+      Object.keys(contentObj.mapColors as JsonObj).length > 0
+    ) {
+      return true;
+    }
+    return false;
+  }, [activeDef, activeCanStyle, customSections, lgTemplate, page.content, page.pageType]);
 
   const liveData: PublicReportPageResponse = useMemo(() => {
     const sector = report.sector || {
@@ -5943,6 +5918,45 @@ export default function LgVisualPageEditor({
                 </div>
               </div>
 
+              {/* 2-Tab Bar: Content | Style (Sticky above scrollable inspector body) */}
+              {activeCanStyle && (
+                <div className="px-5 py-2 border-b border-[#E5E8DA] bg-[#F7F8F0] grid grid-cols-2 gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setEditorTab("content")}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                      resolvedEditorTab === "content"
+                        ? "bg-[#046D2A] text-white shadow-xs"
+                        : "bg-white text-[#535862] border border-[#E5E8DA] hover:text-[#252D02]"
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Content</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditorTab("style")}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                      resolvedEditorTab === "style"
+                        ? "bg-[#046D2A] text-white shadow-xs"
+                        : "bg-white text-[#535862] border border-[#E5E8DA] hover:text-[#252D02]"
+                    }`}
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                    <span>Style</span>
+                    {activeHasCustomStyle && (
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          resolvedEditorTab === "style"
+                            ? "bg-[#8AC900]"
+                            : "bg-[#598303]"
+                        }`}
+                      />
+                    )}
+                  </button>
+                </div>
+              )}
+
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 <LgSectionForm
                   sectionId={activeDef.id}
@@ -5951,6 +5965,7 @@ export default function LgVisualPageEditor({
                   report={report}
                   advancedMode={advancedMode}
                   builtInSections={builtInSections}
+                  editorTab={resolvedEditorTab}
                   onChangePage={onChangePage}
                   onSectionRemoved={() => setActiveSectionId(null)}
                 />

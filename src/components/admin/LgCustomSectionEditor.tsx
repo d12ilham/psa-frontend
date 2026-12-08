@@ -1348,6 +1348,7 @@ export function LgCustomSectionForm({
   existingSections,
   pages,
   advancedMode,
+  editorTab = "content",
   onChange,
   onDelete,
 }: {
@@ -1355,6 +1356,7 @@ export function LgCustomSectionForm({
   existingSections: LgAnchorOption[];
   pages: CmsChapterPage[];
   advancedMode: boolean;
+  editorTab?: "content" | "style";
   onChange: (next: LgCustomSection) => void;
   onDelete: () => void;
 }) {
@@ -1362,6 +1364,32 @@ export function LgCustomSectionForm({
     section.anchorSectionId,
     section.placement || "after"
   );
+
+  if (editorTab === "style") {
+    return (
+      <div className="space-y-4">
+        <div className="p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-3">
+          <FriendlyThemeColorPicker
+            label="Section Card Background"
+            value={section.backgroundColor}
+            advancedMode={advancedMode}
+            onChange={(hex) => onChange({ ...section, backgroundColor: hex })}
+          />
+          <FriendlyAppearancePanel
+            title="Section Border, Text Colours & Font Sizes"
+            defaultOpen
+            value={section.style || {}}
+            advancedMode={advancedMode}
+            onChange={(nextStyle) => onChange({ ...section, style: nextStyle })}
+          />
+        </div>
+        <p className="text-[11px] text-[#535862] px-1">
+          To adjust individual element colours or sizes inside this custom
+          section, edit the elements under the <strong>Content</strong> tab.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -1402,18 +1430,6 @@ export function LgCustomSectionForm({
             <option value="__bottom__">Very Bottom of Page</option>
           </select>
         </div>
-        <FriendlyThemeColorPicker
-          label="Section Card Background"
-          value={section.backgroundColor}
-          advancedMode={advancedMode}
-          onChange={(hex) => onChange({ ...section, backgroundColor: hex })}
-        />
-        <FriendlyAppearancePanel
-          title="Section Border, Text Colours & Font Sizes"
-          value={section.style || {}}
-          advancedMode={advancedMode}
-          onChange={(nextStyle) => onChange({ ...section, style: nextStyle })}
-        />
       </div>
 
       <LgElementsListEditor
