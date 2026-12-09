@@ -9,6 +9,7 @@ import pageRoutes from "./routes/pages";
 import sharedContentRoutes from "./routes/sharedContent";
 import sourceRoutes from "./routes/sources";
 import mediaRoutes, { uploadsDir } from "./routes/media";
+import templateRoutes from "./routes/templates";
 import publicRoutes from "./routes/public";
 
 const app = express();
@@ -83,6 +84,8 @@ app.get("/api/v1/docs", (_req, res) => {
       "/api/v1/sources": { get: {}, post: {} },
       "/api/v1/sources/check-links": { post: {} },
       "/api/v1/media": { get: {}, post: {}, delete: {} },
+      "/api/v1/templates": { get: {}, post: {} },
+      "/api/v1/templates/{id}": { put: {}, delete: {} },
       "/api/v1/public/site-settings": { get: {} },
       "/api/v1/public/reports": { get: {} },
       "/api/v1/public/reports/{slug}": { get: {} },
@@ -100,6 +103,7 @@ app.use("/api/v1", pageRoutes);
 app.use("/api/v1/shared-content", sharedContentRoutes);
 app.use("/api/v1/sources", sourceRoutes);
 app.use("/api/v1/media", mediaRoutes);
+app.use("/api/v1/templates", templateRoutes);
 
 // Public Frontend Routes
 app.use("/api/v1/public", publicRoutes);

@@ -6,6 +6,9 @@ import {
   ArrowDown,
   ArrowUp,
   BarChart3,
+  Bookmark,
+  BookmarkPlus,
+  Check,
   ChevronDown,
   ChevronUp,
   GripVertical,
@@ -18,6 +21,7 @@ import {
   MousePointerClick,
   PieChart,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   TrendingUp,
@@ -51,7 +55,13 @@ import {
   type LgStatCardItem,
 } from "@/lib/lgCustomBlocks";
 import type { LgStyleProps } from "@/lib/lgStyleHelpers";
-import type { CmsChapterPage } from "@/lib/cmsApi";
+import {
+  createSavedTemplate,
+  deleteSavedTemplate,
+  getSavedTemplates,
+  type CmsChapterPage,
+  type CmsSavedTemplate,
+} from "@/lib/cmsApi";
 
 export interface LgAnchorOption {
   id: string;
@@ -1337,17 +1347,42 @@ export function LgAddSectionModal({
   onClose: () => void;
   onAdd: (section: LgCustomSection) => void;
 }) {
+  const [modalTab, setModalTab] = useState<"starter" | "saved">("starter");
   const [preset, setPreset] = useState<LgSectionPreset>("blank");
   const [columnLayout, setColumnLayout] = useState<LgSectionColumnLayout>("1");
   const [title, setTitle] = useState("");
+  const [savedTemplates, setSavedTemplates] = useState<CmsSavedTemplate[]>([]);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [savedSearch, setSavedSearch] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [savedError, setSavedError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setSavedError("");
+    setLoadingSaved(true);
+    getSavedTemplates("SECTION")
+      .then((list) => setSavedTemplates(list))
+      .catch((err) =>
+        setSavedError(
+          err instanceof Error ? err.message : "Failed to load saved templates"
+        )
+      )
+      .finally(() => setLoadingSaved(false));
+  }, [open]);
 
   if (!open) return null;
 
-  const handleSubmit = () => {
+  const resolvePlacement = () => {
     const anchor = initialAnchor || "__bottom__";
     const placement: "before" | "after" = initialAnchor
       ? initialPlacement || "after"
       : "after";
+    return { anchor, placement };
+  };
+
+  const handleSubmit = () => {
+    const { anchor, placement } = resolvePlacement();
     const created = createPresetSection(
       preset,
       anchor,
@@ -1361,6 +1396,63 @@ export function LgAddSectionModal({
     onClose();
   };
 
+  const handleInsertSaved = (tpl: CmsSavedTemplate) => {
+    const { anchor, placement } = resolvePlacement();
+    const stamp = Date.now().toString(36);
+    const clonedPayload = JSON.parse(
+      JSON.stringify(tpl.payload || {})
+    ) as Record<string, unknown>;
+    const rawCols = Array.isArray(clonedPayload.columns)
+      ? (clonedPayload.columns as Array<{
+          id?: string;
+          elements?: LgSectionElement[];
+        }>)
+      : undefined;
+    const instantiated: LgCustomSection = {
+      ...(clonedPayload as unknown as LgCustomSection),
+      id: `sec_${stamp}_${Math.random().toString(36).slice(2, 6)}`,
+      label:
+        title.trim() ||
+        (typeof clonedPayload.label === "string" && clonedPayload.label) ||
+        tpl.name,
+      anchorSectionId: anchor,
+      placement,
+      ...(rawCols
+        ? {
+            columns: rawCols.map((c, ci) => ({
+              id: `col_${stamp}_${ci + 1}`,
+              elements: Array.isArray(c.elements) ? c.elements : [],
+            })),
+          }
+        : {}),
+    };
+    onAdd(instantiated);
+    setTitle("");
+    onClose();
+  };
+
+  const handleDeleteSaved = async (tplId: string) => {
+    try {
+      await deleteSavedTemplate(tplId);
+      setSavedTemplates((prev) => prev.filter((x) => x.id !== tplId));
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setSavedError(
+        err instanceof Error ? err.message : "Failed to delete template"
+      );
+    }
+  };
+
+  const filteredSaved = savedTemplates.filter((t) => {
+    const q = savedSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      t.name.toLowerCase().includes(q) ||
+      t.category.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q)
+    );
+  });
+
   const stepLabelOffset = preset === "blank" ? 1 : 0;
 
   return (
@@ -1369,71 +1461,215 @@ export function LgAddSectionModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
     >
       <div className="bg-white rounded-2xl border border-[#E5E8DA] shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E5E8DA] bg-[#F7F8F0] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#598303]" />
-            <h3 className="text-base font-extrabold text-[#252D02]">
-              Add New Section to Page
-            </h3>
+        <div className="px-5 py-4 border-b border-[#E5E8DA] bg-[#F7F8F0] space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#598303]" />
+              <h3 className="text-base font-extrabold text-[#252D02]">
+                Add New Section to Page
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-full bg-white border border-[#E5E8DA] text-[#535862] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white border border-[#E5E8DA] text-[#535862] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white border border-[#E5E8DA]">
+            <button
+              type="button"
+              onClick={() => setModalTab("starter")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                modalTab === "starter"
+                  ? "bg-[#046D2A] text-white"
+                  : "bg-white text-[#535862] hover:bg-[#F7F8F0]"
+              }`}
+            >
+              Starter Layouts
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalTab("saved")}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                modalTab === "saved"
+                  ? "bg-[#046D2A] text-white"
+                  : "bg-white text-[#535862] hover:bg-[#F7F8F0]"
+              }`}
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>Saved Templates ({savedTemplates.length})</span>
+            </button>
+          </div>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">
-          <div className="space-y-2">
-            <FLabel>1. Choose Section Starting Layout</FLabel>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {PRESET_OPTIONS.map((opt) => {
-                const active = preset === opt.preset;
-                return (
-                  <button
-                    key={opt.preset}
-                    type="button"
-                    onClick={() => setPreset(opt.preset)}
-                    className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
-                      active
-                        ? "bg-[#F0F5DF] border-[#046D2A] ring-1 ring-[#046D2A]"
-                        : "bg-white border-[#E5E8DA] hover:bg-[#F7F8F0]"
-                    }`}
-                  >
-                    <span className="block text-xs font-extrabold text-[#252D02]">
-                      {opt.title}
-                    </span>
-                    <span className="block text-[11px] text-[#535862] mt-0.5">
-                      {opt.desc}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {modalTab === "starter" ? (
+            <>
+              <div className="space-y-2">
+                <FLabel>1. Choose Section Starting Layout</FLabel>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {PRESET_OPTIONS.map((opt) => {
+                    const active = preset === opt.preset;
+                    return (
+                      <button
+                        key={opt.preset}
+                        type="button"
+                        onClick={() => setPreset(opt.preset)}
+                        className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+                          active
+                            ? "bg-[#F0F5DF] border-[#046D2A] ring-1 ring-[#046D2A]"
+                            : "bg-white border-[#E5E8DA] hover:bg-[#F7F8F0]"
+                        }`}
+                      >
+                        <span className="block text-xs font-extrabold text-[#252D02]">
+                          {opt.title}
+                        </span>
+                        <span className="block text-[11px] text-[#535862] mt-0.5">
+                          {opt.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-          {preset === "blank" && (
-            <div className="space-y-2 p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
-              <FLabel>2. Choose Column Layout</FLabel>
-              <ColumnLayoutPicker
-                value={columnLayout}
-                onChange={setColumnLayout}
-              />
+              {preset === "blank" && (
+                <div className="space-y-2 p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
+                  <FLabel>2. Choose Column Layout</FLabel>
+                  <ColumnLayoutPicker
+                    value={columnLayout}
+                    onChange={setColumnLayout}
+                  />
+                </div>
+              )}
+
+              <div>
+                <FLabel>
+                  {2 + stepLabelOffset}. Section Label (for Block Bar &amp; Outline)
+                </FLabel>
+                <TextInput
+                  value={title}
+                  onChange={setTitle}
+                  placeholder="e.g. Regional Council Insights"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="space-y-3">
+              {savedError && (
+                <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                  {savedError}
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={savedSearch}
+                  onChange={(e) => setSavedSearch(e.target.value)}
+                  placeholder="Search saved section templates..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs text-[#252D02]"
+                />
+              </div>
+
+              {loadingSaved ? (
+                <p className="text-xs text-[#535862] py-8 text-center">
+                  Loading saved templates...
+                </p>
+              ) : filteredSaved.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#B2DB79] bg-[#F7F8F0] p-6 text-center space-y-1">
+                  <p className="text-xs font-bold text-[#252D02]">
+                    {savedTemplates.length === 0
+                      ? "No saved section templates yet"
+                      : "No templates match your search"}
+                  </p>
+                  <p className="text-[11px] text-[#535862]">
+                    Style any custom section and click{" "}
+                    <strong>Save as Template</strong> inside its editor to reuse it
+                    across any page or future report.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  {filteredSaved.map((tpl) => {
+                    const secObj = tpl.payload as unknown as LgCustomSection;
+                    const cols = getSectionColumns(secObj);
+                    const totalEls = cols.reduce(
+                      (acc, c) => acc + c.elements.length,
+                      0
+                    );
+                    const confirmDel = confirmDeleteId === tpl.id;
+                    return (
+                      <div
+                        key={tpl.id}
+                        className="p-3 rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] flex flex-col gap-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-extrabold text-[#252D02]">
+                                {tpl.name}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E8DA] text-[10px] font-bold text-[#598303]">
+                                {tpl.category}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#535862] mt-0.5">
+                              {cols.length} column{cols.length === 1 ? "" : "s"} ·{" "}
+                              {totalEls} element{totalEls === 1 ? "" : "s"}
+                              {tpl.description ? ` — ${tpl.description}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {confirmDel ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSaved(tpl.id)}
+                                  className="px-2 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Delete?
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-2 py-1 rounded-lg border border-[#E5E8DA] bg-white text-[10px] font-bold text-[#535862] cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleInsertSaved(tpl)}
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  <Plus className="w-3 h-3" /> Insert
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(tpl.id)}
+                                  className="p-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 cursor-pointer"
+                                  title="Delete saved template"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-
-          <div>
-            <FLabel>
-              {2 + stepLabelOffset}. Section Label (for Block Bar &amp; Outline)
-            </FLabel>
-            <TextInput
-              value={title}
-              onChange={setTitle}
-              placeholder="e.g. Regional Council Insights"
-            />
-          </div>
         </div>
 
         <div className="px-5 py-3.5 border-t border-[#E5E8DA] bg-[#F7F8F0] flex items-center justify-end gap-2">
@@ -1444,13 +1680,15 @@ export function LgAddSectionModal({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Section
-          </button>
+          {modalTab === "starter" && (
+            <button
+              type="button"
+              onClick={handleSubmit}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Section
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -1478,6 +1716,49 @@ export function LgCustomSectionForm({
 }) {
   const [activeColIdx, setActiveColIdx] = useState(0);
   const [styleColIdx, setStyleColIdx] = useState(0);
+  const [saveTplOpen, setSaveTplOpen] = useState(false);
+  const [tplName, setTplName] = useState(section.label || "Reusable Section");
+  const [tplDesc, setTplDesc] = useState("");
+  const [tplCategory, setTplCategory] = useState("General");
+  const [savingTpl, setSavingTpl] = useState(false);
+  const [saveTplMsg, setSaveTplMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  const handleSaveSectionTemplate = async () => {
+    if (!tplName.trim() || savingTpl) return;
+    setSavingTpl(true);
+    setSaveTplMsg(null);
+    try {
+      const cloned = JSON.parse(JSON.stringify(section)) as Record<
+        string,
+        unknown
+      >;
+      delete cloned.id;
+      delete cloned.anchorSectionId;
+      delete cloned.placement;
+      await createSavedTemplate({
+        kind: "SECTION",
+        name: tplName.trim(),
+        description: tplDesc.trim(),
+        category: tplCategory,
+        payload: cloned,
+      });
+      setSaveTplMsg({
+        type: "ok",
+        text: "Saved to Templates! Import anytime via + Add Section → Saved Templates.",
+      });
+      setSaveTplOpen(false);
+    } catch (err) {
+      setSaveTplMsg({
+        type: "err",
+        text: err instanceof Error ? err.message : "Failed to save template",
+      });
+    } finally {
+      setSavingTpl(false);
+    }
+  };
 
   useEffect(() => {
     if (focusColumn) {
@@ -1713,14 +1994,106 @@ export function LgCustomSectionForm({
         onChange={handleUpdateColumnElements}
       />
 
-      <div className="pt-3 border-t border-[#E5E8DA] flex justify-end">
-        <button
-          type="button"
-          onClick={onDelete}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
-        >
-          <Trash2 className="w-3.5 h-3.5" /> Delete Custom Section
-        </button>
+      <div className="pt-3 border-t border-[#E5E8DA] space-y-3">
+        {saveTplMsg && (
+          <div
+            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border ${
+              saveTplMsg.type === "ok"
+                ? "bg-[#F0F5DF] border-[#B2DB79] text-[#416102]"
+                : "bg-red-50 border-red-200 text-red-700"
+            }`}
+          >
+            {saveTplMsg.type === "ok" && <Check className="w-3.5 h-3.5 shrink-0" />}
+            <span>{saveTplMsg.text}</span>
+          </div>
+        )}
+
+        {saveTplOpen && (
+          <div className="p-3 rounded-xl border border-[#B2DB79] bg-[#F7F8F0] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase text-[#416102]">
+                Save Section to Template Library
+              </span>
+              <button
+                type="button"
+                onClick={() => setSaveTplOpen(false)}
+                className="p-1 rounded-full bg-white border border-[#E5E8DA] text-[#535862] cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <div>
+              <FLabel>Template Name</FLabel>
+              <TextInput
+                value={tplName}
+                onChange={setTplName}
+                placeholder="e.g. Workforce Shortage Callout"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <FLabel>Category</FLabel>
+                <select
+                  value={tplCategory}
+                  onChange={(e) => setTplCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-xs bg-white text-[#252D02]"
+                >
+                  <option value="General">General</option>
+                  <option value="Stats & Charts">Stats &amp; Charts</option>
+                  <option value="Narrative">Narrative</option>
+                  <option value="Cards">Cards</option>
+                  <option value="Hero">Hero</option>
+                </select>
+              </div>
+              <div>
+                <FLabel>Description (optional)</FLabel>
+                <TextInput
+                  value={tplDesc}
+                  onChange={setTplDesc}
+                  placeholder="Where to reuse..."
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSaveTplOpen(false)}
+                className="px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold text-[#535862] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingTpl || !tplName.trim()}
+                onClick={handleSaveSectionTemplate}
+                className="px-4 py-1.5 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingTpl ? "Saving..." : "Save to Library"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setTplName(section.label || "Reusable Section");
+              setSaveTplMsg(null);
+              setSaveTplOpen((v) => !v);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F7F8F0] hover:bg-[#F0F5DF] border border-[#B2DB79] text-[#416102] text-xs font-bold cursor-pointer"
+          >
+            <BookmarkPlus className="w-3.5 h-3.5" /> Save as Template
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Delete Custom Section
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -142,3 +142,18 @@ model MediaAsset {
   category     String   @default("general") // pdf | graphic | cover | general
   createdAt    DateTime @default(now())
 }
+
+model CmsTemplate {
+  id          String   @id @default(cuid())
+  kind        String   // SECTION | PAGE
+  name        String
+  description String   @default("")
+  category    String   @default("General")
+  sectorCode  String?
+  payloadJson String   @default("{}")
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([kind, createdAt])
+}

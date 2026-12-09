@@ -522,6 +522,8 @@ export async function createChapterPage(
     title: string;
     paletteMode?: "GLOBAL_PSA" | "SECTOR" | "SUB_SECTOR";
     subSectorCode?: string | null;
+    content?: Record<string, unknown>;
+    footnotes?: CmsFootnote[];
   }
 ) {
   return cmsFetch<CmsChapterPage>(`/reports/${reportId}/pages`, {
@@ -734,4 +736,45 @@ export async function getPublicReportPage(
     `/public/reports/${encodeURIComponent(slug)}/pages/${encodeURIComponent(pageType)}${q}`,
     { auth: preview && !previewToken }
   );
+}
+
+// Reusable Section & Page Templates Library
+export interface CmsSavedTemplate {
+  id: string;
+  kind: "SECTION" | "PAGE";
+  name: string;
+  description: string;
+  category: string;
+  sectorCode?: string | null;
+  payload: Record<string, unknown>;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getSavedTemplates(kind?: "SECTION" | "PAGE") {
+  const qs = kind ? `?kind=${encodeURIComponent(kind)}` : "";
+  return cmsFetch<CmsSavedTemplate[]>(`/templates${qs}`, { auth: true });
+}
+
+export async function createSavedTemplate(payload: {
+  kind: "SECTION" | "PAGE";
+  name: string;
+  description?: string;
+  category?: string;
+  sectorCode?: string | null;
+  payload: Record<string, unknown>;
+}) {
+  return cmsFetch<CmsSavedTemplate>("/templates", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteSavedTemplate(id: string) {
+  return cmsFetch<{ deleted: boolean; id: string }>(`/templates/${id}`, {
+    method: "DELETE",
+    auth: true,
+  });
 }

@@ -16,16 +16,19 @@ import {
   createChapterPage,
   createReportPreviewToken,
   deleteChapterPage,
+  deleteSavedTemplate,
   duplicateChapterPage,
   getAdminReport,
   getCmsUser,
   getPublicSiteSettings,
+  getSavedTemplates,
   reorderChapterPages,
   updateAdminReport,
   updateChapterPage,
   type CmsChapterPage,
   type CmsFootnote,
   type CmsReport,
+  type CmsSavedTemplate,
   type CmsSiteSettings,
 } from "@/lib/cmsApi";
 import {
@@ -33,6 +36,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
+  Bookmark,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -155,8 +159,34 @@ export default function EditReportPage({
 
   // New page modal
   const [showAddPage, setShowAddPage] = useState(false);
+  const [addPageTab, setAddPageTab] = useState<"standard" | "saved">("standard");
   const [newPageType, setNewPageType] = useState("custom_page");
   const [newPageTitle, setNewPageTitle] = useState("");
+  const [savedPageTemplates, setSavedPageTemplates] = useState<
+    CmsSavedTemplate[]
+  >([]);
+  const [loadingPageTpls, setLoadingPageTpls] = useState(false);
+  const [selectedSavedTplId, setSelectedSavedTplId] = useState<string>("");
+  const [savedTplSearch, setSavedTplSearch] = useState("");
+  const [confirmDeletePageTplId, setConfirmDeletePageTplId] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    if (!showAddPage) return;
+    setLoadingPageTpls(true);
+    getSavedTemplates("PAGE")
+      .then((list) => {
+        setSavedPageTemplates(list);
+        if (list.length > 0) {
+          setSelectedSavedTplId((prev) =>
+            list.some((x) => x.id === prev) ? prev : list[0].id
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingPageTpls(false));
+  }, [showAddPage]);
 
   const isReviewer = getCmsUser()?.role === "REVIEWER";
 
@@ -402,15 +432,56 @@ export default function EditReportPage({
     e.preventDefault();
     if (!report || isReviewer) return;
     try {
-      const created = await createChapterPage(report.id, {
-        pageType: newPageType,
-        title: newPageTitle || "New Custom Page",
-        paletteMode: "SECTOR",
-      });
+      let created: CmsChapterPage;
+      if (addPageTab === "saved") {
+        const chosen = savedPageTemplates.find(
+          (t) => t.id === selectedSavedTplId
+        );
+        if (!chosen) {
+          showToast("Select a saved page template first", "error");
+          return;
+        }
+        const rawPayload = (chosen.payload || {}) as Record<string, unknown>;
+        const rawType =
+          typeof rawPayload.pageType === "string"
+            ? rawPayload.pageType
+            : "custom_page";
+        const paletteMode =
+          rawPayload.paletteMode === "GLOBAL_PSA" ||
+          rawPayload.paletteMode === "SUB_SECTOR"
+            ? rawPayload.paletteMode
+            : "SECTOR";
+        const clonedContent =
+          rawPayload.content && typeof rawPayload.content === "object"
+            ? (JSON.parse(JSON.stringify(rawPayload.content)) as Record<
+                string,
+                unknown
+              >)
+            : undefined;
+        const clonedFootnotes = Array.isArray(rawPayload.footnotes)
+          ? (JSON.parse(
+              JSON.stringify(rawPayload.footnotes)
+            ) as CmsFootnote[])
+          : undefined;
+        created = await createChapterPage(report.id, {
+          pageType: rawType,
+          title: newPageTitle.trim() || chosen.name,
+          paletteMode,
+          content: clonedContent,
+          footnotes: clonedFootnotes,
+        });
+      } else {
+        created = await createChapterPage(report.id, {
+          pageType: newPageType,
+          title: newPageTitle || "New Custom Page",
+          paletteMode: "SECTOR",
+        });
+      }
       setPages((prev) => [...prev, created]);
       setSelectedTab(created.id);
       setShowAddPage(false);
       setNewPageTitle("");
+      setAddPageTab("standard");
       showToast(`Added "${created.title}"`);
     } catch (err) {
       showToast(
@@ -1539,65 +1610,200 @@ export default function EditReportPage({
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <form
             onSubmit={handleAddPage}
-            className="bg-white rounded-2xl border border-[#E5E8DA] max-w-md w-full p-6 space-y-4"
+            className="bg-white rounded-2xl border border-[#E5E8DA] max-w-lg w-full p-6 space-y-4 max-h-[90vh] flex flex-col"
           >
             <h3 className="text-lg font-extrabold text-[#252D02]">
-              Add One-Off or Template Page
+              Add Chapter or Template Page
             </h3>
-            <div>
-              <label className="block text-xs font-bold uppercase text-[#535862] mb-1">
-                Template Type
-              </label>
-              <select
-                value={newPageType}
-                onChange={(e) => setNewPageType(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm bg-white"
+
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
+              <button
+                type="button"
+                onClick={() => setAddPageTab("standard")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                  addPageTab === "standard"
+                    ? "bg-[#046D2A] text-white"
+                    : "bg-white text-[#535862] hover:text-[#252D02]"
+                }`}
               >
-                {report?.sector?.code === "local-government" ? (
-                  <>
-                    <option value="custom_page">
-                      Custom Visual Page (Blank + Sections)
-                    </option>
-                    <option value="theme1_insight_1">
-                      Workforce Insight Detail (2-Column Narrative + Shortages)
-                    </option>
-                    <option value="workforce_strategies">
-                      Proposed Workforce Strategies Page
-                    </option>
-                    <option value="industry_overview">
-                      Industry-Sector Overview Page
-                    </option>
-                    <option value="industry_profile">
-                      Industry Profile &amp; Charts Page
-                    </option>
-                    <option value="state_territory">
-                      State &amp; Territory Profile Page
-                    </option>
-                    <option value="downloads">
-                      Downloads &amp; Previous Reports Page
-                    </option>
-                  </>
-                ) : (
-                  <>
-                    <option value="one_off_page">
-                      One-Off Page (Custom Sector Feature)
-                    </option>
-                    <option value="cross_sector_analysis">
-                      Cross-Sector Analysis (Public Safety)
-                    </option>
-                    <option value="industry_overview">
-                      Additional Industry Overview
-                    </option>
-                    <option value="industry_profile">
-                      Additional Industry Profile
-                    </option>
-                    <option value="workforce_insights_detail">
-                      Supporting Details Page
-                    </option>
-                  </>
-                )}
-              </select>
+                Standard Templates
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddPageTab("saved")}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                  addPageTab === "saved"
+                    ? "bg-[#046D2A] text-white"
+                    : "bg-white text-[#535862] hover:text-[#252D02]"
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>Saved Page Templates ({savedPageTemplates.length})</span>
+              </button>
             </div>
+
+            {addPageTab === "standard" ? (
+              <div>
+                <label className="block text-xs font-bold uppercase text-[#535862] mb-1">
+                  Template Type
+                </label>
+                <select
+                  value={newPageType}
+                  onChange={(e) => setNewPageType(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm bg-white"
+                >
+                  {report?.sector?.code === "local-government" ? (
+                    <>
+                      <option value="custom_page">
+                        Custom Visual Page (Blank + Sections)
+                      </option>
+                      <option value="theme1_insight_1">
+                        Workforce Insight Detail (2-Column Narrative + Shortages)
+                      </option>
+                      <option value="workforce_strategies">
+                        Proposed Workforce Strategies Page
+                      </option>
+                      <option value="industry_overview">
+                        Industry-Sector Overview Page
+                      </option>
+                      <option value="industry_profile">
+                        Industry Profile &amp; Charts Page
+                      </option>
+                      <option value="state_territory">
+                        State &amp; Territory Profile Page
+                      </option>
+                      <option value="downloads">
+                        Downloads &amp; Previous Reports Page
+                      </option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="one_off_page">
+                        One-Off Page (Custom Sector Feature)
+                      </option>
+                      <option value="cross_sector_analysis">
+                        Cross-Sector Analysis (Public Safety)
+                      </option>
+                      <option value="industry_overview">
+                        Additional Industry Overview
+                      </option>
+                      <option value="industry_profile">
+                        Additional Industry Profile
+                      </option>
+                      <option value="workforce_insights_detail">
+                        Supporting Details Page
+                      </option>
+                    </>
+                  )}
+                </select>
+              </div>
+            ) : (
+              <div className="space-y-2.5 overflow-y-auto max-h-60 pr-1">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={savedTplSearch}
+                    onChange={(e) => setSavedTplSearch(e.target.value)}
+                    placeholder="Search saved page templates..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] text-xs"
+                  />
+                </div>
+                {loadingPageTpls ? (
+                  <p className="text-xs text-[#535862] py-4 text-center">
+                    Loading saved page templates...
+                  </p>
+                ) : savedPageTemplates.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#B2DB79] bg-[#F7F8F0] p-4 text-center text-xs text-[#535862]">
+                    No saved page templates yet. Open any chapter page and use{" "}
+                    <strong>⋯ More → Save Page as Template</strong>.
+                  </div>
+                ) : (
+                  savedPageTemplates
+                    .filter((t) => {
+                      const q = savedTplSearch.trim().toLowerCase();
+                      return (
+                        !q ||
+                        t.name.toLowerCase().includes(q) ||
+                        t.category.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((tpl) => {
+                      const selected = selectedSavedTplId === tpl.id;
+                      const confirmDel = confirmDeletePageTplId === tpl.id;
+                      return (
+                        <div
+                          key={tpl.id}
+                          onClick={() => {
+                            setSelectedSavedTplId(tpl.id);
+                            if (!newPageTitle.trim()) setNewPageTitle(tpl.name);
+                          }}
+                          className={`p-3 rounded-xl border cursor-pointer transition-colors flex items-start justify-between gap-2 ${
+                            selected
+                              ? "border-[#046D2A] bg-[#F0F5DF]"
+                              : "border-[#E5E8DA] bg-white hover:bg-[#F7F8F0]"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-extrabold text-[#252D02]">
+                                {tpl.name}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E8DA] text-[10px] font-bold text-[#598303]">
+                                {tpl.category}
+                              </span>
+                            </div>
+                            {tpl.description && (
+                              <p className="text-[11px] text-[#535862] mt-0.5">
+                                {tpl.description}
+                              </p>
+                            )}
+                          </div>
+                          <div
+                            className="flex items-center gap-1 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {confirmDel ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await deleteSavedTemplate(tpl.id);
+                                    setSavedPageTemplates((prev) =>
+                                      prev.filter((x) => x.id !== tpl.id)
+                                    );
+                                    setConfirmDeletePageTplId(null);
+                                  }}
+                                  className="px-2 py-1 rounded bg-red-600 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Delete?
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeletePageTplId(null)}
+                                  className="px-2 py-1 rounded border border-[#E5E8DA] bg-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeletePageTplId(tpl.id)}
+                                className="p-1.5 rounded border border-red-200 bg-white hover:bg-red-50 text-red-600 cursor-pointer"
+                                title="Delete template"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                )}
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-bold uppercase text-[#535862] mb-1">
                 Page Title
@@ -1607,7 +1813,7 @@ export default function EditReportPage({
                 required
                 value={newPageTitle}
                 onChange={(e) => setNewPageTitle(e.target.value)}
-                placeholder="e.g. Community Corrections Introduction"
+                placeholder="e.g. Regional Workforce Summary"
                 className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
               />
             </div>
@@ -1615,15 +1821,18 @@ export default function EditReportPage({
               <button
                 type="button"
                 onClick={() => setShowAddPage(false)}
-                className="px-4 py-2 rounded-full border border-[#E5E8DA] text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+                disabled={addPageTab === "saved" && !selectedSavedTplId}
+                className="px-5 py-2 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer disabled:opacity-50"
               >
-                Add Page
+                {addPageTab === "saved"
+                  ? "Create Page from Template"
+                  : "Add Page"}
               </button>
             </div>
           </form>

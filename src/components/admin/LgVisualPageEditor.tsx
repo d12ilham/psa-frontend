@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  BookmarkPlus,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -81,6 +82,7 @@ import {
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import { SITE_SETTINGS } from "@/config/reports/sectors";
 import {
+  createSavedTemplate,
   getChapterPageRevisions,
   restoreChapterPageRevision,
   type CmsChapterPage,
@@ -5471,6 +5473,15 @@ export default function LgVisualPageEditor({
   }>({ subTab: "national" });
   const [stateFocusTarget, setStateFocusTarget] =
     useState<StateEditorFocusTarget | null>(null);
+  const [savePageTplOpen, setSavePageTplOpen] = useState(false);
+  const [pageTplName, setPageTplName] = useState("");
+  const [pageTplDesc, setPageTplDesc] = useState("");
+  const [pageTplCat, setPageTplCat] = useState("General");
+  const [savingPageTpl, setSavingPageTpl] = useState(false);
+  const [pageTplStatus, setPageTplStatus] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [previewViewport, setPreviewViewport] = useState<
     "desktop" | "tablet" | "mobile"
   >("desktop");
@@ -6103,6 +6114,22 @@ export default function LgVisualPageEditor({
                     <History className="w-3.5 h-3.5 text-[#598303]" />
                     <span>Revision History</span>
                   </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        setPageTplName(page.title || "Reusable Chapter");
+                        setPageTplDesc("");
+                        setPageTplStatus(null);
+                        setSavePageTplOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center gap-2 hover:bg-[#F7F8F0] text-[#252D02] font-semibold cursor-pointer"
+                    >
+                      <BookmarkPlus className="w-3.5 h-3.5 text-[#598303]" />
+                      <span>Save Page as Template</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -6652,6 +6679,132 @@ export default function LgVisualPageEditor({
           setActiveSectionId(newSec.id);
         }}
       />
+
+      {savePageTplOpen && (
+        <div
+          data-admin-ui="true"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-2xl border border-[#E5E8DA] shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookmarkPlus className="w-5 h-5 text-[#046D2A]" />
+                <h3 className="text-base font-extrabold text-[#252D02]">
+                  Save Page as Reusable Template
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSavePageTplOpen(false)}
+                className="w-7 h-7 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] flex items-center justify-center text-[#535862] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <p className="text-xs text-[#535862]">
+              Saves all sections, styles, custom blocks, and footnotes on{" "}
+              <strong>{page.title}</strong> so you can import it via{" "}
+              <strong>+ Add Page → Saved Page Templates</strong> on any report.
+            </p>
+            {pageTplStatus && (
+              <div
+                className={`p-2.5 rounded-lg text-xs font-semibold border ${
+                  pageTplStatus.type === "ok"
+                    ? "bg-[#F0F5DF] border-[#B2DB79] text-[#416102]"
+                    : "bg-red-50 border-red-200 text-red-700"
+                }`}
+              >
+                {pageTplStatus.text}
+              </div>
+            )}
+            <div className="space-y-3">
+              <div>
+                <FLabel>Template Name</FLabel>
+                <TextInput
+                  value={pageTplName}
+                  onChange={setPageTplName}
+                  placeholder="e.g. Regional Insight Layout"
+                />
+              </div>
+              <div>
+                <FLabel>Category</FLabel>
+                <select
+                  value={pageTplCat}
+                  onChange={(e) => setPageTplCat(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-sm text-[#252D02]"
+                >
+                  <option value="General">General</option>
+                  <option value="Overview">Overview</option>
+                  <option value="Workforce Insights">Workforce Insights</option>
+                  <option value="Strategies">Strategies</option>
+                  <option value="Data & Charts">Data &amp; Charts</option>
+                </select>
+              </div>
+              <div>
+                <FLabel>Description (optional)</FLabel>
+                <TextInput
+                  value={pageTplDesc}
+                  onChange={setPageTplDesc}
+                  placeholder="Brief note for your team..."
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSavePageTplOpen(false)}
+                className="px-4 py-2 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold text-[#535862] cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={savingPageTpl || !pageTplName.trim()}
+                onClick={async () => {
+                  setSavingPageTpl(true);
+                  setPageTplStatus(null);
+                  try {
+                    await createSavedTemplate({
+                      kind: "PAGE",
+                      name: pageTplName.trim(),
+                      description: pageTplDesc.trim(),
+                      category: pageTplCat,
+                      sectorCode: report.sector?.code || null,
+                      payload: {
+                        pageType: page.pageType,
+                        paletteMode: page.paletteMode,
+                        content: JSON.parse(JSON.stringify(page.content || {})),
+                        footnotes: JSON.parse(
+                          JSON.stringify(page.footnotes || [])
+                        ),
+                      },
+                    });
+                    setPageTplStatus({
+                      type: "ok",
+                      text: "Page saved to Template Library!",
+                    });
+                  } catch (err) {
+                    setPageTplStatus({
+                      type: "err",
+                      text:
+                        err instanceof Error
+                          ? err.message
+                          : "Failed to save template",
+                    });
+                  } finally {
+                    setSavingPageTpl(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingPageTpl ? "Saving..." : "Save Page Template"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {historyOpen && (
         <div
