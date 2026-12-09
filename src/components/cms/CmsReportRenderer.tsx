@@ -50,6 +50,10 @@ import {
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
 import { CmsBlockThemeProvider } from "@/components/cms/CmsBlockThemeContext";
+import {
+  CS_CUSTOM_UTILITY_PAGES,
+  CorrectionalServicesCmsPageView,
+} from "@/components/cms/CorrectionalServicesCmsViews";
 import { UniversalCustomPageView } from "@/components/cms/UniversalCustomPageView";
 import { resolveCmsBlockPalette } from "@/lib/cmsBlockTheme";
 import {
@@ -1556,8 +1560,13 @@ export default function CmsReportRenderer({
     sector.code === "local-government" &&
     str(content.renderMode) === "lg_static_template";
 
+  const isCsStaticTemplate =
+    sector.code === "correctional-services" &&
+    str(content.renderMode) === "cs_static_template";
+
   const isModularCustomPage =
     !isLgStaticTemplate &&
+    !isCsStaticTemplate &&
     (page.pageType === "custom_page" ||
       page.pageType.startsWith("custom_page_") ||
       str(content.renderMode) === "modular_blocks" ||
@@ -1589,6 +1598,13 @@ export default function CmsReportRenderer({
     <CmsBlockThemeProvider palette={blockPalette}>
       {isLgStaticTemplate ? (
         <LocalGovernmentCmsPageView
+          data={data}
+          content={content}
+          shellSlug={shellSlug}
+          onNavigate={onNavigate}
+        />
+      ) : isCsStaticTemplate ? (
+        <CorrectionalServicesCmsPageView
           data={data}
           content={content}
           shellSlug={shellSlug}
@@ -1751,16 +1767,20 @@ export default function CmsReportRenderer({
             </LocalGovernmentReportUtilityRow>
           )}
 
-        {tokens.isCorrectionalServices && (
-          <CorrectionalServicesReportUtilityRow>
-            <ReportNavButtons
-              slug={shellSlug}
-              industrySlug={sector.code}
-              currentPage={page.pageType}
-              pagesOrder={navPagesOrder}
-            />
-          </CorrectionalServicesReportUtilityRow>
-        )}
+        {tokens.isCorrectionalServices &&
+          !(
+            isCsStaticTemplate &&
+            CS_CUSTOM_UTILITY_PAGES.has(page.pageType.toLowerCase())
+          ) && (
+            <CorrectionalServicesReportUtilityRow>
+              <ReportNavButtons
+                slug={shellSlug}
+                industrySlug={sector.code}
+                currentPage={page.pageType}
+                pagesOrder={navPagesOrder}
+              />
+            </CorrectionalServicesReportUtilityRow>
+          )}
 
         {tokens.isFederalState && (
           <ReportNavButtons
