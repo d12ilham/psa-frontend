@@ -1109,7 +1109,7 @@ export function LgElementsListEditor({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 min-w-0">
       <div className="flex items-center justify-between gap-2">
         <FLabel>Elements ({elements.length})</FLabel>
         <button
@@ -1152,7 +1152,7 @@ export function LgElementsListEditor({
               setDragIdx(null);
               setDropTargetIdx(null);
             }}
-            className={`rounded-xl border bg-[#F7F8F0] overflow-hidden transition-all ${
+            className={`rounded-xl border bg-[#F7F8F0] overflow-hidden min-w-0 transition-all ${
               isDropTarget
                 ? "border-[#046D2A] ring-2 ring-[#8AC900]"
                 : "border-[#E5E8DA]"
@@ -1168,7 +1168,7 @@ export function LgElementsListEditor({
                 setDragIdx(null);
                 setDropTargetIdx(null);
               }}
-              className="flex items-center justify-between gap-2 px-3 py-2.5 bg-white border-b border-[#E5E8DA]"
+              className="flex items-center justify-between gap-2 px-3 py-2.5 bg-white border-b border-[#E5E8DA] min-w-0"
             >
               <span
                 className="text-[#98A2B3] hover:text-[#252D02] cursor-grab active:cursor-grabbing shrink-0"
@@ -1223,7 +1223,7 @@ export function LgElementsListEditor({
               </div>
             </div>
             {isOpen && (
-              <div className="p-3">
+              <div className="p-3 min-w-0">
                 <SingleElementEditor
                   element={el}
                   pages={pages}
@@ -1906,7 +1906,7 @@ export function LgCustomSectionForm({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       <div className="p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-3">
         <div>
           <FLabel>Custom Section Label</FLabel>

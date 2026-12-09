@@ -1039,7 +1039,7 @@ export function FriendlyAppearancePanel({
 
 export function SimpleRichTextTip() {
   return (
-    <p className="text-[11px] text-[#535862] bg-[#F0F5DF]/70 border border-[#E5E8DA] rounded-lg px-3 py-2">
+    <p className="text-[11px] text-[#535862] bg-[#F0F5DF]/70 border border-[#E5E8DA] rounded-lg px-3 py-2 break-words">
       <strong>Formatting tip:</strong> Wrap words in <code>*single stars*</code>{" "}
       for <em>italics</em>, <code>**double stars**</code> to highlight in green,
       or type <code>[[1]]</code> to insert a clickable footnote number.

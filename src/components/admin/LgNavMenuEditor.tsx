@@ -291,7 +291,7 @@ export default function LgNavMenuEditor({
           )}
         </div>
 
-        <fieldset disabled={readOnly} className="space-y-3">
+        <fieldset disabled={readOnly} className="space-y-3 min-w-0 w-full max-w-full">
           {menuItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#B2DB79] bg-[#F7F8F0] p-8 text-center text-xs text-[#535862]">
               No navigation items yet. Click <strong>Add Nav Item</strong> to add

@@ -6392,7 +6392,7 @@ export default function LgVisualPageEditor({
           )}
         </div>
       ) : viewMode === "form" ? (
-        <fieldset disabled={readOnly} className="space-y-4">
+        <fieldset disabled={readOnly} className="space-y-4 min-w-0 w-full max-w-full">
           {sections.map((sec) => (
             <div
               key={sec.id}
@@ -6601,8 +6601,8 @@ export default function LgVisualPageEditor({
                 </div>
               )}
 
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                <fieldset disabled={readOnly} className="space-y-4">
+              <div className="flex-1 overflow-y-auto overflow-x-hidden p-5 space-y-4 min-w-0">
+                <fieldset disabled={readOnly} className="space-y-4 min-w-0 w-full max-w-full">
                   <LgSectionForm
                     sectionId={activeDef.id}
                     page={page}
