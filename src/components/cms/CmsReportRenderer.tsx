@@ -49,6 +49,9 @@ import {
   LgHeroActionButtons,
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
+import { CmsBlockThemeProvider } from "@/components/cms/CmsBlockThemeContext";
+import { UniversalCustomPageView } from "@/components/cms/UniversalCustomPageView";
+import { resolveCmsBlockPalette } from "@/lib/cmsBlockTheme";
 import {
   LgBuilderContentProvider,
   LgCustomSectionSlot,
@@ -1267,6 +1270,15 @@ export function CmsReportLandingView({
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-start pt-10 sm:pt-14 pb-12 z-10 relative px-4">
+        <CmsBlockThemeProvider
+          palette={resolveCmsBlockPalette({
+            sectorCode: sector.code,
+            sectorName: sector.name,
+            sector,
+            theme: resolvedTheme,
+            paletteMode: resolvedTheme.paletteMode,
+          })}
+        >
         <LgBuilderContentProvider content={tc} onNavigate={lgNav}>
         {hasTopLgSlots && (
           <div className="max-w-5xl mx-auto w-full space-y-6 mb-8">
@@ -1473,6 +1485,7 @@ export function CmsReportLandingView({
           </div>
         )}
         </LgBuilderContentProvider>
+        </CmsBlockThemeProvider>
       </main>
 
       <footer
@@ -1543,6 +1556,22 @@ export default function CmsReportRenderer({
     sector.code === "local-government" &&
     str(content.renderMode) === "lg_static_template";
 
+  const isModularCustomPage =
+    !isLgStaticTemplate &&
+    (page.pageType === "custom_page" ||
+      page.pageType.startsWith("custom_page_") ||
+      str(content.renderMode) === "modular_blocks" ||
+      str(content.lgTemplate) === "custom_page");
+
+  const blockPalette = resolveCmsBlockPalette({
+    sectorCode: sector.code,
+    sectorName: sector.name,
+    sector,
+    theme: resolvedTheme,
+    paletteMode: resolvedTheme.paletteMode,
+    subSectorCode: resolvedTheme.subSectorCode,
+  });
+
   const navPagesOrder = navigation
     .filter(
       (n) =>
@@ -1556,27 +1585,39 @@ export default function CmsReportRenderer({
     router.push(`${basePath}/${targetPageType}${previewSuffix}`);
   };
 
-  const chapterBody = isLgStaticTemplate ? (
-    <LocalGovernmentCmsPageView
-      data={data}
-      content={content}
-      shellSlug={shellSlug}
-      onNavigate={onNavigate}
-    />
-  ) : (
-    <>
-      <TemplateBody
-        data={data}
-        content={content}
-        theme={resolvedTheme}
-        tokens={tokens}
-        basePath={basePath}
-        previewSuffix={previewSuffix}
-        onNavigate={onNavigate}
-        onPresent={(title, node) => setPresentItem({ title, node })}
-      />
-      <FootnotesSection footnotes={page.footnotes || []} />
-    </>
+  const chapterBody = (
+    <CmsBlockThemeProvider palette={blockPalette}>
+      {isLgStaticTemplate ? (
+        <LocalGovernmentCmsPageView
+          data={data}
+          content={content}
+          shellSlug={shellSlug}
+          onNavigate={onNavigate}
+        />
+      ) : isModularCustomPage ? (
+        <UniversalCustomPageView
+          data={data}
+          content={content}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        <LgBuilderContentProvider content={content} onNavigate={onNavigate}>
+          <LgCustomSectionSlot anchor="__top__" showAddButton={false} />
+          <TemplateBody
+            data={data}
+            content={content}
+            theme={resolvedTheme}
+            tokens={tokens}
+            basePath={basePath}
+            previewSuffix={previewSuffix}
+            onNavigate={onNavigate}
+            onPresent={(title, node) => setPresentItem({ title, node })}
+          />
+          <LgCustomSectionSlot anchor="__bottom__" showAddButton={false} />
+          <FootnotesSection footnotes={page.footnotes || []} />
+        </LgBuilderContentProvider>
+      )}
+    </CmsBlockThemeProvider>
   );
 
   const backToTopAndModal = (
@@ -1688,9 +1729,7 @@ export default function CmsReportRenderer({
             : undefined
         }
         cmsNavMenu={
-          tokens.isLocalGovernment &&
-          Array.isArray(report.navMenu) &&
-          report.navMenu.length > 0
+          Array.isArray(report.navMenu) && report.navMenu.length > 0
             ? report.navMenu
             : undefined
         }

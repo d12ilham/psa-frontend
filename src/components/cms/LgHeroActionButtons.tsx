@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Download, ExternalLink } from "lucide-react";
 import type { LgHeroButton } from "@/lib/lgHeroButtons";
+import { useCmsBlockTheme } from "@/components/cms/CmsBlockThemeContext";
 import { sanitizeHref } from "@/lib/cmsApi";
 
 function renderPlainOrEm(text: string): React.ReactNode {
@@ -44,14 +45,19 @@ function renderInlineEmphasis(text: string, boldClassName: string): React.ReactN
 
 export function LgRichInline({
   text,
-  boldClassName = "font-semibold text-[#728C28]",
+  boldClassName,
   footnoteHrefPrefix = "#footnote-",
 }: {
   text: string;
   boldClassName?: string;
   footnoteHrefPrefix?: string;
 }) {
+  const blockTheme = useCmsBlockTheme();
   if (!text) return null;
+  const effectiveBoldClass = boldClassName || "font-semibold";
+  const effectiveBoldStyle = boldClassName
+    ? undefined
+    : { color: blockTheme.highlightText };
   const tokens = text.split(
     /(\[[^\]]+\]\((?:https?:\/\/[^)\s]+|\/[^)\s]*|#[^)\s]+|(?:mailto:|tel:)[^)\s]+)\)|\[\[\d+\]\]|\*\*\*[^*]+\*\*\*|\*\*(?:[^*]|\*(?!\*))+\*\*|\*[^*]+\*|\n)/g
   );
@@ -74,7 +80,7 @@ export function LgRichInline({
               rel={isExternal ? "noopener noreferrer" : undefined}
               className="text-active underline underline-offset-2 hover:text-lg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-active"
             >
-              {renderInlineEmphasis(linkMatch[1], boldClassName)}
+              {renderInlineEmphasis(linkMatch[1], effectiveBoldClass)}
             </a>
           );
         }
@@ -94,14 +100,14 @@ export function LgRichInline({
         }
         if (tok.startsWith("***") && tok.endsWith("***") && tok.length > 6) {
           return (
-            <span key={i} className={boldClassName}>
+            <span key={i} className={effectiveBoldClass} style={effectiveBoldStyle}>
               <em>{tok.slice(3, -3)}</em>
             </span>
           );
         }
         if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
           return (
-            <span key={i} className={boldClassName}>
+            <span key={i} className={effectiveBoldClass} style={effectiveBoldStyle}>
               {renderPlainOrEm(tok.slice(2, -2))}
             </span>
           );
@@ -152,7 +158,10 @@ export function LgHeroActionButtons({
   onNavigate: (pt: string) => void;
   align?: "left" | "center";
 }) {
+  const blockTheme = useCmsBlockTheme();
   if (!buttons || buttons.length === 0) return null;
+
+  const isNonLg = blockTheme.sectorCode !== "local-government";
 
   return (
     <div
@@ -166,11 +175,29 @@ export function LgHeroActionButtons({
         const customStyle =
           btn.variant === "custom"
             ? {
-                backgroundColor: btn.customBgColor || "#046D2A",
+                backgroundColor: btn.customBgColor || blockTheme.primary,
                 color: btn.customTextColor || "#FFFFFF",
                 borderColor: btn.customBorderColor || "transparent",
               }
-            : undefined;
+            : isNonLg
+              ? btn.variant === "primary"
+                ? {
+                    backgroundColor: blockTheme.buttonPrimaryBg,
+                    color: blockTheme.buttonPrimaryText,
+                  }
+                : btn.variant === "dark"
+                  ? {
+                      backgroundColor: blockTheme.buttonDarkBg,
+                      color: blockTheme.buttonDarkText,
+                    }
+                  : btn.variant === "outline-green"
+                    ? {
+                        borderColor: blockTheme.borderTint,
+                        backgroundColor: blockTheme.surfaceTint,
+                        color: blockTheme.primary,
+                      }
+                    : undefined
+              : undefined;
         const inner = (
           <>
             <span>{btn.label || "Button"}</span>

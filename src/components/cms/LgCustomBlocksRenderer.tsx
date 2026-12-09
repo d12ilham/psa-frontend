@@ -12,6 +12,7 @@ import {
   LgHeroActionButtons,
   LgRichInline,
 } from "@/components/cms/LgHeroActionButtons";
+import { useCmsBlockTheme } from "@/components/cms/CmsBlockThemeContext";
 import { resolveCmsAssetUrl, sanitizeHref } from "@/lib/cmsApi";
 import { LgInteractiveChart } from "@/components/cms/LgInteractiveChart";
 import {
@@ -46,6 +47,8 @@ export function LgSectionElementsRenderer({
   onNavigate: (pt: string) => void;
   parentStyle?: LgStyleProps;
 }) {
+  const blockTheme = useCmsBlockTheme();
+  const isNonLg = blockTheme.sectorCode !== "local-government";
   if (!elements || elements.length === 0) return null;
 
   return (
@@ -65,12 +68,14 @@ export function LgSectionElementsRenderer({
               ...(el.color ? { color: el.color } : {}),
               ...(el.fontSize ? { fontSize: el.fontSize } : {}),
             };
+            const eyebrowCol =
+              el.eyebrowColor || (isNonLg ? blockTheme.eyebrow : undefined);
             return (
               <div key={idx} className="space-y-1">
                 {el.eyebrow && (
                   <span
                     className="text-xs font-semibold uppercase tracking-wider text-notes block"
-                    style={el.eyebrowColor ? { color: el.eyebrowColor } : undefined}
+                    style={eyebrowCol ? { color: eyebrowCol } : undefined}
                   >
                     {el.eyebrow}
                   </span>
@@ -165,7 +170,10 @@ export function LgSectionElementsRenderer({
                       )}
                       <div className="space-y-1">
                         <span
-                          style={getLgHeadingStyle(sStyle)}
+                          style={{
+                            ...(isNonLg ? { color: blockTheme.accent } : {}),
+                            ...(getLgHeadingStyle(sStyle) || {}),
+                          }}
                           className="text-2xl font-bold text-[#8AC900] block leading-none"
                         >
                           {st.prefix || ""}
@@ -212,7 +220,8 @@ export function LgSectionElementsRenderer({
                 <LgInteractiveChart
                   chartType={el.chartType || "bar"}
                   items={el.items || []}
-                  defaultColor={el.defaultColor || "#8AC900"}
+                  defaultColor={el.defaultColor || blockTheme.accent}
+                  palette={blockTheme.chartPalette}
                   unitSuffix={el.unitSuffix || ""}
                   showValues={el.showValues !== false}
                 />
@@ -245,7 +254,9 @@ export function LgSectionElementsRenderer({
                       style={{
                         ...(c.borderColor
                           ? { borderTopColor: c.borderColor }
-                          : {}),
+                          : isNonLg
+                            ? { borderTopColor: blockTheme.primary }
+                            : {}),
                         ...getLgBorderStyle(cStyle, "top"),
                       }}
                       className="bg-white rounded-2xl border border-gray200 border-t-8 p-5 flex flex-col justify-between space-y-4"
@@ -254,7 +265,10 @@ export function LgSectionElementsRenderer({
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1 flex-1 min-w-0">
                             {c.eyebrow && (
-                              <span className="text-[11px] font-bold uppercase text-notes block">
+                              <span
+                                className="text-[11px] font-bold uppercase text-notes block"
+                                style={isNonLg ? { color: blockTheme.eyebrow } : undefined}
+                              >
                                 {c.eyebrow}
                               </span>
                             )}
@@ -266,7 +280,10 @@ export function LgSectionElementsRenderer({
                             </h3>
                           </div>
                           {c.icon && (
-                            <div className="w-11 h-11 rounded-full bg-[#F0F5DF] flex items-center justify-center shrink-0">
+                            <div
+                              className="w-11 h-11 rounded-full bg-[#F0F5DF] flex items-center justify-center shrink-0"
+                              style={isNonLg ? { backgroundColor: blockTheme.surfaceTint } : undefined}
+                            >
                               <img
                                 src={c.icon}
                                 alt=""
@@ -297,6 +314,14 @@ export function LgSectionElementsRenderer({
                                   : undefined
                               }
                               data-report-action="primary"
+                              style={
+                                isNonLg
+                                  ? {
+                                      backgroundColor: blockTheme.buttonPrimaryBg,
+                                      color: blockTheme.buttonPrimaryText,
+                                    }
+                                  : undefined
+                              }
                               className="bg-[#8AC900] hover:bg-[#77A60D] text-[#1B240E] font-bold text-xs px-4 py-2 rounded-full inline-flex items-center gap-1.5 no-underline cursor-pointer"
                             >
                               <span>{c.buttonLabel}</span>
@@ -306,6 +331,14 @@ export function LgSectionElementsRenderer({
                             <button
                               type="button"
                               data-report-action="primary"
+                              style={
+                                isNonLg
+                                  ? {
+                                      backgroundColor: blockTheme.buttonPrimaryBg,
+                                      color: blockTheme.buttonPrimaryText,
+                                    }
+                                  : undefined
+                              }
                               onClick={() =>
                                 onNavigate(c.pageType || "introduction")
                               }
@@ -375,8 +408,8 @@ export function LgSectionElementsRenderer({
                 key={idx}
                 data-report-surface="neutral"
                 style={{
-                  backgroundColor: el.bgColor || "#F0F5DF",
-                  borderLeftColor: el.borderColor || "#9CAA54",
+                  backgroundColor: el.bgColor || blockTheme.surfaceTint,
+                  borderLeftColor: el.borderColor || blockTheme.secondary,
                   ...getLgBorderStyle(cStyle, "left"),
                 }}
                 className="rounded-2xl border border-gray200 border-l-8 p-5 flex items-start gap-4"

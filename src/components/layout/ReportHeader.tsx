@@ -56,7 +56,7 @@ export default function ReportHeader({
 
   const hasCustomLgMenu = Boolean(cmsNavMenu && cmsNavMenu.length > 0);
   const useDynamicLgNav = Boolean(
-    isLocalGovernment && (hasCustomLgMenu || (cmsNavPages && cmsNavPages.length > 0))
+    hasCustomLgMenu || (isLocalGovernment && cmsNavPages && cmsNavPages.length > 0)
   );
   const yearLabel = report?.year?.label || sector.defaultYear;
   const effectiveLgMenu: CmsNavMenuItem[] = useDynamicLgNav

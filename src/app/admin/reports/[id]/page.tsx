@@ -12,6 +12,16 @@ import TemplateEditor from "@/components/admin/TemplateEditors";
 import LgVisualPageEditor from "@/components/admin/LgVisualPageEditor";
 import LgNavMenuEditor from "@/components/admin/LgNavMenuEditor";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
+import { CmsBlockThemeProvider } from "@/components/cms/CmsBlockThemeContext";
+import { resolveCmsBlockPalette } from "@/lib/cmsBlockTheme";
+import {
+  LgAddSectionModal,
+  LgCustomSectionForm,
+} from "@/components/admin/LgCustomSectionEditor";
+import {
+  getCustomSections,
+  type LgCustomSection,
+} from "@/lib/lgCustomBlocks";
 import {
   createChapterPage,
   createReportPreviewToken,
@@ -155,6 +165,9 @@ export default function EditReportPage({
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<
     string | null
   >(null);
+  const [legacyAddSectionOpen, setLegacyAddSectionOpen] = useState(false);
+  const [openLegacySecId, setOpenLegacySecId] = useState<string | null>(null);
+  const [legacySecTab, setLegacySecTab] = useState<"content" | "style">("content");
   const initialTabSetRef = useRef(false);
 
   // New page modal
@@ -199,9 +212,7 @@ export default function EditReportPage({
       const loadedPages = data.pages || [];
       setReport(data);
       setPages(loadedPages);
-      setNewPageType(
-        data.sector?.code === "local-government" ? "custom_page" : "one_off_page"
-      );
+      setNewPageType("custom_page");
       if (!initialTabSetRef.current) {
         initialTabSetRef.current = true;
         if (data.sector?.code === "local-government" && loadedPages.length > 0) {
@@ -248,11 +259,34 @@ export default function EditReportPage({
   };
 
   const selectedPage = pages.find((p) => p.id === selectedTab) || null;
+  const isModularCustomPage = Boolean(
+    selectedPage &&
+      (selectedPage.pageType === "custom_page" ||
+        selectedPage.pageType.startsWith("custom_page_") ||
+        selectedPage.content?.renderMode === "modular_blocks" ||
+        selectedPage.content?.lgTemplate === "custom_page")
+  );
   const isLgVisualEditable = Boolean(
-    report?.sector?.code === "local-government" &&
-      selectedPage &&
-      (selectedPage.pageType === "transition" ||
-        selectedPage.content?.renderMode === "lg_static_template")
+    selectedPage &&
+      ((report?.sector?.code === "local-government" &&
+        (selectedPage.pageType === "transition" ||
+          selectedPage.content?.renderMode === "lg_static_template")) ||
+        isModularCustomPage)
+  );
+  const legacyBlockPalette = useMemo(
+    () =>
+      resolveCmsBlockPalette({
+        sectorCode: report?.sector?.code,
+        sectorName: report?.sector?.name,
+        sector: report?.sector,
+        paletteMode: selectedPage?.paletteMode,
+        subSectorCode: selectedPage?.subSectorCode,
+      }),
+    [
+      report?.sector,
+      selectedPage?.paletteMode,
+      selectedPage?.subSectorCode,
+    ]
   );
 
   const updateReportSettings = (patch: Partial<CmsReport>) => {
@@ -845,26 +879,24 @@ export default function EditReportPage({
                 )}
               </button>
 
-              {report.sector?.code === "local-government" && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedTab("navigation")}
-                  className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left text-sm font-bold cursor-pointer ${
-                    selectedTab === "navigation"
-                      ? "bg-[#252D02] text-white border-[#252D02]"
-                      : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#F7F8F0]"
-                  }`}
-                >
-                  <Menu className="w-4 h-4" />
-                  <span>Navigation Menu</span>
-                  {settingsDirty && (
-                    <span
-                      className="w-2 h-2 rounded-full bg-amber-500 ml-auto"
-                      title="Unsaved navigation changes"
-                    />
-                  )}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSelectedTab("navigation")}
+                className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left text-sm font-bold cursor-pointer ${
+                  selectedTab === "navigation"
+                    ? "bg-[#252D02] text-white border-[#252D02]"
+                    : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#F7F8F0]"
+                }`}
+              >
+                <Menu className="w-4 h-4" />
+                <span>Navigation Menu</span>
+                {settingsDirty && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-amber-500 ml-auto"
+                    title="Unsaved navigation changes"
+                  />
+                )}
+              </button>
 
               <div className="bg-white rounded-xl border border-[#E5E8DA] p-3 space-y-2">
                 <div className="flex items-center justify-between px-1 pb-2 border-b border-[#E5E8DA]">
@@ -1433,8 +1465,7 @@ export default function EditReportPage({
                   </fieldset>
                 </div>
               </div>
-            ) : selectedTab === "navigation" &&
-              report.sector?.code === "local-government" ? (
+            ) : selectedTab === "navigation" ? (
               <LgNavMenuEditor
                 report={report}
                 pages={pages}
@@ -1592,6 +1623,168 @@ export default function EditReportPage({
                   }
                 />
 
+                {/* Universal Custom Modular Sections for Legacy Pages */}
+                <CmsBlockThemeProvider palette={legacyBlockPalette}>
+                  {(() => {
+                    const legacyContent = (selectedPage.content || {}) as Record<
+                      string,
+                      unknown
+                    >;
+                    const legacyCustomSections =
+                      getCustomSections(legacyContent);
+                    const legacyAnchors = [
+                      { id: "__top__", label: "Very Top of Page" },
+                      { id: "__bottom__", label: "Very Bottom of Page" },
+                    ];
+                    return (
+                      <div className="rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#252D02]">
+                              Custom Modular Sections ({legacyCustomSections.length})
+                            </h3>
+                            <p className="text-[11px] text-[#535862]">
+                              Add multi-column sections, interactive charts, KPI stats, cards, or saved templates above or below this page.
+                            </p>
+                          </div>
+                          {!isReviewer && (
+                            <button
+                              type="button"
+                              onClick={() => setLegacyAddSectionOpen(true)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-xs font-bold cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Add Section
+                            </button>
+                          )}
+                        </div>
+
+                        {legacyCustomSections.length > 0 && (
+                          <div className="space-y-2">
+                            {legacyCustomSections.map((sec: LgCustomSection) => {
+                              const isSecOpen = openLegacySecId === sec.id;
+                              return (
+                                <div
+                                  key={sec.id}
+                                  className="rounded-xl border border-[#E5E8DA] bg-white overflow-hidden"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenLegacySecId(
+                                        isSecOpen ? null : sec.id
+                                      )
+                                    }
+                                    className="w-full px-4 py-2.5 flex items-center justify-between gap-2 bg-white hover:bg-[#F7F8F0] text-left cursor-pointer"
+                                  >
+                                    <span className="text-xs font-bold text-[#252D02] truncate">
+                                      {sec.label}
+                                      <span className="ml-2 text-[10px] font-semibold text-[#598303]">
+                                        (
+                                        {sec.anchorSectionId === "__top__"
+                                          ? "Top of Page"
+                                          : "Bottom of Page"}
+                                        )
+                                      </span>
+                                    </span>
+                                    {isSecOpen ? (
+                                      <ChevronDown className="w-4 h-4 text-[#598303] rotate-180 shrink-0" />
+                                    ) : (
+                                      <ChevronDown className="w-4 h-4 text-[#598303] shrink-0" />
+                                    )}
+                                  </button>
+                                  {isSecOpen && (
+                                    <div className="p-4 border-t border-[#E5E8DA] space-y-3">
+                                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA]">
+                                        <button
+                                          type="button"
+                                          onClick={() => setLegacySecTab("content")}
+                                          className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                                            legacySecTab === "content"
+                                              ? "bg-[#046D2A] text-white"
+                                              : "bg-white text-[#535862]"
+                                          }`}
+                                        >
+                                          Content
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setLegacySecTab("style")}
+                                          className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                                            legacySecTab === "style"
+                                              ? "bg-[#046D2A] text-white"
+                                              : "bg-white text-[#535862]"
+                                          }`}
+                                        >
+                                          Style
+                                        </button>
+                                      </div>
+                                      <LgCustomSectionForm
+                                        section={sec}
+                                        existingSections={legacyAnchors}
+                                        pages={pages}
+                                        advancedMode={false}
+                                        editorTab={legacySecTab}
+                                        onChange={(nextSec) => {
+                                          const nextList =
+                                            legacyCustomSections.map((x) =>
+                                              x.id === sec.id ? nextSec : x
+                                            );
+                                          updateSelectedPage({
+                                            content: {
+                                              ...legacyContent,
+                                              customSections: nextList,
+                                            },
+                                          });
+                                        }}
+                                        onDelete={() => {
+                                          const nextList =
+                                            legacyCustomSections.filter(
+                                              (x) => x.id !== sec.id
+                                            );
+                                          const nextContent: Record<
+                                            string,
+                                            unknown
+                                          > = { ...legacyContent };
+                                          if (nextList.length === 0) {
+                                            delete nextContent.customSections;
+                                          } else {
+                                            nextContent.customSections = nextList;
+                                          }
+                                          updateSelectedPage({
+                                            content: nextContent,
+                                          });
+                                          setOpenLegacySecId(null);
+                                        }}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <LgAddSectionModal
+                          open={legacyAddSectionOpen}
+                          existingSections={legacyAnchors}
+                          initialAnchor="__bottom__"
+                          onClose={() => setLegacyAddSectionOpen(false)}
+                          onAdd={(sec) => {
+                            const nextList = [...legacyCustomSections, sec];
+                            updateSelectedPage({
+                              content: {
+                                ...legacyContent,
+                                customSections: nextList,
+                              },
+                            });
+                            setOpenLegacySecId(sec.id);
+                          }}
+                        />
+                      </div>
+                    );
+                  })()}
+                </CmsBlockThemeProvider>
+
                 {/* Footnotes & Sources */}
                 <FootnotesSourcesEditor
                   footnotes={selectedPage.footnotes || []}
@@ -1678,6 +1871,9 @@ export default function EditReportPage({
                     </>
                   ) : (
                     <>
+                      <option value="custom_page">
+                        Custom Visual Page (Modular Sections &amp; Columns)
+                      </option>
                       <option value="one_off_page">
                         One-Off Page (Custom Sector Feature)
                       </option>

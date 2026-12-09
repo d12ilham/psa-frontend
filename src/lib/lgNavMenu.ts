@@ -135,3 +135,164 @@ export function buildDefaultLgNavMenu(
 
   return menu;
 }
+
+export function buildDefaultSectorNavMenu(
+  pages: Array<{ pageType: string; title: string }>,
+  sectorCode?: string,
+  reportYear?: number
+): CmsNavMenuItem[] {
+  if (!sectorCode || sectorCode === "local-government") {
+    return buildDefaultLgNavMenu(pages, reportYear);
+  }
+
+  const findPage = (pt: string) => pages.find((p) => p.pageType === pt);
+  const usedTypes = new Set<string>();
+  const addUsed = (items: Array<{ pageType: string }>) => {
+    items.forEach((it) => usedTypes.add(it.pageType));
+  };
+
+  const aboutKeys = new Set(["introduction", "about", "methodology"]);
+  const aboutItems = pages.filter((p) => aboutKeys.has(p.pageType));
+  addUsed(aboutItems);
+
+  const overviewItems = pages.filter(
+    (p) =>
+      p.pageType === "industry_overview" ||
+      p.pageType === "state_territory" ||
+      p.pageType.startsWith("industry_profile")
+  );
+  addUsed(overviewItems);
+
+  const strategyItems = pages.filter(
+    (p) =>
+      p.pageType.includes("strateg") ||
+      p.pageType.includes("initiatives") ||
+      p.pageType.includes("project")
+  );
+  addUsed(strategyItems);
+
+  const execPage = findPage("executive_summary");
+  const driversPage = findPage("drivers_of_change");
+  const insightsPage = findPage("workforce_insights");
+  const forwardPage = findPage("looking_forward");
+  [execPage, driversPage, insightsPage, forwardPage].forEach((p) => {
+    if (p) usedTypes.add(p.pageType);
+  });
+
+  const menu: CmsNavMenuItem[] = [];
+
+  if (aboutItems.length > 0) {
+    menu.push({
+      id: "nav-about",
+      label: "About",
+      children: aboutItems.map((item) => ({
+        id: `sub-${item.pageType}`,
+        label: item.title,
+        pageType: item.pageType,
+      })),
+    });
+  }
+
+  if (execPage) {
+    menu.push({
+      id: "nav-exec",
+      label: execPage.title || "Executive Summary",
+      pageType: execPage.pageType,
+    });
+  }
+
+  if (driversPage) {
+    menu.push({
+      id: "nav-drivers",
+      label: driversPage.title || "Drivers of Change",
+      pageType: driversPage.pageType,
+    });
+  }
+
+  if (overviewItems.length > 1) {
+    menu.push({
+      id: "nav-overview",
+      label: "Industry Overview",
+      pageType: overviewItems[0].pageType,
+      children: overviewItems.map((item) => ({
+        id: `sub-${item.pageType}`,
+        label: item.title,
+        pageType: item.pageType,
+      })),
+    });
+  } else if (overviewItems.length === 1) {
+    menu.push({
+      id: "nav-overview",
+      label: overviewItems[0].title || "Industry Overview",
+      pageType: overviewItems[0].pageType,
+    });
+  }
+
+  if (insightsPage) {
+    menu.push({
+      id: "nav-insights",
+      label: insightsPage.title || "Workforce Insights",
+      pageType: insightsPage.pageType,
+    });
+  }
+
+  if (strategyItems.length > 1) {
+    menu.push({
+      id: "nav-strategies",
+      label: "Workforce Strategies",
+      pageType: strategyItems[0].pageType,
+      children: strategyItems.map((item) => ({
+        id: `sub-${item.pageType}`,
+        label: item.title,
+        pageType: item.pageType,
+      })),
+    });
+  } else if (strategyItems.length === 1) {
+    menu.push({
+      id: "nav-strategies",
+      label: strategyItems[0].title || "Workforce Strategies",
+      pageType: strategyItems[0].pageType,
+    });
+  }
+
+  if (forwardPage) {
+    menu.push({
+      id: "nav-forward",
+      label: forwardPage.title || "Looking Forward",
+      pageType: forwardPage.pageType,
+    });
+  }
+
+  const extraItems = pages.filter(
+    (p) =>
+      !usedTypes.has(p.pageType) &&
+      p.pageType !== "transition" &&
+      p.pageType !== "downloads" &&
+      p.pageType !== "workforce_insights_detail" &&
+      !p.pageType.startsWith("workforce_insight_") &&
+      !p.pageType.startsWith("theme1_insight_") &&
+      !p.pageType.startsWith("theme2_insight_")
+  );
+
+  if (extraItems.length > 0 && extraItems.length <= 2) {
+    extraItems.forEach((item) => {
+      menu.push({
+        id: `nav-${item.pageType}`,
+        label: item.title,
+        pageType: item.pageType,
+      });
+    });
+  } else if (extraItems.length > 2) {
+    menu.push({
+      id: "nav-more",
+      label: "Chapters",
+      children: extraItems.map((item) => ({
+        id: `sub-${item.pageType}`,
+        label: item.title,
+        pageType: item.pageType,
+      })),
+    });
+  }
+
+  return menu;
+}

@@ -12,6 +12,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import type { LgBorderSide, LgStyleProps } from "@/lib/lgStyleHelpers";
+import { useCmsBlockTheme } from "@/components/cms/CmsBlockThemeContext";
 import {
   getMediaAssets,
   resolveCmsAssetUrl,
@@ -592,6 +593,11 @@ export function FriendlyThemeColorPicker({
   onChange: (hex: string | undefined) => void;
   advancedMode?: boolean;
 }) {
+  const blockTheme = useCmsBlockTheme();
+  const swatches =
+    blockTheme.swatches && blockTheme.swatches.length > 0
+      ? blockTheme.swatches
+      : LG_THEME_COLORS;
   const current = value || "";
   return (
     <div className="space-y-1.5">
@@ -610,10 +616,17 @@ export function FriendlyThemeColorPicker({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        {LG_THEME_COLORS.map((preset) => {
+        {swatches.map((preset) => {
           const active = current.toLowerCase() === preset.hex.toLowerCase();
+          const upper = preset.hex.toUpperCase();
           const isLight =
-            preset.hex === "#FFFFFF" || preset.hex === "#E5E8DA";
+            upper === "#FFFFFF" ||
+            upper === "#E5E8DA" ||
+            upper === "#F0F0F7" ||
+            upper === "#F7F1ED" ||
+            upper === "#EED4C4" ||
+            upper === "#B7C0DA" ||
+            upper === "#F0F5DF";
           return (
             <button
               key={preset.hex}
@@ -642,7 +655,9 @@ export function FriendlyThemeColorPicker({
         >
           <input
             type="color"
-            value={/^#[0-9a-fA-F]{6}$/.test(current) ? current : "#046D2A"}
+            value={
+              /^#[0-9a-fA-F]{6}$/.test(current) ? current : blockTheme.primary
+            }
             onChange={(e) => onChange(e.target.value.toUpperCase())}
             className="w-4 h-4 rounded-full border-0 p-0 bg-transparent cursor-pointer"
           />

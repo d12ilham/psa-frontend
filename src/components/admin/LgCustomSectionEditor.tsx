@@ -39,6 +39,7 @@ import {
 } from "@/components/admin/LgVisualPickers";
 import { LgHeroButtonsField } from "@/components/admin/LgHeroButtonsField";
 import { RichTextArea } from "@/components/admin/AdminUiHelpers";
+import { useCmsBlockTheme } from "@/components/cms/CmsBlockThemeContext";
 import {
   createDefaultElement,
   createPresetSection,
@@ -1347,6 +1348,7 @@ export function LgAddSectionModal({
   onClose: () => void;
   onAdd: (section: LgCustomSection) => void;
 }) {
+  const blockTheme = useCmsBlockTheme();
   const [modalTab, setModalTab] = useState<"starter" | "saved">("starter");
   const [preset, setPreset] = useState<LgSectionPreset>("blank");
   const [columnLayout, setColumnLayout] = useState<LgSectionColumnLayout>("1");
@@ -1354,6 +1356,7 @@ export function LgAddSectionModal({
   const [savedTemplates, setSavedTemplates] = useState<CmsSavedTemplate[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [savedSearch, setSavedSearch] = useState("");
+  const [sectorFilterOnly, setSectorFilterOnly] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [savedError, setSavedError] = useState("");
 
@@ -1444,6 +1447,13 @@ export function LgAddSectionModal({
   };
 
   const filteredSaved = savedTemplates.filter((t) => {
+    if (
+      sectorFilterOnly &&
+      t.sectorCode &&
+      t.sectorCode !== blockTheme.sectorCode
+    ) {
+      return false;
+    }
     const q = savedSearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -1565,15 +1575,41 @@ export function LgAddSectionModal({
                 </div>
               )}
 
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={savedSearch}
-                  onChange={(e) => setSavedSearch(e.target.value)}
-                  placeholder="Search saved section templates..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs text-[#252D02]"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={savedSearch}
+                    onChange={(e) => setSavedSearch(e.target.value)}
+                    placeholder="Search saved section templates..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs text-[#252D02]"
+                  />
+                </div>
+                <div className="inline-flex rounded-lg border border-[#E5E8DA] bg-[#F7F8F0] p-0.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setSectorFilterOnly(false)}
+                    className={`px-2 py-1 rounded-md cursor-pointer ${
+                      !sectorFilterOnly
+                        ? "bg-[#046D2A] text-white"
+                        : "bg-white text-[#535862]"
+                    }`}
+                  >
+                    All Sectors
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSectorFilterOnly(true)}
+                    className={`px-2 py-1 rounded-md cursor-pointer ${
+                      sectorFilterOnly
+                        ? "bg-[#046D2A] text-white"
+                        : "bg-white text-[#535862]"
+                    }`}
+                  >
+                    {blockTheme.sectorName} Only
+                  </button>
+                </div>
               </div>
 
               {loadingSaved ? (
@@ -1617,6 +1653,11 @@ export function LgAddSectionModal({
                               <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E8DA] text-[10px] font-bold text-[#598303]">
                                 {tpl.category}
                               </span>
+                              {tpl.sectorCode && (
+                                <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E8DA] text-[10px] font-semibold text-[#535862]">
+                                  {tpl.sectorCode}
+                                </span>
+                              )}
                             </div>
                             <p className="text-[11px] text-[#535862] mt-0.5">
                               {cols.length} column{cols.length === 1 ? "" : "s"} ·{" "}
@@ -1717,6 +1758,7 @@ export function LgCustomSectionForm({
   const [activeColIdx, setActiveColIdx] = useState(0);
   const [styleColIdx, setStyleColIdx] = useState(0);
   const [saveTplOpen, setSaveTplOpen] = useState(false);
+  const blockTheme = useCmsBlockTheme();
   const [tplName, setTplName] = useState(section.label || "Reusable Section");
   const [tplDesc, setTplDesc] = useState("");
   const [tplCategory, setTplCategory] = useState("General");
@@ -1743,6 +1785,7 @@ export function LgCustomSectionForm({
         name: tplName.trim(),
         description: tplDesc.trim(),
         category: tplCategory,
+        sectorCode: blockTheme.sectorCode || null,
         payload: cloned,
       });
       setSaveTplMsg({

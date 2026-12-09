@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { ConfirmModal } from "@/components/admin/AdminUiHelpers";
 import { SITE_SETTINGS } from "@/config/reports/sectors";
-import { buildDefaultLgNavMenu } from "@/lib/lgNavMenu";
+import { buildDefaultSectorNavMenu } from "@/lib/lgNavMenu";
 import type {
   CmsChapterPage,
   CmsNavMenuItem,
@@ -60,11 +60,12 @@ export default function LgNavMenuEditor({
 
   const defaultMenu = useMemo(
     () =>
-      buildDefaultLgNavMenu(
+      buildDefaultSectorNavMenu(
         linkablePages.filter((p) => p.isVisible),
+        report.sector?.code,
         report.year
       ),
-    [linkablePages, report.year]
+    [linkablePages, report.sector?.code, report.year]
   );
 
   const isCustomMenu =

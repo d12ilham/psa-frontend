@@ -137,10 +137,14 @@ router.post(
 
     const content =
       parsed.data.content ||
+      (normalizedType === "custom_page" ||
       (report.sector.code === "local-government" &&
-      baseContent.renderMode !== "lg_static_template"
+        baseContent.renderMode !== "lg_static_template")
         ? {
-            renderMode: "lg_static_template",
+            renderMode:
+              report.sector.code === "local-government"
+                ? "lg_static_template"
+                : "modular_blocks",
             lgTemplate: "custom_page",
             eyebrow: "",
             title: parsed.data.title,

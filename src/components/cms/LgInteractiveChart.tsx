@@ -1,16 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { useCmsBlockTheme } from "@/components/cms/CmsBlockThemeContext";
 import type { LgChartStatItem, LgChartType } from "@/lib/lgCustomBlocks";
-
-const DEFAULT_CHART_PALETTE = [
-  "#8AC900",
-  "#598303",
-  "#046D2A",
-  "#9CAA54",
-  "#252D02",
-  "#728C28",
-];
 
 function formatStat(val: number, suffix = ""): string {
   const numStr = Number.isFinite(val) ? val.toLocaleString("en-AU") : "0";
@@ -20,16 +12,22 @@ function formatStat(val: number, suffix = ""): string {
 export function LgInteractiveChart({
   chartType,
   items,
-  defaultColor = "#8AC900",
+  defaultColor,
+  palette,
   unitSuffix = "",
   showValues = true,
 }: {
   chartType: LgChartType;
   items: LgChartStatItem[];
   defaultColor?: string;
+  palette?: string[];
   unitSuffix?: string;
   showValues?: boolean;
 }) {
+  const blockTheme = useCmsBlockTheme();
+  const activePalette =
+    palette && palette.length > 0 ? palette : blockTheme.chartPalette;
+  const resolvedDefaultColor = defaultColor || activePalette[0] || blockTheme.accent;
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   if (!items || items.length === 0) {
@@ -43,8 +41,8 @@ export function LgInteractiveChart({
   const getColor = (item: LgChartStatItem, idx: number) =>
     item.color ||
     (chartType === "donut"
-      ? DEFAULT_CHART_PALETTE[idx % DEFAULT_CHART_PALETTE.length]
-      : defaultColor || DEFAULT_CHART_PALETTE[idx % DEFAULT_CHART_PALETTE.length]);
+      ? activePalette[idx % activePalette.length]
+      : defaultColor || activePalette[idx % activePalette.length]);
 
   const values = items.map((it) => Number(it.value) || 0);
   const maxVal = Math.max(1, ...values);
@@ -73,7 +71,10 @@ export function LgInteractiveChart({
                   </span>
                 )}
               </div>
-              <div className="w-full h-4 rounded-full bg-[#F0F5DF] overflow-hidden">
+              <div
+                className="w-full h-4 rounded-full overflow-hidden"
+                style={{ backgroundColor: blockTheme.surfaceTint }}
+              >
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
@@ -175,10 +176,16 @@ export function LgInteractiveChart({
               onMouseEnter={() => setActiveIdx(seg.idx)}
               onMouseLeave={() => setActiveIdx(null)}
               className={`flex items-center justify-between gap-3 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                activeIdx === seg.idx
-                  ? "bg-[#F0F5DF] border-[#8AC900]"
-                  : "bg-white border-gray200"
+                activeIdx === seg.idx ? "" : "bg-white border-gray200"
               }`}
+              style={
+                activeIdx === seg.idx
+                  ? {
+                      backgroundColor: blockTheme.surfaceTint,
+                      borderColor: blockTheme.accent,
+                    }
+                  : undefined
+              }
             >
               <span className="flex items-center gap-2 font-semibold text-gray800 min-w-0">
                 <span
@@ -212,7 +219,7 @@ export function LgInteractiveChart({
   const slotW = chartW / Math.max(1, items.length);
 
   if (chartType === "line") {
-    const lineCol = defaultColor || "#046D2A";
+    const lineCol = resolvedDefaultColor;
     const pts = items.map((item, idx) => {
       const val = Math.max(0, Number(item.value) || 0);
       const x =

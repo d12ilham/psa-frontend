@@ -35,6 +35,9 @@ import {
   LgHeroActionButtons,
   LocalGovernmentCmsPageView,
 } from "@/components/cms/LocalGovernmentCmsViews";
+import { CmsBlockThemeProvider } from "@/components/cms/CmsBlockThemeContext";
+import { UniversalCustomPageView } from "@/components/cms/UniversalCustomPageView";
+import { resolveCmsBlockPalette } from "@/lib/cmsBlockTheme";
 import {
   LgBuilderContentProvider,
   LgCustomSectionSlot,
@@ -1423,10 +1426,17 @@ export function LgSectionForm({
   const [extrasExpanded, setExtrasExpanded] = useState(false);
   const [localTab, setLocalTab] = useState<"content" | "style">("content");
   const content = (page.content || {}) as JsonObj;
+  const isModularCustomTpl =
+    page.pageType === "custom_page" ||
+    page.pageType.startsWith("custom_page_") ||
+    str(content.renderMode) === "modular_blocks" ||
+    str(content.lgTemplate) === "custom_page";
   const tpl =
     page.pageType === "transition"
       ? "transition"
-      : str(content.lgTemplate, page.pageType);
+      : isModularCustomTpl
+        ? "custom_page"
+        : str(content.lgTemplate, page.pageType);
   const anchorSections = builtInSections || getLgSectionsForPage(page.pageType, tpl);
   const customSections = getCustomSections(content);
   const matchedCustom = customSections.find((s) => s.id === sectionId);
@@ -1675,10 +1685,17 @@ function LgSectionFormFields({
   const prevYear = reportYear - 1;
   const [activeStateCode, setActiveStateCode] = useState("NSW");
   const content = (page.content || {}) as JsonObj;
+  const isModularCustomTpl =
+    page.pageType === "custom_page" ||
+    page.pageType.startsWith("custom_page_") ||
+    str(content.renderMode) === "modular_blocks" ||
+    str(content.lgTemplate) === "custom_page";
   const tpl =
     page.pageType === "transition"
       ? "transition"
-      : str(content.lgTemplate, page.pageType);
+      : isModularCustomTpl
+        ? "custom_page"
+        : str(content.lgTemplate, page.pageType);
 
   const patch = (nextP: JsonObj) =>
     onChangePage({ content: { ...content, ...nextP } });
@@ -5396,7 +5413,7 @@ function LgSectionFormFields({
         </div>
         <div>
           <FLabel>Introduction Text</FLabel>
-          <TextArea
+          <RichTextArea
             rows={4}
             value={str(content.intro)}
             onChange={(v) => patch({ intro: v })}
@@ -5668,9 +5685,22 @@ export default function LgVisualPageEditor({
   };
 
   const lgTemplate = str(page.content?.lgTemplate);
+  const isCustomModularPage =
+    page.pageType === "custom_page" ||
+    page.pageType.startsWith("custom_page_") ||
+    str(page.content?.renderMode) === "modular_blocks" ||
+    lgTemplate === "custom_page";
+  const isNonLgModularPage =
+    report.sector?.code !== "local-government" && isCustomModularPage;
+  const effectiveTemplateKey = isCustomModularPage ? "custom_page" : lgTemplate;
   const builtInSections = useMemo(
-    () => getLgSectionsForPage(page.pageType, lgTemplate, report.year),
-    [page.pageType, lgTemplate, report.year]
+    () =>
+      getLgSectionsForPage(
+        page.pageType,
+        effectiveTemplateKey,
+        report.year
+      ),
+    [page.pageType, effectiveTemplateKey, report.year]
   );
   const hiddenSections = useMemo(
     () => getHiddenSections(page.content),
@@ -5956,9 +5986,29 @@ export default function LgVisualPageEditor({
     };
   }, [report, page, pages, siteSettings]);
 
+  const blockPalette = useMemo(
+    () =>
+      resolveCmsBlockPalette({
+        sectorCode: liveData.sector.code,
+        sectorName: liveData.sector.name,
+        sector: liveData.sector,
+        theme: liveData.resolvedTheme,
+        paletteMode: page.paletteMode,
+        subSectorCode: page.subSectorCode,
+      }),
+    [
+      liveData.sector,
+      liveData.resolvedTheme,
+      page.paletteMode,
+      page.subSectorCode,
+    ]
+  );
+
   const friendlyTemplateTitle =
     getTemplateDisplayName(
-      page.pageType === "transition" ? "transition" : lgTemplate || page.pageType,
+      page.pageType === "transition"
+        ? "transition"
+        : effectiveTemplateKey || page.pageType,
       report.year
     ) || page.title;
 
@@ -5968,6 +6018,7 @@ export default function LgVisualPageEditor({
       : `/reports/cms/${report.slug}?preview=1`;
 
   return (
+    <CmsBlockThemeProvider palette={blockPalette}>
     <RichTextFootnotesContext.Provider value={page.footnotes || []}>
     <div className="space-y-3">
       {recoverableDraft && (
@@ -6225,8 +6276,50 @@ export default function LgVisualPageEditor({
           </div>
         </div>
 
-        {/* Editable Section Quick-Jump Pills + Add Section */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E8DA]">
+          {!readOnly && report.sector?.code !== "local-government" && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5E8DA]">
+              <span className="text-[11px] font-bold uppercase text-[#535862]">
+                Theme Palette:
+              </span>
+              <select
+                value={page.paletteMode || "SECTOR"}
+                onChange={(e) =>
+                  applyPageChange({
+                    paletteMode: e.target.value as CmsChapterPage["paletteMode"],
+                  })
+                }
+                className="px-2.5 py-1 rounded-lg border border-[#E5E8DA] bg-white text-xs font-semibold text-[#252D02]"
+              >
+                <option value="SECTOR">
+                  Sector ({report.sector?.shortCode || report.sector?.name})
+                </option>
+                <option value="GLOBAL_PSA">Global PSA Green</option>
+                {(report.sector?.subSectors?.length || 0) > 0 && (
+                  <option value="SUB_SECTOR">Sub-Sector Palette</option>
+                )}
+              </select>
+              {page.paletteMode === "SUB_SECTOR" &&
+                (report.sector?.subSectors?.length || 0) > 0 && (
+                  <select
+                    value={page.subSectorCode || ""}
+                    onChange={(e) =>
+                      applyPageChange({ subSectorCode: e.target.value })
+                    }
+                    className="px-2.5 py-1 rounded-lg border border-[#E5E8DA] bg-white text-xs font-semibold text-[#252D02]"
+                  >
+                    <option value="">Select sub-sector...</option>
+                    {(report.sector?.subSectors || []).map((sub) => (
+                      <option key={sub.code} value={sub.code}>
+                        {sub.name} ({sub.code})
+                      </option>
+                    ))}
+                  </select>
+                )}
+            </div>
+          )}
+
+          {/* Editable Section Quick-Jump Pills + Add Section */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E8DA]">
           <span className="text-[11px] font-bold uppercase text-[#535862] mr-1">
             Editable Blocks:
           </span>
@@ -6487,6 +6580,14 @@ export default function LgVisualPageEditor({
                     siteSettings={siteSettings}
                     onSelectPageByType={onSelectPageByType}
                   />
+                ) : isNonLgModularPage ? (
+                  <div className="p-4 sm:p-6">
+                    <UniversalCustomPageView
+                      data={liveData}
+                      content={page.content || {}}
+                      onNavigate={onSelectPageByType}
+                    />
+                  </div>
                 ) : (
                   <div className="p-4 sm:p-6">
                     <LocalGovernmentCmsPageView
@@ -6892,5 +6993,6 @@ export default function LgVisualPageEditor({
       />
     </div>
     </RichTextFootnotesContext.Provider>
+    </CmsBlockThemeProvider>
   );
 }
