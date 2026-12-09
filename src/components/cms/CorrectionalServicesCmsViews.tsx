@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -57,7 +57,11 @@ import {
   type CsHorizontalRow,
 } from "@/components/cms/CorrectionalServicesCharts";
 import { getHiddenSections } from "@/lib/lgCustomBlocks";
-import { resolveLgHeroButtons } from "@/lib/lgHeroButtons";
+import {
+  getDefaultIntroHeroButtons,
+  getLgEyebrowColorStyle,
+  resolveLgHeroButtons,
+} from "@/lib/lgHeroButtons";
 import {
   getLgBorderStyle,
   getLgHeadingStyle,
@@ -86,6 +90,72 @@ function num(v: unknown, fallback = 0): number {
 
 function arr<T = JsonObj>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
+}
+
+/**
+ * Scroll-reveal hook using IntersectionObserver with automatic immediate reveal
+ * under prefers-reduced-motion or inside Visual Studio preview.
+ */
+function useCsReveal(threshold = 0.08) {
+  const { enabled: isVisualEditing } = useVisualEdit();
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (isVisualEditing) {
+      setVisible(true);
+      return;
+    }
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold }
+    );
+    observer.observe(node);
+    const fallback = window.setTimeout(() => setVisible(true), 600);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(fallback);
+    };
+  }, [isVisualEditing, threshold]);
+
+  return { ref, visible };
+}
+
+function parseCsCounterTarget(val: unknown): {
+  isNumeric: boolean;
+  target: number;
+  formatNumber: boolean;
+} {
+  if (typeof val === "number" && !Number.isNaN(val)) {
+    return { isNumeric: true, target: val, formatNumber: val >= 1000 };
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (/^\d{1,3}(,\d{3})*$/.test(trimmed)) {
+      const n = Number(trimmed.replace(/,/g, ""));
+      if (!Number.isNaN(n)) {
+        return { isNumeric: true, target: n, formatNumber: trimmed.includes(",") || n >= 1000 };
+      }
+    }
+  }
+  return { isNumeric: false, target: 0, formatNumber: false };
 }
 
 function CsLucideIcon({
@@ -273,6 +343,8 @@ function CsIntroductionView({
   const structureSubtitle = str(content.structureSubtitle, "Six parts - select any to explore it");
   const structureCards = arr<JsonObj>(content.structureCards);
   const bottomBanners = arr<JsonObj>(content.bottomBanners);
+  const { ref: structureRef, visible: isStructureVisible } = useCsReveal(0.08);
+  const { ref: bannersRef, visible: isBannersVisible } = useCsReveal(0.08);
 
   return (
     <div className="space-y-6">
@@ -288,8 +360,14 @@ function CsIntroductionView({
                   style={getLgBorderStyle(heroStyle, "all")}
                   className="space-y-4 rounded-xl"
                 >
-                  <div className="space-y-2">
-                    <span className="text-xs font-semibold text-[#598303] uppercase block">
+                  <div className="animate-slide-up space-y-2">
+                    <span
+                      style={getLgEyebrowColorStyle(
+                        { ...content, ...heroStyle },
+                        { color: "#598303" }
+                      )}
+                      className="text-xs font-semibold text-[#598303] uppercase block"
+                    >
                       {eyebrow}
                     </span>
                     <h1
@@ -300,7 +378,7 @@ function CsIntroductionView({
                       <span className="lg:block lg:whitespace-nowrap">{titleLine2}</span>
                     </h1>
                   </div>
-                  <div className="space-y-3">
+                  <div className="space-y-3 animate-slide-up-delay">
                     {paragraphs.map((p, i) => (
                       <p
                         key={i}
@@ -318,7 +396,7 @@ function CsIntroductionView({
           )}
 
           {!hidden.includes("glance") && (
-            <aside className="w-full lg:w-[360px] xl:w-[444px] lg:shrink-0 self-start">
+            <aside className="w-full lg:w-[360px] xl:w-[444px] lg:shrink-0 self-start animate-zoom-in">
               <EditableBlock sectionId="glance" label="At A Glance Stats">
                 <div
                   data-report-surface="neutral"
@@ -342,29 +420,34 @@ function CsIntroductionView({
                               : "flex flex-col items-start justify-start"
                           }`}
                         >
-                          {metrics.map((m, mi) => (
-                            <div key={mi} className="flex flex-col items-start">
-                              <span
-                                style={getLgHeadingStyle(grpStyle)}
-                                className="text-2xl font-bold text-[#424996]"
-                              >
-                                {typeof m.value === "number" ? (
-                                  <AnimatedCounter
-                                    target={m.value}
-                                    formatNumber={Boolean(m.formatNumber)}
-                                  />
-                                ) : (
-                                  str(m.value)
-                                )}
-                              </span>
-                              <span
-                                style={getLgTextStyle(grpStyle)}
-                                className="text-xs font-semibold text-gray600 mt-2 leading-tight whitespace-pre-line"
-                              >
-                                {str(m.label)}
-                              </span>
-                            </div>
-                          ))}
+                          {metrics.map((m, mi) => {
+                            const parsed = parseCsCounterTarget(m.value);
+                            return (
+                              <div key={mi} className="flex flex-col items-start">
+                                <span
+                                  style={getLgHeadingStyle(grpStyle)}
+                                  className="text-2xl font-bold text-[#424996]"
+                                >
+                                  {parsed.isNumeric ? (
+                                    <AnimatedCounter
+                                      target={parsed.target}
+                                      formatNumber={Boolean(
+                                        m.formatNumber ?? parsed.formatNumber
+                                      )}
+                                    />
+                                  ) : (
+                                    str(m.value)
+                                  )}
+                                </span>
+                                <span
+                                  style={getLgTextStyle(grpStyle)}
+                                  className="text-xs font-semibold text-gray600 mt-2 leading-tight whitespace-pre-line"
+                                >
+                                  {str(m.label)}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       );
                     })}
@@ -382,7 +465,7 @@ function CsIntroductionView({
 
       {!hidden.includes("structure") && (
         <EditableBlock sectionId="structure" label="Report Structure Cards">
-          <section id="structure" className="space-y-6">
+          <section ref={structureRef} id="structure" className="space-y-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between border-b border-[#D5D7DA] pb-3">
               <h2
                 style={getLgHeadingStyle(structureStyle)}
@@ -401,8 +484,17 @@ function CsIntroductionView({
                   <article
                     key={i}
                     onClick={() => onNavigate(targetPt)}
-                    style={getLgBorderStyle(cStyle, "top")}
-                    className="relative bg-white rounded-2xl border border-[#E9EAEB] border-t-12 border-t-[#424996] p-6 flex flex-col justify-between space-y-6 cursor-pointer transition-all duration-200 hover:border-2 hover:border-[#424996] hover:shadow-md"
+                    style={{
+                      ...getLgBorderStyle(cStyle, "top"),
+                      ...(isStructureVisible
+                        ? { animationDelay: `${i * 0.08 + 0.08}s` }
+                        : undefined),
+                    }}
+                    className={`relative bg-white rounded-2xl border border-[#E9EAEB] border-t-12 border-t-[#424996] p-6 flex flex-col justify-between space-y-6 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-2 hover:border-[#424996] hover:shadow-md ${
+                      isStructureVisible
+                        ? "animate-card-entrance"
+                        : "opacity-0 translate-y-6"
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-5">
                       <div className="flex-1 space-y-3">
@@ -440,7 +532,7 @@ function CsIntroductionView({
                         <img
                           src={resolveCmsAssetUrl(str(card.icon))}
                           alt=""
-                          className="w-14 h-14 shrink-0 object-contain"
+                          className="w-14 h-14 shrink-0 object-contain animate-zoom-in"
                         />
                       )}
                     </div>
@@ -469,19 +561,26 @@ function CsIntroductionView({
 
       {!hidden.includes("banners") && bottomBanners.length > 0 && (
         <EditableBlock sectionId="banners" label="About & Methodology Banners">
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <section ref={bannersRef} className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {bottomBanners.map((b, i) => (
               <div
                 data-report-surface="neutral"
                 key={i}
-                className="bg-[#F0F5DF] border border-[#E9EAEB] rounded-2xl p-5 flex items-center justify-between gap-4 transition-all duration-300 hover:shadow-xs"
+                style={
+                  isBannersVisible
+                    ? { animationDelay: `${i * 0.1 + 0.05}s` }
+                    : undefined
+                }
+                className={`bg-[#F0F5DF] border border-[#E9EAEB] rounded-2xl p-5 flex items-center justify-between gap-4 transition-all duration-300 hover:shadow-xs ${
+                  isBannersVisible ? "animate-card-entrance" : "opacity-0 translate-y-6"
+                }`}
               >
                 <div className="flex items-center gap-4">
                   {str(b.icon) && (
                     <img
                       src={resolveCmsAssetUrl(str(b.icon))}
                       alt=""
-                      className="w-12 h-12 shrink-0 object-contain"
+                      className="w-12 h-12 shrink-0 object-contain animate-zoom-in"
                     />
                   )}
                   <div className="flex flex-col gap-2">
@@ -533,6 +632,8 @@ function CsAboutView({
   const partner = (content.partnerCard as JsonObj) || {};
   const commit = (content.commitment as JsonObj) || {};
   const fnNotes = data.page.footnotes || [];
+  const { ref: undertakesRef, visible: isUndertakesVisible } = useCsReveal(0.08);
+  const { ref: commitRef, visible: isCommitVisible } = useCsReveal(0.08);
 
   return (
     <div className="flex flex-col gap-8">
@@ -570,10 +671,10 @@ function CsAboutView({
             <img
               src="/images/wave-right.png"
               alt=""
-              className="absolute top-0 right-0 w-80 h-auto pointer-events-none opacity-40 z-0 object-contain object-top-right select-none"
+              className="absolute top-0 right-0 w-80 h-auto pointer-events-none opacity-40 z-0 object-contain object-top-right select-none animate-hero-rotate"
             />
             <div className="relative z-10 flex flex-col gap-6">
-              <div className="max-w-3xl flex flex-col gap-4">
+              <div className="max-w-3xl flex flex-col gap-4 animate-slide-up">
                 <h1
                   style={getLgHeadingStyle(heroStyle)}
                   className="text-3xl sm:text-4xl font-bold text-gray800"
@@ -588,12 +689,12 @@ function CsAboutView({
                 </p>
               </div>
               {str(partner.title || partner.description) && (
-                <div className="flex max-w-2xl items-start gap-4 rounded-2xl border border-gray200 bg-white/95 p-5">
+                <div className="flex max-w-2xl items-start gap-4 rounded-2xl border border-gray200 bg-white/95 p-5 animate-card-entrance">
                   {str(partner.icon) && (
                     <img
                       src={resolveCmsAssetUrl(str(partner.icon))}
                       alt=""
-                      className="size-16 shrink-0 object-contain"
+                      className="size-16 shrink-0 object-contain animate-zoom-in"
                     />
                   )}
                   <div className="flex flex-col gap-1">
@@ -616,7 +717,7 @@ function CsAboutView({
 
       {!hidden.includes("cards") && cards.length > 0 && (
         <EditableBlock sectionId="cards" label="Core Functions Cards">
-          <section className="flex flex-col gap-6">
+          <section ref={undertakesRef} className="flex flex-col gap-6">
             <div className="border-b border-gray200 pb-3">
               <h2
                 style={getLgHeadingStyle(cardsStyle)}
@@ -631,20 +732,29 @@ function CsAboutView({
                 return (
                   <article
                     key={idx}
-                    style={getLgBorderStyle(cStyle, "all")}
-                    className="group relative flex flex-col gap-5 rounded-2xl border border-gray200 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-lg-dark hover:shadow-xl"
+                    style={{
+                      ...getLgBorderStyle(cStyle, "all"),
+                      ...(isUndertakesVisible
+                        ? { animationDelay: `${idx * 0.12 + 0.1}s` }
+                        : undefined),
+                    }}
+                    className={`group relative flex flex-col gap-5 rounded-2xl border border-gray200 bg-white p-6 cursor-pointer transition-all duration-600 ease-[cubic-bezier(0.25,1,0.5,1)] hover:-translate-y-2 hover:scale-[1.02] hover:border-lg-dark hover:shadow-xl ${
+                      isUndertakesVisible
+                        ? "animate-card-entrance"
+                        : "opacity-0 translate-y-6"
+                    }`}
                   >
                     {str(item.icon) && (
                       <img
                         src={resolveCmsAssetUrl(str(item.icon))}
                         alt=""
-                        className="size-16 shrink-0 object-contain transition-transform duration-300 group-hover:scale-110"
+                        className="size-16 shrink-0 object-contain transition-transform duration-600 ease-[cubic-bezier(0.25,1,0.5,1)] group-hover:scale-110"
                       />
                     )}
                     <div className="flex flex-col gap-4">
                       <h3
                         style={getLgHeadingStyle(cStyle)}
-                        className="text-base font-bold leading-snug text-gray800 group-hover:text-lg-dark"
+                        className="text-base font-bold leading-snug text-gray800 group-hover:text-lg-dark transition-colors duration-500"
                       >
                         {str(item.title)}
                       </h3>
@@ -669,8 +779,11 @@ function CsAboutView({
       {!hidden.includes("commitment") && str(commit.title || commit.description) && (
         <EditableBlock sectionId="commitment" label="Our Commitment Box">
           <div
+            ref={commitRef}
             style={getLgBorderStyle(commitStyle, "all")}
-            className="flex flex-col items-start gap-5 rounded-2xl border border-gray200 bg-white p-6 sm:flex-row"
+            className={`flex flex-col items-start gap-5 rounded-2xl border border-gray200 bg-white p-6 sm:flex-row ${
+              isCommitVisible ? "animate-card-entrance" : "opacity-0 translate-y-6"
+            }`}
           >
             {str(commit.icon) && (
               <img
@@ -739,6 +852,8 @@ function CsMethodologyView({
   const governanceSteps = arr<JsonObj>(content.governanceSteps);
   const bottomCards = arr<JsonObj>(content.bottomCards);
   const heroButtons = resolveLgHeroButtons(content, []);
+  const { ref: governanceRef, visible: isGovernanceVisible } = useCsReveal(0.08);
+  const { ref: bottomRef, visible: isBottomVisible } = useCsReveal(0.08);
 
   return (
     <div className="flex flex-col gap-6">
@@ -748,7 +863,7 @@ function CsMethodologyView({
         <EditableBlock sectionId="hero" label="Methodology Intro">
           <section
             style={getLgBorderStyle(heroStyle, "all")}
-            className="rounded-2xl border border-[#E9EAEB] bg-white p-6 space-y-3"
+            className="rounded-2xl border border-[#E9EAEB] bg-white p-6 space-y-3 animate-slide-up"
           >
             <h1
               style={getLgHeadingStyle(heroStyle)}
@@ -776,7 +891,11 @@ function CsMethodologyView({
         <EditableBlock sectionId="consultation" label="Consultation & Research Process">
           <section className="grid gap-6 rounded-2xl border border-[#E9EAEB] bg-white p-6 md:grid-cols-3">
             {consultationSteps.map((step, i) => (
-              <div key={i} className="flex items-start gap-4">
+              <div
+                key={i}
+                style={{ animationDelay: `${i * 0.12}s` }}
+                className="flex items-start gap-4 animate-card-entrance"
+              >
                 <span className="shrink-0 text-xl font-bold leading-7 text-[#252D02]">
                   {i + 1}
                 </span>
@@ -794,7 +913,7 @@ function CsMethodologyView({
 
       {!hidden.includes("governance") && governanceSteps.length > 0 && (
         <EditableBlock sectionId="governance" label="Governance Process">
-          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6">
+          <section ref={governanceRef} className="rounded-2xl border border-[#E9EAEB] bg-white p-6">
             <h2 className="mb-4 text-xl font-bold leading-7 text-[#252D02]">
               {governanceHeading}
             </h2>
@@ -803,7 +922,16 @@ function CsMethodologyView({
                 <article
                   data-report-surface="neutral"
                   key={i}
-                  className="min-h-[280px] rounded-lg bg-[#F0F5DF] p-6 transition-shadow duration-300 hover:shadow-md"
+                  style={
+                    isGovernanceVisible
+                      ? { animationDelay: `${i * 0.12}s` }
+                      : undefined
+                  }
+                  className={`min-h-[280px] rounded-lg bg-[#F0F5DF] p-6 transition-shadow duration-300 hover:shadow-md ${
+                    isGovernanceVisible
+                      ? "animate-card-entrance"
+                      : "opacity-0 translate-y-6"
+                  }`}
                 >
                   <h3 className="mb-3 text-xl font-bold leading-7 text-[#252D02]">
                     {str(step.title)}
@@ -828,11 +956,18 @@ function CsMethodologyView({
 
       {!hidden.includes("bottom_cards") && bottomCards.length > 0 && (
         <EditableBlock sectionId="bottom_cards" label="Data Sources & Thanks">
-          <section className="grid gap-6 md:grid-cols-2">
+          <section ref={bottomRef} className="grid gap-6 md:grid-cols-2">
             {bottomCards.map((card, i) => (
               <article
                 key={i}
-                className="flex items-start gap-4 rounded-2xl border border-[#E9EAEB] bg-white p-6"
+                style={
+                  isBottomVisible ? { animationDelay: `${i * 0.12}s` } : undefined
+                }
+                className={`flex items-start gap-4 rounded-2xl border border-[#E9EAEB] bg-white p-6 transition-shadow duration-300 hover:shadow-md ${
+                  isBottomVisible
+                    ? "animate-card-entrance"
+                    : "opacity-0 translate-y-6"
+                }`}
               >
                 {str(card.icon) && (
                   <img
@@ -886,6 +1021,8 @@ function CsDriversOfChangeView({
   const activeDriver =
     drivers.find((d, i) => num(d.id, i + 1) === selectedDriver) || drivers[0];
   const activeTrend = megatrends.find((m) => str(m.id) === selectedTrend) || null;
+  const { ref: driversRef, visible: isDriversVisible } = useCsReveal(0.08);
+  const { ref: megatrendsRef, visible: isMegatrendsVisible } = useCsReveal(0.08);
 
   return (
     <div className="space-y-6">
@@ -895,21 +1032,23 @@ function CsDriversOfChangeView({
         <EditableBlock sectionId="hero" label="Drivers Intro & Diagram">
           <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
-              <h1 className="text-3xl sm:text-4xl font-bold text-[#252D02]">
+              <h1 className="animate-slide-up text-3xl sm:text-4xl font-bold text-[#252D02]">
                 {str(content.title, "Drivers of Change")}
               </h1>
-              <p className="text-sm text-[#535862] leading-relaxed">
+              <p className="animate-slide-up-delay text-sm text-[#535862] leading-relaxed">
                 <LgRichInline text={str(content.intro)} />
               </p>
             </div>
             <div className="lg:col-span-5 flex justify-center">
-              <img
-                src={resolveCmsAssetUrl(
-                  str(content.diagramUrl, "/images/reports/drivers-of-change-diagram.png")
-                )}
-                alt="Drivers of Change diagram"
-                className="max-w-xs w-full h-auto object-contain"
-              />
+              <div className="flex items-center justify-center animate-drivers-pop-settle motion-reduce:animate-none">
+                <img
+                  src={resolveCmsAssetUrl(
+                    str(content.diagramUrl, "/images/reports/drivers-of-change-diagram.png")
+                  )}
+                  alt="Drivers of Change diagram"
+                  className="max-w-xs w-full h-auto object-contain select-none animate-drivers-spin motion-reduce:animate-none"
+                />
+              </div>
             </div>
           </section>
         </EditableBlock>
@@ -920,7 +1059,7 @@ function CsDriversOfChangeView({
 
       {!hidden.includes("drivers") && drivers.length > 0 && (
         <EditableBlock sectionId="drivers" label="Four Key Drivers">
-          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6 space-y-5">
+          <section ref={driversRef} className="rounded-2xl border border-[#E9EAEB] bg-white p-6 space-y-5">
             <h2 className="text-xl sm:text-2xl font-bold text-[#252D02]">
               {str(content.driversHeading, "Four key drivers of change")}
             </h2>
@@ -933,7 +1072,16 @@ function CsDriversOfChangeView({
                     key={drvId}
                     type="button"
                     onClick={() => setSelectedDriver(drvId)}
-                    className={`rounded-xl border border-t-8 p-4 text-left flex flex-col justify-between gap-3 cursor-pointer transition-all ${
+                    style={
+                      isDriversVisible
+                        ? { animationDelay: `${idx * 0.12}s` }
+                        : undefined
+                    }
+                    className={`rounded-xl border border-t-8 p-4 text-left flex flex-col justify-between gap-3 cursor-pointer transition-all hover:shadow-md ${
+                      isDriversVisible
+                        ? "animate-card-entrance"
+                        : "opacity-0 translate-y-6"
+                    } ${
                       isActive
                         ? "border-[#728C28] border-t-[#8AC900] bg-[#F0F5DF] shadow-sm"
                         : "border-[#E9EAEB] border-t-[#8AC900] bg-white hover:bg-[#F7F8F0]"
@@ -961,8 +1109,9 @@ function CsDriversOfChangeView({
             </div>
             {activeDriver && (
               <div
+                key={str(activeDriver.id, String(selectedDriver))}
                 data-report-surface="neutral"
-                className="rounded-xl border border-[#B8C9A0] bg-[#F0F5DF] p-6 space-y-2"
+                className="rounded-xl border border-[#B8C9A0] bg-[#F0F5DF] p-6 space-y-2 animate-content-switch"
               >
                 <span className="text-[11px] font-bold uppercase text-[#598303]">
                   Now presenting · {str(activeDriver.number)}
@@ -984,7 +1133,7 @@ function CsDriversOfChangeView({
 
       {!hidden.includes("megatrends") && megatrends.length > 0 && (
         <EditableBlock sectionId="megatrends" label="Nine Megatrends">
-          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6 space-y-5">
+          <section ref={megatrendsRef} className="rounded-2xl border border-[#E9EAEB] bg-white p-6 space-y-5">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-[#252D02]">
                 {str(content.megatrendsHeading, "Nine megatrends")}
@@ -1004,7 +1153,16 @@ function CsDriversOfChangeView({
                     key={mId}
                     type="button"
                     onClick={() => setSelectedTrend(active ? null : mId)}
-                    className={`rounded-xl border p-3 flex flex-col items-center text-center gap-2 cursor-pointer transition-all ${
+                    style={
+                      isMegatrendsVisible
+                        ? { animationDelay: `${i * 0.06}s` }
+                        : undefined
+                    }
+                    className={`rounded-xl border p-3 flex flex-col items-center text-center gap-2 cursor-pointer transition-all hover:shadow-sm ${
+                      isMegatrendsVisible
+                        ? "animate-card-entrance"
+                        : "opacity-0 translate-y-6"
+                    } ${
                       active
                         ? "border-[#728C28] bg-[#F0F5DF] shadow-sm"
                         : "border-[#E9EAEB] bg-white hover:bg-[#F7F8F0]"
@@ -1026,8 +1184,9 @@ function CsDriversOfChangeView({
             </div>
             {activeTrend && (
               <div
+                key={str(activeTrend.id)}
                 data-report-surface="neutral"
-                className="rounded-xl border border-[#B8C9A0] bg-[#F0F5DF] p-5 flex items-start gap-4"
+                className="rounded-xl border border-[#B8C9A0] bg-[#F0F5DF] p-5 flex items-start gap-4 animate-content-switch"
               >
                 {str(activeTrend.icon) && (
                   <img
@@ -1086,6 +1245,10 @@ function CsExecutiveSummaryView({
   const stakeholders = arr<string>(strategy.stakeholders);
   const forward = (content.lookingForward as JsonObj) || {};
   const driversBanner = (content.driversBanner as JsonObj) || {};
+  const { ref: driversBannerRef, visible: isDriversBannerVisible } = useCsReveal(0.06);
+  const { ref: themesRef, visible: isThemesVisible } = useCsReveal(0.06);
+  const { ref: strategiesRef, visible: isStrategiesVisible } = useCsReveal(0.06);
+  const { ref: forwardRef, visible: isForwardVisible } = useCsReveal(0.06);
 
   return (
     <div className="flex flex-col gap-6">
@@ -1094,7 +1257,7 @@ function CsExecutiveSummaryView({
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Hero & Flow Graphics">
           <section className="flex min-h-[214px] flex-col justify-between gap-6 rounded-2xl border border-[#E9EAEB] bg-white p-6 lg:flex-row lg:items-center">
-            <div className="max-w-[800px]">
+            <div className="max-w-[800px] animate-slide-up">
               <h1 className="text-[32px] font-bold leading-[1.25] text-[#424996] sm:text-[40px] sm:leading-[54px]">
                 {str(content.title, "Executive Summary")}
               </h1>
@@ -1107,7 +1270,10 @@ function CsExecutiveSummaryView({
                 {flowIcons.map((asset, i) => (
                   <React.Fragment key={i}>
                     {i > 0 && (
-                      <span className="flex w-[30px] shrink-0 flex-col gap-[3px]">
+                      <span
+                        className="animate-flow-separator flex w-[30px] shrink-0 flex-col gap-[3px] motion-reduce:animate-none motion-reduce:opacity-100"
+                        style={{ animationDelay: `${i * 0.5 - 0.15}s` }}
+                      >
                         <span className="h-[2px] bg-[#8AC900]" />
                         <span className="h-[2px] bg-[#8AC900]" />
                       </span>
@@ -1115,7 +1281,8 @@ function CsExecutiveSummaryView({
                     <img
                       src={resolveCmsAssetUrl(asset)}
                       alt=""
-                      className="size-[110px] shrink-0 object-contain"
+                      style={{ animationDelay: `${i * 0.5 + 0.1}s` }}
+                      className="size-[110px] shrink-0 object-contain animate-flow-item motion-reduce:animate-none motion-reduce:opacity-100"
                     />
                   </React.Fragment>
                 ))}
@@ -1130,14 +1297,21 @@ function CsExecutiveSummaryView({
 
       {!hidden.includes("drivers_banner") && (
         <EditableBlock sectionId="drivers_banner" label="Drivers of Change Banner">
-          <section className="rounded-[14px] border border-[#E9EAEB] bg-white p-6 hover:border-[#B8C9A0] hover:shadow-md transition-all">
+          <section
+            ref={driversBannerRef}
+            className={`rounded-[14px] border border-[#E9EAEB] bg-white p-6 hover:border-[#B8C9A0] hover:shadow-md transition-all ${
+              isDriversBannerVisible
+                ? "animate-card-entrance"
+                : "opacity-0 translate-y-6"
+            }`}
+          >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <img
                 src={resolveCmsAssetUrl(
                   str(driversBanner.icon, "/images/reports/introduction/Drivers.svg")
                 )}
                 alt=""
-                className="size-16 shrink-0 object-contain"
+                className="size-16 shrink-0 object-contain animate-zoom-in motion-reduce:animate-none"
               />
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold leading-7 text-[#252D02]">
@@ -1151,10 +1325,10 @@ function CsExecutiveSummaryView({
                 data-report-action="primary"
                 type="button"
                 onClick={() => onNavigate("drivers_of_change")}
-                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] cursor-pointer"
+                className="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
               >
                 <span>{str(driversBanner.buttonLabel, "Present Drivers of Change")}</span>
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
             </div>
           </section>
@@ -1166,13 +1340,18 @@ function CsExecutiveSummaryView({
 
       {!hidden.includes("themes") && (
         <EditableBlock sectionId="themes" label="Theme & Three Insights">
-          <section className="overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white">
+          <section
+            ref={themesRef}
+            className={`overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white ${
+              isThemesVisible ? "animate-card-entrance" : "opacity-0 translate-y-6"
+            }`}
+          >
             <div className="p-6">
               <div className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-x-4 gap-y-4 border-b border-[#E9EAEB] pb-6 sm:grid-cols-[64px_minmax(0,1fr)_auto]">
                 <img
                   src="/images/reports/introduction/Insights.svg"
                   alt=""
-                  className="size-12 sm:size-16 object-contain"
+                  className="size-12 sm:size-16 object-contain animate-zoom-in motion-reduce:animate-none"
                 />
                 <h2 className="min-w-0 text-xl font-bold leading-7 text-[#252D02]">
                   {str(content.insightsSectionTitle, "One Theme, Three Insights")}
@@ -1182,10 +1361,10 @@ function CsExecutiveSummaryView({
                     data-report-action="primary"
                     type="button"
                     onClick={() => onNavigate("workforce_insights")}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] cursor-pointer"
+                    className="group inline-flex min-h-10 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
                   >
                     <span>Present Workforce Insights</span>
-                    <ArrowRight className="size-3.5" />
+                    <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
                   </button>
                 </div>
               </div>
@@ -1269,12 +1448,17 @@ function CsExecutiveSummaryView({
 
       {!hidden.includes("strategies") && (
         <EditableBlock sectionId="strategies" label="Proposed Workforce Strategy">
-          <section className="overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white">
+          <section
+            ref={strategiesRef}
+            className={`overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white ${
+              isStrategiesVisible ? "animate-card-entrance" : "opacity-0 translate-y-6"
+            }`}
+          >
             <div className="p-6 flex flex-col gap-4 sm:flex-row sm:items-center">
               <img
                 src="/images/reports/introduction/Strategies.svg"
                 alt=""
-                className="size-16 shrink-0 object-contain"
+                className="size-16 shrink-0 object-contain animate-zoom-in motion-reduce:animate-none"
               />
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold leading-7 text-[#252D02]">
@@ -1290,10 +1474,10 @@ function CsExecutiveSummaryView({
                 data-report-action="primary"
                 type="button"
                 onClick={() => onNavigate("workforce_strategies")}
-                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] cursor-pointer"
+                className="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
               >
                 <span>Present {data.report.year} Strategy</span>
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
             </div>
             <div className="px-6 pb-6">
@@ -1395,14 +1579,19 @@ function CsExecutiveSummaryView({
 
       {!hidden.includes("looking_forward") && (
         <EditableBlock sectionId="looking_forward" label="Looking Forward Summary">
-          <section className="rounded-[14px] border border-[#E9EAEB] bg-white p-6">
+          <section
+            ref={forwardRef}
+            className={`rounded-[14px] border border-[#E9EAEB] bg-white p-6 ${
+              isForwardVisible ? "animate-card-entrance" : "opacity-0 translate-y-6"
+            }`}
+          >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <img
                 src={resolveCmsAssetUrl(
                   str(forward.icon, "/images/reports/executive-summary/flow-4-forward.png")
                 )}
                 alt=""
-                className="size-16 shrink-0 object-contain"
+                className="size-16 shrink-0 object-contain animate-zoom-in motion-reduce:animate-none"
               />
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold leading-7 text-[#252D02]">
@@ -1416,10 +1605,10 @@ function CsExecutiveSummaryView({
                 data-report-action="primary"
                 type="button"
                 onClick={() => onNavigate("looking_forward")}
-                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] cursor-pointer"
+                className="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#8AC900] hover:bg-[#78AF00] px-5 text-xs font-bold text-[#252D02] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
               >
                 <span>{str(forward.buttonLabel, `View ${data.report.year + 1} and Beyond`)}</span>
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
             </div>
           </section>
@@ -1447,6 +1636,7 @@ function CsIndustryOverviewView({
   const hidden = getHiddenSections(content);
   const stats = arr<JsonObj>(content.stats);
   const stories = arr<JsonObj>(content.stories);
+  const { ref: storiesRef, visible: isStoriesVisible } = useCsReveal(0.08);
 
   return (
     <div className="flex flex-col gap-6">
@@ -1457,10 +1647,10 @@ function CsIndustryOverviewView({
           <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6">
             <div className="flex flex-col gap-6 lg:min-h-[220px] lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1">
-                <h1 className="text-[32px] font-bold leading-[1.25] text-[#424996] sm:text-[40px] sm:leading-[54px]">
+                <h1 className="animate-slide-up text-[32px] font-bold leading-[1.25] text-[#424996] sm:text-[40px] sm:leading-[54px]">
                   {str(content.title, "Correctional Services Industry-Sector Overview")}
                 </h1>
-                <p className="mt-4 max-w-[860px] text-sm leading-6 text-[#535862]">
+                <p className="animate-slide-up-delay mt-4 max-w-[860px] text-sm leading-6 text-[#535862]">
                   <LgRichInline text={str(content.intro)} />
                 </p>
               </div>
@@ -1468,7 +1658,7 @@ function CsIndustryOverviewView({
                 <img
                   src={resolveCmsAssetUrl(str(content.heroImage))}
                   alt="Correctional Services officer"
-                  className="size-40 shrink-0 self-center object-contain lg:mr-16"
+                  className="size-40 shrink-0 self-center object-contain lg:mr-16 animate-zoom-in"
                 />
               )}
             </div>
@@ -1477,7 +1667,8 @@ function CsIndustryOverviewView({
                 {stats.map((st, i) => (
                   <article
                     key={i}
-                    className="flex min-h-[152px] items-start gap-3 rounded-2xl border border-[#E9EAEB] bg-white p-5 transition-all hover:border-[#A3A6D7] hover:shadow-sm"
+                    style={{ animationDelay: `${i * 0.1}s` }}
+                    className="animate-card-entrance flex min-h-[152px] items-start gap-3 rounded-2xl border border-[#E9EAEB] bg-white p-5 transition-all duration-300 hover:border-[#A3A6D7] hover:shadow-sm"
                   >
                     <span className="flex size-15 shrink-0 items-center justify-center rounded-full bg-[#F0F0F7] text-[#424996]">
                       <CsLucideIcon name={str(st.icon)} className="size-8" />
@@ -1513,7 +1704,7 @@ function CsIndustryOverviewView({
 
       {!hidden.includes("stories") && (
         <EditableBlock sectionId="stories" label="Trend Data Story Cards">
-          <div className="space-y-6">
+          <div ref={storiesRef} className="space-y-6">
             {str(content.leadNote) && (
               <p className="mx-2 sm:mx-[25px] max-w-[800px] text-sm leading-6 text-[#535862]">
                 <LgRichInline text={str(content.leadNote)} />
@@ -1523,7 +1714,16 @@ function CsIndustryOverviewView({
               {stories.map((story, idx) => (
                 <article
                   key={idx}
-                  className="flex min-h-[400px] flex-col rounded-2xl border border-[#E9EAEB] bg-white p-6 hover:shadow-sm"
+                  style={
+                    isStoriesVisible
+                      ? { animationDelay: `${idx * 0.12}s` }
+                      : undefined
+                  }
+                  className={`flex min-h-[400px] flex-col rounded-2xl border border-[#E9EAEB] bg-white p-6 transition-all duration-300 hover:shadow-sm ${
+                    isStoriesVisible
+                      ? "animate-card-entrance"
+                      : "opacity-0 translate-y-6"
+                  }`}
                 >
                   <p className="text-xs font-bold uppercase leading-5 text-[#424996]">
                     {str(story.eyebrow, `Trend ${idx + 1}`)}
@@ -1590,7 +1790,7 @@ function CsDataStoryView({
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Data Story Header">
-          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6">
+          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6 animate-slide-up">
             {str(content.eyebrow) && (
               <p className="text-xs font-bold uppercase leading-6 text-[#598303]">
                 {str(content.eyebrow)}
@@ -1608,16 +1808,15 @@ function CsDataStoryView({
 
       {!hidden.includes("charts") && charts.length > 0 && (
         <EditableBlock sectionId="charts" label="Data Story Charts">
-          <section className="space-y-6 rounded-2xl bg-white px-4 py-8 sm:px-6 lg:px-8">
-            <div className={wideFrame ? "max-w-[1120px] space-y-6" : "space-y-6"}>
+          <section className="space-y-6 rounded-2xl border border-[#E9EAEB] bg-white px-4 py-8 sm:px-6 lg:px-8">
+            <div className="space-y-6">
               {charts.map((ch, i) => {
                 const kind = str(ch.kind, "grouped_bar");
                 return (
                   <figure
                     key={i}
-                    className={`w-full overflow-hidden rounded-xl border border-[#E9EAEB] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${
-                      wideFrame ? "" : "max-w-[800px]"
-                    }`}
+                    style={{ animationDelay: `${i * 0.1}s` }}
+                    className="w-full overflow-hidden rounded-xl border border-[#E9EAEB] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] animate-card-entrance"
                   >
                     {!wideFrame && <div className="h-3 bg-[#9DA8D0]" />}
                     <div className="px-5 py-6 sm:px-[29px]">
@@ -1737,7 +1936,7 @@ function CsIndustryProfilePresentationView({
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Presentation Header">
-          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6">
+          <section className="rounded-2xl border border-[#E9EAEB] bg-white p-6 animate-slide-up">
             <span className="inline-flex rounded-full bg-[#424996] px-3 py-1 text-[10px] font-bold text-white">
               {str(content.eyebrow, "Correctional Services · Industry Overview")}
             </span>
@@ -1816,7 +2015,8 @@ function CsIndustryProfilePresentationView({
             </div>
 
             <div
-              className={`min-w-0 rounded-lg border border-[#E9EAEB] px-5 pb-6 sm:px-7 ${
+              key={active}
+              className={`min-w-0 rounded-lg border border-[#E9EAEB] px-5 pb-6 sm:px-7 animate-content-switch ${
                 str(safeTab.kind) === "facilities_map" ? "bg-[#E9ECEE]" : "bg-white"
               }`}
             >
@@ -1935,6 +2135,7 @@ function CsWorkforceInsightsIntroView({
 }) {
   const hidden = getHiddenSections(content);
   const groups = arr<JsonObj>(content.cardGroups);
+  const { ref: groupsRef, visible: isGroupsVisible } = useCsReveal(0.06);
 
   return (
     <div className="space-y-6">
@@ -1943,10 +2144,10 @@ function CsWorkforceInsightsIntroView({
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Community Corrections Intro Hero">
           <section className="grid items-center gap-6 rounded-lg border border-[#E9EAEB] bg-white px-6 py-7 lg:grid-cols-[minmax(0,1fr)_389px] lg:px-8">
-            <h1 className="min-w-0 text-[30px] font-semibold leading-[1.15] text-[#424996] sm:text-[40px] lg:col-span-2">
+            <h1 className="animate-slide-up min-w-0 text-[30px] font-semibold leading-[1.15] text-[#424996] sm:text-[40px] lg:col-span-2">
               {str(content.title, "Community Corrections Introduction")}
             </h1>
-            <div className="max-w-[850px] space-y-4 text-sm leading-6 text-[#252D02]">
+            <div className="animate-slide-up-delay max-w-[850px] space-y-4 text-sm leading-6 text-[#252D02]">
               {arr<string>(content.paragraphs).map((p, i) => (
                 <p key={i}>
                   <LgRichInline text={p} />
@@ -1957,7 +2158,7 @@ function CsWorkforceInsightsIntroView({
               <img
                 src={resolveCmsAssetUrl(str(content.heroImage))}
                 alt=""
-                className="mx-auto h-auto w-full max-w-[389px]"
+                className="mx-auto h-auto w-full max-w-[389px] animate-zoom-in"
               />
             )}
           </section>
@@ -1969,7 +2170,7 @@ function CsWorkforceInsightsIntroView({
 
       {!hidden.includes("groups") && (
         <EditableBlock sectionId="groups" label="Challenges & Projects">
-          <div className="space-y-6">
+          <div ref={groupsRef} className="space-y-6">
             {groups.map((grp, gi) => (
               <section key={gi} className="space-y-5">
                 <div className="px-2 lg:px-8">
@@ -1986,7 +2187,16 @@ function CsWorkforceInsightsIntroView({
                   {arr<JsonObj>(grp.cards).map((c, ci) => (
                     <article
                       key={ci}
+                      style={
+                        isGroupsVisible
+                          ? { animationDelay: `${(gi * 2 + ci) * 0.1}s` }
+                          : undefined
+                      }
                       className={`rounded-lg border border-[#E9EAEB] border-t-[8px] bg-white px-6 py-5 lg:px-8 hover:-translate-y-1 hover:shadow-md transition-all ${
+                        isGroupsVisible
+                          ? "animate-card-entrance"
+                          : "opacity-0 translate-y-6"
+                      } ${
                         ci % 2 === 0 ? "border-t-[#9DA8D0]" : "border-t-[#424996]"
                       }`}
                     >
@@ -2045,6 +2255,8 @@ function CsWorkforceInsightsOverviewView({
   const hidden = getHiddenSections(content);
   const insights = arr<JsonObj>(content.insights);
   const challenges = arr<string>(content.challengesBullets);
+  const { ref: themesRef, visible: isThemesVisible } = useCsReveal(0.06);
+  const { ref: challengesRef, visible: isChallengesVisible } = useCsReveal(0.06);
 
   return (
     <div className="space-y-6">
@@ -2054,15 +2266,15 @@ function CsWorkforceInsightsOverviewView({
         <EditableBlock sectionId="hero" label="Workforce Insights Hero">
           <section className="grid items-center gap-8 rounded-lg border border-[#E9EAEB] bg-white px-6 py-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:px-8">
             <div className="max-w-[850px]">
-              <h1 className="text-[32px] font-semibold leading-tight text-[#424996] sm:text-[40px]">
+              <h1 className="animate-slide-up text-[32px] font-semibold leading-tight text-[#424996] sm:text-[40px]">
                 {str(content.title, "Workforce Insights")}
               </h1>
-              <p className="mt-4 text-sm leading-6">
+              <p className="animate-slide-up-delay mt-4 text-sm leading-6">
                 <LgRichInline text={str(content.intro)} />
               </p>
             </div>
             {str(content.heroImage) && (
-              <div className="mx-auto w-full max-w-[480px]">
+              <div className="mx-auto w-full max-w-[480px] animate-zoom-in">
                 <img
                   src={resolveCmsAssetUrl(str(content.heroImage))}
                   alt=""
@@ -2079,7 +2291,12 @@ function CsWorkforceInsightsOverviewView({
 
       {!hidden.includes("themes") && (
         <EditableBlock sectionId="themes" label="Theme & Insight Cards">
-          <section className="rounded-lg border border-[#E9EAEB] border-t-[8px] border-t-[#9DA8D0] bg-white px-5 py-6 sm:px-7">
+          <section
+            ref={themesRef}
+            className={`rounded-lg border border-[#E9EAEB] border-t-[8px] border-t-[#9DA8D0] bg-white px-5 py-6 sm:px-7 ${
+              isThemesVisible ? "animate-card-entrance" : "opacity-0 translate-y-6"
+            }`}
+          >
             <p className="text-xs font-medium uppercase text-[#424996]">
               {str(content.themeEyebrow, "Theme 1 · 3 insights")}
             </p>
@@ -2094,6 +2311,11 @@ function CsWorkforceInsightsOverviewView({
                 <button
                   key={i}
                   type="button"
+                  style={
+                    isThemesVisible
+                      ? { animationDelay: `${i * 0.1 + 0.08}s` }
+                      : undefined
+                  }
                   onClick={() =>
                     onNavigate(
                       str(
@@ -2106,7 +2328,9 @@ function CsWorkforceInsightsOverviewView({
                       )
                     )
                   }
-                  className="group grid min-h-[112px] w-full grid-cols-[34px_minmax(0,1fr)_36px] items-center gap-3 rounded-lg border border-[#B4B9D3] border-l-[7px] border-l-[#424996] bg-[#F0F1F9] px-3 py-4 text-left hover:bg-[#E9EBF7] hover:shadow-sm sm:grid-cols-[50px_minmax(0,1fr)_40px] sm:px-5 cursor-pointer"
+                  className={`group grid min-h-[112px] w-full grid-cols-[34px_minmax(0,1fr)_36px] items-center gap-3 rounded-lg border border-[#B4B9D3] border-l-[7px] border-l-[#424996] bg-[#F0F1F9] px-3 py-4 text-left hover:bg-[#E9EBF7] hover:shadow-sm sm:grid-cols-[50px_minmax(0,1fr)_40px] sm:px-5 cursor-pointer transition-all ${
+                    isThemesVisible ? "animate-card-entrance" : "opacity-0 translate-y-4"
+                  }`}
                 >
                   <span className="text-4xl font-light leading-none text-[#D4D8E9] sm:text-5xl">
                     {i + 1}
@@ -2134,7 +2358,14 @@ function CsWorkforceInsightsOverviewView({
 
       {!hidden.includes("challenges") && challenges.length > 0 && (
         <EditableBlock sectionId="challenges" label="Training Package Challenges">
-          <section className="rounded-lg border border-[#E9EAEB] bg-white px-6 py-5">
+          <section
+            ref={challengesRef}
+            className={`rounded-lg border border-[#E9EAEB] bg-white px-6 py-5 ${
+              isChallengesVisible
+                ? "animate-card-entrance"
+                : "opacity-0 translate-y-6"
+            }`}
+          >
             <h2 className="text-xl font-semibold">
               {str(
                 content.challengesHeading,
@@ -2207,6 +2438,7 @@ function CsInsightDetailView({
   const hidden = getHiddenSections(content);
   const insightNum = (num(content.insightNumber, 1) as 1 | 2 | 3) || 1;
   const bands = arr<JsonObj>(content.bands);
+  const { ref: bandsRef, visible: isBandsVisible } = useCsReveal(0.06);
 
   return (
     <div className="space-y-6">
@@ -2214,12 +2446,12 @@ function CsInsightDetailView({
 
       {!hidden.includes("header") && (
         <EditableBlock sectionId="header" label="Insight Hero Banner">
-          <section className="rounded-[14px] border border-[#E9EAEB] bg-white p-5 sm:p-6">
+          <section className="rounded-[14px] border border-[#E9EAEB] bg-white p-5 sm:p-6 animate-card-entrance">
             <div
               data-report-surface="neutral"
-              className="flex min-h-[270px] flex-col gap-6 rounded-[14px] border-l-[12px] border-[#424996] bg-[#E8E9EF] px-6 py-6 sm:px-8 lg:flex-row lg:items-center lg:justify-between"
+              className="flex min-h-[270px] flex-col gap-6 rounded-[14px] border-l-[12px] border-[#424996] bg-[#E8E9EF] px-6 py-6 sm:px-8 lg:flex-row lg:items-center lg:justify-between transition-colors duration-300 hover:bg-[#E3E5EF]"
             >
-              <div className="flex min-w-0 gap-5">
+              <div className="flex min-w-0 gap-5 animate-slide-up">
                 <span className="shrink-0 text-5xl font-light leading-none text-[#C8CCDF]">
                   {insightNum}
                 </span>
@@ -2251,14 +2483,21 @@ function CsInsightDetailView({
 
       {!hidden.includes("bands") && bands.length > 0 && (
         <EditableBlock sectionId="bands" label="Insight Content Bands">
-          <div className="space-y-6">
+          <div ref={bandsRef} className="space-y-6">
             {bands.map((band, bi) => {
               const kind = str(band.kind, "full_card");
+              const bandRevealClass = isBandsVisible
+                ? "animate-card-entrance"
+                : "opacity-0 translate-y-6";
+              const bandDelay = isBandsVisible
+                ? { animationDelay: `${bi * 0.08}s` }
+                : undefined;
               if (kind === "role_overview") {
                 return (
                   <section
                     key={bi}
-                    className="grid items-center gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 lg:grid-cols-[minmax(0,1fr)_252px]"
+                    style={bandDelay}
+                    className={`grid items-center gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 lg:grid-cols-[minmax(0,1fr)_252px] ${bandRevealClass}`}
                   >
                     <div>
                       <h2 className="text-2xl font-semibold">
@@ -2281,7 +2520,11 @@ function CsInsightDetailView({
 
               if (kind === "card_with_callout") {
                 return (
-                  <div key={bi} className="grid gap-6 lg:grid-cols-2">
+                  <div
+                    key={bi}
+                    style={bandDelay}
+                    className={`grid gap-6 lg:grid-cols-2 ${bandRevealClass}`}
+                  >
                     <section className="rounded-[14px] border border-[#E9EAEB] bg-white p-6">
                       <h2 className="text-2xl font-semibold leading-8 text-[#424996]">
                         {str(band.heading)}
@@ -2295,10 +2538,9 @@ function CsInsightDetailView({
                       </div>
                       {str(band.ctaLabel) && str(band.ctaTarget) && (
                         <button
-                          data-report-action="primary"
                           type="button"
                           onClick={() => onNavigate(str(band.ctaTarget))}
-                          className="mt-4 inline-flex items-center rounded-full bg-[#424996] hover:bg-[#343A7A] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+                          className="mt-4 inline-flex items-center rounded-full bg-[#424996] hover:bg-[#343A7A] px-5 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
                         >
                           {str(band.ctaLabel)}
                         </button>
@@ -2445,7 +2687,7 @@ function CsWorkforceStrategiesView({
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Strategies Hero Header">
-          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white px-6 py-6 lg:min-h-[236px] lg:flex-row lg:items-center lg:justify-between">
+          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white px-6 py-6 animate-slide-up lg:min-h-[236px] lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[850px]">
               <span className="inline-flex rounded-full bg-[#424996] px-3 py-1 text-xs font-semibold text-white">
                 {str(content.eyebrow, "Workforce Strategies")}
@@ -2464,7 +2706,7 @@ function CsWorkforceStrategiesView({
               <img
                 src={resolveCmsAssetUrl(str(content.heroImage))}
                 alt=""
-                className="h-auto w-full max-w-[480px] shrink-0"
+                className="h-auto w-full max-w-[480px] shrink-0 animate-zoom-in transition-transform duration-300 hover:scale-[1.02]"
               />
             )}
           </section>
@@ -2480,7 +2722,8 @@ function CsWorkforceStrategiesView({
             {strategies.map((st, idx) => (
               <section
                 key={idx}
-                className="overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white"
+                style={{ animationDelay: `${idx * 0.1}s` }}
+                className="overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white animate-card-entrance"
               >
                 <div className="h-[10px] bg-[#424996]" />
                 <div className="p-6">
@@ -2593,7 +2836,7 @@ function CsStrategyUpdateHubView({
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Update Hub Hero">
-          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 lg:min-h-[208px] lg:flex-row lg:items-center lg:justify-between">
+          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 animate-slide-up lg:min-h-[208px] lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[850px]">
               <span className="inline-flex rounded-full bg-[#424996] px-3 py-1 text-xs font-semibold text-white">
                 {str(content.eyebrow)}
@@ -2611,7 +2854,7 @@ function CsStrategyUpdateHubView({
               <img
                 src={resolveCmsAssetUrl(str(content.heroImage))}
                 alt=""
-                className="h-auto w-full max-w-[480px] shrink-0"
+                className="h-auto w-full max-w-[480px] shrink-0 animate-zoom-in"
               />
             )}
           </section>
@@ -2627,7 +2870,8 @@ function CsStrategyUpdateHubView({
             {challenges.map((ch, i) => (
               <article
                 key={i}
-                className="overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white"
+                style={{ animationDelay: `${i * 0.1}s` }}
+                className="overflow-hidden rounded-[14px] border border-[#E9EAEB] bg-white animate-card-entrance"
               >
                 <div
                   className="h-[11px]"
@@ -2777,7 +3021,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Project Hero">
-          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 lg:min-h-[232px] lg:flex-row lg:items-start lg:justify-between">
+          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 animate-slide-up lg:min-h-[232px] lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-[820px]">
               <span className="inline-flex rounded-full bg-[#424996] px-3 py-1 text-xs font-semibold text-white">
                 {str(content.eyebrow)}
@@ -2795,7 +3039,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
               <img
                 src={resolveCmsAssetUrl(str(content.heroImage))}
                 alt=""
-                className="h-auto w-full max-w-[480px] shrink-0 lg:mt-6"
+                className="h-auto w-full max-w-[480px] shrink-0 lg:mt-6 animate-zoom-in"
               />
             )}
           </section>
@@ -2816,7 +3060,8 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
                 <li
                   data-report-surface="neutral"
                   key={i}
-                  className="flex min-h-[180px] gap-4 rounded-[14px] border border-[#E2E6F1] bg-[#E9EDF6] p-6 text-[#424996]"
+                  style={{ animationDelay: `${i * 0.08}s` }}
+                  className="flex min-h-[180px] gap-4 rounded-[14px] border border-[#E2E6F1] bg-[#E9EDF6] p-6 text-[#424996] animate-card-entrance"
                 >
                   <span className="text-[40px] font-semibold leading-none text-[#D5D9E5]">
                     {i + 1}
@@ -2950,7 +3195,8 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
               {recommendations.map((rec, i) => (
                 <article
                   key={i}
-                  className="min-h-[340px] rounded-[14px] border border-[#E9EAEB] bg-white p-6 text-sm leading-6 text-[#535862]"
+                  style={{ animationDelay: `${i * 0.08}s` }}
+                  className="min-h-[340px] rounded-[14px] border border-[#E9EAEB] bg-white p-6 text-sm leading-6 text-[#535862] animate-card-entrance"
                 >
                   {str(rec.icon) && (
                     <img
@@ -3057,7 +3303,7 @@ function CsExistingStrategiesView({
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Existing Strategies Hero">
-          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 lg:min-h-[208px] lg:flex-row lg:items-center lg:justify-between">
+          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 animate-slide-up lg:min-h-[208px] lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[820px]">
               <span className="inline-flex rounded-full bg-[#EDEDF5] px-3 py-1 text-xs font-semibold text-[#424996]">
                 {str(content.eyebrow, "Workforce Strategies")}
@@ -3073,7 +3319,7 @@ function CsExistingStrategiesView({
               <img
                 src={resolveCmsAssetUrl(str(content.heroImage))}
                 alt=""
-                className="h-auto w-full max-w-[460px] shrink-0"
+                className="h-auto w-full max-w-[460px] shrink-0 animate-zoom-in"
               />
             )}
           </section>
@@ -3138,7 +3384,10 @@ function CsExistingStrategiesView({
               })}
             </div>
 
-            <div className="rounded-[14px] bg-[#E8E8E8] p-5 sm:p-6 space-y-5">
+            <div
+              key={selected}
+              className="rounded-[14px] bg-[#E8E8E8] p-5 sm:p-6 space-y-5 animate-content-switch"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="rounded-full bg-[#424996] px-3 py-1 text-xs font-bold text-white">
                   {str(current.number)} · {str(current.jurisdiction)}
@@ -3238,7 +3487,7 @@ function CsFederalInitiativesView({
 
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Federal Initiatives Hero">
-          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 lg:min-h-[208px] lg:flex-row lg:items-center lg:justify-between">
+          <section className="flex flex-col gap-6 rounded-[14px] border border-[#E9EAEB] bg-white p-6 animate-slide-up lg:min-h-[208px] lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[820px]">
               <span className="inline-flex rounded-full bg-[#424996] px-3 py-1 text-xs font-semibold text-white">
                 {str(content.eyebrow, "Workforce Strategies")}
@@ -3254,7 +3503,7 @@ function CsFederalInitiativesView({
               <img
                 src={resolveCmsAssetUrl(str(content.heroImage))}
                 alt=""
-                className="h-auto w-full max-w-[460px] shrink-0"
+                className="h-auto w-full max-w-[460px] shrink-0 animate-zoom-in"
               />
             )}
           </section>
@@ -3318,7 +3567,10 @@ function CsFederalInitiativesView({
               })}
             </div>
 
-            <div className="rounded-[14px] bg-[#E6E9DF] p-5 sm:p-6 space-y-5">
+            <div
+              key={selected}
+              className="rounded-[14px] bg-[#E6E9DF] p-5 sm:p-6 space-y-5 animate-content-switch"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="rounded-full bg-[#598303] px-3 py-1 text-xs font-bold text-white">
                   {str(current.number)} · {str(current.owner)}
@@ -3432,7 +3684,7 @@ function CsLookingForwardView({
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Looking Forward Hero">
           <section className="grid min-h-[285px] items-center gap-8 rounded-md border border-[#ECECE5] bg-white px-6 py-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.7fr)] lg:px-8">
-            <div>
+            <div className="animate-slide-up">
               <p className="text-xs font-medium uppercase text-[#54710F]">
                 {str(content.eyebrow, "Looking Forward")}
               </p>
@@ -3448,7 +3700,7 @@ function CsLookingForwardView({
                 str(content.heroImage, "/images/hero-graphic-looking-forward.png")
               )}
               alt=""
-              className="mx-auto h-auto w-full max-w-[512px]"
+              className="mx-auto h-auto w-full max-w-[512px] animate-zoom-in transition-transform duration-300 hover:scale-[1.03]"
             />
           </section>
         </EditableBlock>
@@ -3461,17 +3713,18 @@ function CsLookingForwardView({
         <EditableBlock sectionId="cards" label="Broader & Emerging Priorities">
           <div className="space-y-6">
             {str(content.broaderIntro) && (
-              <p className="text-sm leading-6">{str(content.broaderIntro)}</p>
+              <p className="animate-slide-up text-sm leading-6">{str(content.broaderIntro)}</p>
             )}
             <section className="grid gap-6 md:grid-cols-2">
               {broader.map((b, i) => (
                 <article
                   key={i}
-                  className="group min-h-[208px] overflow-hidden rounded-md border border-[#ECECE5] bg-white hover:-translate-y-1 hover:border-[#90AF57] hover:shadow-md transition-all"
+                  style={{ animationDelay: `${0.12 + i * 0.12}s` }}
+                  className="group min-h-[208px] overflow-hidden rounded-md border border-[#ECECE5] bg-white animate-card-entrance hover:-translate-y-1 hover:border-[#90AF57] hover:shadow-md transition-all"
                 >
                   <div className="h-2 bg-[#006C30]" />
                   <div className="p-6">
-                    <span className="grid size-14 place-items-center rounded-full bg-[#E9EDDF] text-[#006C30]">
+                    <span className="grid size-14 place-items-center rounded-full bg-[#E9EDDF] text-[#006C30] transition-transform duration-300 group-hover:scale-110">
                       <CsLucideIcon name={str(b.icon, "users-round")} className="size-7" />
                     </span>
                     <p className="mt-5 text-xs font-medium text-[#54710F]">
@@ -3486,19 +3739,20 @@ function CsLookingForwardView({
             </section>
 
             {str(content.emergingIntro) && (
-              <p className="text-sm leading-6">{str(content.emergingIntro)}</p>
+              <p className="animate-slide-up text-sm leading-6">{str(content.emergingIntro)}</p>
             )}
             <section className="grid gap-6 md:grid-cols-2">
               {emerging.map((em, i) => (
                 <article
                   key={i}
-                  className="group min-h-[208px] overflow-hidden rounded-md border border-[#ECECE5] bg-white hover:-translate-y-1 hover:border-[#9DA7D0] hover:shadow-md transition-all"
+                  style={{ animationDelay: `${0.36 + i * 0.12}s` }}
+                  className="group min-h-[208px] overflow-hidden rounded-md border border-[#ECECE5] bg-white animate-card-entrance hover:-translate-y-1 hover:border-[#9DA7D0] hover:shadow-md transition-all"
                 >
                   <div
                     className={`h-2 ${i === 0 ? "bg-[#9DA7D0]" : "bg-[#424996]"}`}
                   />
                   <div className="p-6">
-                    <span className="grid size-14 place-items-center rounded-full bg-[#ECEEF8] text-[#424996]">
+                    <span className="grid size-14 place-items-center rounded-full bg-[#ECEEF8] text-[#424996] transition-transform duration-300 group-hover:scale-110">
                       <CsLucideIcon name={str(em.icon, "map-pin")} className="size-7" />
                     </span>
                     <p className="mt-5 text-xs font-medium text-[#424996]">
@@ -3583,7 +3837,7 @@ function CsDownloadsView({
       {!hidden.includes("hero") && (
         <EditableBlock sectionId="hero" label="Downloads Hero Header">
           <section className="relative flex min-h-[194px] items-center overflow-hidden rounded-md border border-[#ECECE5] bg-white px-6 py-8 sm:px-8">
-            <div className="relative z-10 max-w-[1050px]">
+            <div className="relative z-10 max-w-[1050px] animate-slide-up">
               <p className="text-xs font-medium text-[#54710F]">
                 {str(content.eyebrow, "Download PDF")}
               </p>
@@ -3594,7 +3848,7 @@ function CsDownloadsView({
                 )}
               </h1>
             </div>
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-[36%]">
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-[36%] animate-zoom-in">
               <img
                 src="/images/hero-graphic-downloads.png"
                 alt=""
@@ -3613,7 +3867,8 @@ function CsDownloadsView({
           <EditableBlock sectionId="full_report" label="Full Report PDF Card">
             <article
               data-report-surface="neutral"
-              className="group flex min-h-[310px] h-full flex-col rounded-md bg-[#424996] p-6 text-white sm:p-8"
+              style={{ animationDelay: "0.12s" }}
+              className="group flex min-h-[310px] h-full flex-col rounded-md bg-[#424996] p-6 text-white animate-card-entrance transition-all duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-8"
             >
               <p className="text-xs font-medium">
                 {str(full.heading, "FULL REPORT")}
@@ -3621,21 +3876,20 @@ function CsDownloadsView({
               <img
                 src="/images/downloads-full-report-icon.png"
                 alt=""
-                className="mt-6 size-[100px] [filter:hue-rotate(90deg)]"
+                className="mt-6 size-[100px] [filter:hue-rotate(90deg)] transition-transform duration-300 group-hover:scale-110"
               />
               <h2 className="mt-5 text-xl font-semibold leading-7">
                 {str(full.title, data.report.title)}
               </h2>
               <div className="mt-auto pt-6">
                 <a
-                  data-report-action="primary"
                   href={pdfHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-[#424996] hover:bg-[#EFF4D6] no-underline"
+                  className="group/download inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-[#424996] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#EFF4D6] hover:shadow-md no-underline"
                 >
                   <span>{str(full.buttonLabel, `Open ${data.report.year} PDF`)}</span>
-                  <ExternalLink className="size-4" />
+                  <ExternalLink className="size-4 transition-transform duration-300 group-hover/download:-translate-y-0.5 group-hover/download:translate-x-0.5" />
                 </a>
               </div>
             </article>
@@ -3644,7 +3898,10 @@ function CsDownloadsView({
 
         {!hidden.includes("previous_reports") && (
           <EditableBlock sectionId="previous_reports" label="Previous Reports Card">
-            <article className="min-h-[310px] h-full overflow-hidden rounded-md border border-[#ECECE5] bg-white">
+            <article
+              style={{ animationDelay: "0.24s" }}
+              className="min-h-[310px] h-full overflow-hidden rounded-md border border-[#ECECE5] bg-white animate-card-entrance transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+            >
               <div className="h-2 bg-[#424996]" />
               <div className="px-6 py-6 sm:px-8">
                 <h2 className="text-xs font-medium text-[#535862]">
@@ -3653,12 +3910,12 @@ function CsDownloadsView({
                 <div className="mt-8 space-y-4">
                   {previous.map((pr, i) => (
                     <a
-                      data-report-action="primary"
                       key={i}
                       href={sanitizeHref(str(pr.url, "#"))}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex min-h-[58px] w-full items-center justify-between gap-4 rounded-full border border-[#8589B5] bg-[#F0F0F7] px-5 py-3 text-left text-xs font-semibold text-[#424996] hover:border-[#424996] hover:bg-[#E9EAF3] no-underline"
+                      style={{ animationDelay: `${0.45 + i * 0.12}s` }}
+                      className="flex min-h-[58px] w-full items-center justify-between gap-4 rounded-full border border-[#8589B5] bg-[#F0F0F7] px-5 py-3 text-left text-xs font-semibold text-[#424996] animate-content-switch transition-all duration-300 hover:border-[#424996] hover:bg-[#E9EAF3] hover:shadow-sm no-underline"
                     >
                       <span>
                         {str(pr.year)} {str(pr.title)}

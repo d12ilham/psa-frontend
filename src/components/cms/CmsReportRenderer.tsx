@@ -750,6 +750,11 @@ function CtaThemeInjector({ theme }: { theme: ResolvedThemeTokens }) {
         background-color: ${theme.cta.downloadBg};
         color: ${theme.cta.downloadText};
       }
+      [data-cms-report-root] [data-public-safety-report],
+      [data-cms-report-root] header > div,
+      [data-cms-report-root] footer > div {
+        max-width: 90rem;
+      }
     `}</style>
   );
 }
@@ -865,7 +870,7 @@ export function CmsReportLandingView({
         )}
 
         <header className="relative z-20 shrink-0 border-b border-[#E9EADC] bg-[#FAFAF0]">
-          <div className="mx-auto flex max-w-360 items-center justify-between px-6 py-4 sm:px-12">
+          <div className="mx-auto flex max-w-360 items-center justify-between px-4 sm:px-6 lg:px-8 py-4">
             <button
               type="button"
               onClick={() => router.push("/reports")}
@@ -1050,7 +1055,7 @@ export function CmsReportLandingView({
         )}
 
         <header className="w-full bg-[#FAFAF0] z-10 relative border-b border-gray200">
-          <div className="max-w-360 mx-auto px-6 sm:px-12 py-4 flex items-center justify-between">
+          <div className="max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
             <div
               onClick={() => router.push("/reports")}
               className="cursor-pointer flex items-center"
@@ -1177,20 +1182,21 @@ export function CmsReportLandingView({
 
   // Local Government & Correctional Services Landing
   const isLgLanding = sector.code === "local-government";
-  const lgHeroStyle = isLgLanding
+  const isEditableLanding = isLgLanding || isCorrectionalServices;
+  const lgHeroStyle = isEditableLanding
     ? mergeStyleProps(getSectionStyleObj(tc, "hero"))
     : {};
-  const lgIntroCardStyle = isLgLanding
+  const lgIntroCardStyle = isEditableLanding
     ? mergeStyleProps(getSectionStyleObj(tc, "intro_card"))
     : {};
-  const lgExecCardStyle = isLgLanding
+  const lgExecCardStyle = isEditableLanding
     ? mergeStyleProps(getSectionStyleObj(tc, "exec_card"))
     : {};
-  const hiddenLg = isLgLanding ? getHiddenSections(tc) : [];
-  const lgCustomSections = isLgLanding ? getCustomSections(tc) : [];
-  const lgHeroExtras = isLgLanding ? getSectionExtras(tc, "hero") : [];
-  const lgIntroExtras = isLgLanding ? getSectionExtras(tc, "intro_card") : [];
-  const lgExecExtras = isLgLanding ? getSectionExtras(tc, "exec_card") : [];
+  const hiddenLg = isEditableLanding ? getHiddenSections(tc) : [];
+  const lgCustomSections = isEditableLanding ? getCustomSections(tc) : [];
+  const lgHeroExtras = isEditableLanding ? getSectionExtras(tc, "hero") : [];
+  const lgIntroExtras = isEditableLanding ? getSectionExtras(tc, "intro_card") : [];
+  const lgExecExtras = isEditableLanding ? getSectionExtras(tc, "exec_card") : [];
   const lgNav = (pt: string) => router.push(`${basePath}/${pt}${previewSuffix}`);
   const hasTopLgSlots = lgCustomSections.some(
     (s) =>
@@ -1250,7 +1256,7 @@ export function CmsReportLandingView({
       <header
         className={`w-full bg-[#FAFAF0] z-10 relative border-b ${isCorrectionalServices ? "border-[#E9EAEB]" : "border-gray200"}`}
       >
-        <div className="max-w-360 mx-auto px-6 sm:px-12 py-4 flex items-center justify-between">
+        <div className="max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           <div
             onClick={() => router.push("/reports")}
             className="cursor-pointer flex items-center"
@@ -1290,7 +1296,7 @@ export function CmsReportLandingView({
             <LgCustomSectionSlot anchor="hero" placement="before" />
           </div>
         )}
-        {!(isLgLanding && hiddenLg.includes("hero")) && (
+        {!(isEditableLanding && hiddenLg.includes("hero")) && (
         <div
           className="max-w-5xl mx-auto text-center mb-8 sm:mb-10 space-y-6 rounded-2xl"
           style={getLgBorderStyle(lgHeroStyle, "all")}
@@ -1314,7 +1320,7 @@ export function CmsReportLandingView({
             </h1>
           </div>
           <p
-            className={`text-lg font-medium animate-slide-up-delay ${isCorrectionalServices ? "text-[#535862]" : "text-gray-600"} max-w-3xl mx-auto`}
+            className={`text-lg font-medium animate-slide-up-delay ${isCorrectionalServices ? "text-[#535862]" : "text-gray-600 max-w-3xl mx-auto"}`}
             style={getLgTextStyle(lgHeroStyle)}
           >
             {str(
@@ -1322,7 +1328,10 @@ export function CmsReportLandingView({
               "Choose how you explore the digital report; begin with the introduction for a comprehensive overview, or go straight to the executive summary for the key insights and strategies."
             )}
           </p>
-          {isLgLanding && (
+          {(isLgLanding ||
+            (isCorrectionalServices &&
+              Array.isArray(tc.heroButtons) &&
+              tc.heroButtons.length > 0)) && (
             <LgHeroActionButtons
               buttons={resolveLgHeroButtons(tc)}
               align="center"
@@ -1349,12 +1358,12 @@ export function CmsReportLandingView({
         )}
 
         {!(
-          isLgLanding &&
+          isEditableLanding &&
           hiddenLg.includes("intro_card") &&
           hiddenLg.includes("exec_card")
         ) && (
         <div className="max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-stretch">
-          {!(isLgLanding && hiddenLg.includes("intro_card")) && (
+          {!(isEditableLanding && hiddenLg.includes("intro_card")) && (
           <div
             style={{
               animationDelay: "0.15s",
@@ -1416,7 +1425,7 @@ export function CmsReportLandingView({
           </div>
           )}
 
-          {!(isLgLanding && hiddenLg.includes("exec_card")) && (
+          {!(isEditableLanding && hiddenLg.includes("exec_card")) && (
           <div
             style={{
               animationDelay: "0.30s",

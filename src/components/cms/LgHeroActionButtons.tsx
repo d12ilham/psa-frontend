@@ -161,7 +161,10 @@ export function LgHeroActionButtons({
   const blockTheme = useCmsBlockTheme();
   if (!buttons || buttons.length === 0) return null;
 
-  const isNonLg = blockTheme.sectorCode !== "local-government";
+  const usePsOrFsButtons =
+    blockTheme.sectorCode !== "local-government" &&
+    blockTheme.sectorCode !== "correctional-services";
+  const isCsSector = blockTheme.sectorCode === "correctional-services";
 
   return (
     <div
@@ -179,25 +182,32 @@ export function LgHeroActionButtons({
                 color: btn.customTextColor || "#FFFFFF",
                 borderColor: btn.customBorderColor || "transparent",
               }
-            : isNonLg
-              ? btn.variant === "primary"
+            : isCsSector
+              ? btn.variant === "dark"
                 ? {
-                    backgroundColor: blockTheme.buttonPrimaryBg,
-                    color: blockTheme.buttonPrimaryText,
+                    backgroundColor: "#046D2A",
+                    color: "#FFFFFF",
                   }
-                : btn.variant === "dark"
+                : undefined
+              : usePsOrFsButtons
+                ? btn.variant === "primary"
                   ? {
-                      backgroundColor: blockTheme.buttonDarkBg,
-                      color: blockTheme.buttonDarkText,
+                      backgroundColor: blockTheme.buttonPrimaryBg,
+                      color: blockTheme.buttonPrimaryText,
                     }
-                  : btn.variant === "outline-green"
+                  : btn.variant === "dark"
                     ? {
-                        borderColor: blockTheme.borderTint,
-                        backgroundColor: blockTheme.surfaceTint,
-                        color: blockTheme.primary,
+                        backgroundColor: blockTheme.buttonDarkBg,
+                        color: blockTheme.buttonDarkText,
                       }
-                    : undefined
-              : undefined;
+                    : btn.variant === "outline-green"
+                      ? {
+                          borderColor: blockTheme.borderTint,
+                          backgroundColor: blockTheme.surfaceTint,
+                          color: blockTheme.primary,
+                        }
+                      : undefined
+                : undefined;
         const inner = (
           <>
             <span>{btn.label || "Button"}</span>

@@ -774,6 +774,32 @@ export function CsFacilitiesMap({
   caption?: string;
 }) {
   const [selected, setSelected] = useState<string>(defaultSelected || "ACT");
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [mapVisible, setMapVisible] = useState(false);
+
+  useEffect(() => {
+    const node = mapRef.current;
+    if (!node) {
+      setMapVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setMapVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(node);
+    const fallback = window.setTimeout(() => setMapVisible(true), 250);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(fallback);
+    };
+  }, []);
+
   const current = jurisdictions.find((j) => j.code === selected);
 
   const totals = jurisdictions.reduce(
@@ -810,7 +836,7 @@ export function CsFacilitiesMap({
       <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Choose a jurisdiction">
         {jurisdictions.map((j) => (
           <button
-            data-report-action="primary"
+            data-report-action={selected === j.code ? "primary" : undefined}
             key={j.code}
             type="button"
             onClick={() => setSelected(j.code)}
@@ -825,7 +851,7 @@ export function CsFacilitiesMap({
           </button>
         ))}
         <button
-          data-report-action="primary"
+          data-report-action={selected === "ALL" ? "primary" : undefined}
           type="button"
           onClick={() => setSelected("ALL")}
           aria-pressed={selected === "ALL"}
@@ -839,12 +865,14 @@ export function CsFacilitiesMap({
         </button>
       </div>
 
-      <div className="relative mt-4 min-h-[300px] sm:min-h-[440px]">
+      <div ref={mapRef} className="relative mt-4 min-h-[300px] sm:min-h-[440px]">
         <svg
           viewBox="55 20 780 605"
           role="img"
           aria-label="Map of Australian correctional services employment by jurisdiction"
-          className="block w-full sm:w-[73%]"
+          className={`block w-full motion-reduce:opacity-100 motion-reduce:animate-none sm:w-[73%] ${
+            mapVisible ? "animate-zoom-in" : "opacity-0"
+          }`}
         >
           {Object.values(statesDict).map((state) => (
             <path
@@ -866,12 +894,20 @@ export function CsFacilitiesMap({
           ))}
           {jurisdictions
             .filter((j) => j.code !== "ACT")
-            .map((j) => {
+            .map((j, idx) => {
               const [x, y] = CS_FACILITIES_MAP_LABELS[j.code] ?? [0, 0];
               const badgeOffset = j.code === "VIC" || j.code === "TAS" ? 0 : 12;
               const center = statesDict[j.code]?.center || [x, y];
               return (
-                <g key={j.code} className="pointer-events-none">
+                <g
+                  key={j.code}
+                  className={`pointer-events-none motion-reduce:opacity-100 motion-reduce:animate-none ${
+                    mapVisible ? "animate-profile-operation-text" : "opacity-0"
+                  }`}
+                  style={
+                    mapVisible ? { animationDelay: `${0.35 + idx * 0.08}s` } : undefined
+                  }
+                >
                   {(j.code === "VIC" || j.code === "TAS") && (
                     <>
                       <circle cx={center[0]} cy={center[1]} r="3" fill="#424996" />
@@ -921,7 +957,12 @@ export function CsFacilitiesMap({
             const act = jurisdictions.find((j) => j.code === "ACT");
             const actCenter = statesDict.ACT?.center || [636, 466];
             return (
-              <g>
+              <g
+                className={`motion-reduce:opacity-100 motion-reduce:animate-none ${
+                  mapVisible ? "animate-profile-operation-text" : "opacity-0"
+                }`}
+                style={mapVisible ? { animationDelay: "0.91s" } : undefined}
+              >
                 <path
                   d={`M${actCenter.join(" ")}L670 443H728`}
                   fill="none"
@@ -1141,7 +1182,7 @@ export function CsInsightArtwork({
 }) {
   if (customImageUrl) {
     return (
-      <div className="size-[180px] shrink-0 overflow-hidden rounded-full bg-white shadow-sm xl:size-[220px] flex items-center justify-center">
+      <div className="size-[180px] shrink-0 overflow-hidden rounded-full bg-white shadow-sm xl:size-[220px] flex items-center justify-center animate-zoom-in motion-reduce:animate-none">
         <img
           src={customImageUrl}
           alt=""
@@ -1157,7 +1198,7 @@ export function CsInsightArtwork({
         ? "object-center"
         : "object-right";
   return (
-    <div className="size-[180px] shrink-0 overflow-hidden rounded-full bg-white shadow-sm xl:size-[220px]">
+    <div className="size-[180px] shrink-0 overflow-hidden rounded-full bg-white shadow-sm xl:size-[220px] animate-zoom-in motion-reduce:animate-none">
       <img
         src="/images/reports/correctional-workforce-insights-frame-436.svg"
         alt=""

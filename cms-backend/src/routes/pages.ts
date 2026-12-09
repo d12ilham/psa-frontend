@@ -86,6 +86,104 @@ router.get("/reports/:reportId/pages", requireAuth, async (req, res) => {
   res.json(pages.map(formatPage));
 });
 
+function buildCsTemplateStarterContent(
+  csTemplate: string,
+  title: string,
+  year: number
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    renderMode: "cs_static_template",
+    csTemplate,
+    title,
+  };
+  switch (csTemplate) {
+    case "insight_detail":
+      return {
+        ...base,
+        insightNumber: 1,
+        eyebrow: "Theme One · New Insight",
+        detail: "Add an insight overview sentence here.",
+        bands: [
+          {
+            kind: "full_card",
+            heading: "Key Findings",
+            paragraphs: ["Add detailed analysis and evidence here."],
+          },
+        ],
+      };
+    case "data_story":
+    case "industry_profile":
+      return {
+        ...base,
+        csTemplate: "data_story",
+        eyebrow: "Industry Profile · Data Story",
+        charts: [
+          {
+            kind: "horizontal_bar",
+            title: "Sample Workforce Distribution",
+            max: 100,
+            ticks: [0, 25, 50, 75, 100],
+            valueSuffix: "%",
+            barColor: "#424996",
+            rows: [
+              { label: "Category A", value: 65 },
+              { label: "Category B", value: 35 },
+            ],
+          },
+        ],
+      };
+    case "workforce_strategies":
+      return {
+        ...base,
+        eyebrow: "Workforce Strategies",
+        intro: "Proposed workforce strategy for Correctional Services.",
+        strategies: [
+          {
+            badge: "Strategy 1",
+            title: "New Workforce Strategy",
+            workforceInsight: "",
+            jscFunction: "",
+            objective: "",
+            approachIntro: "",
+            capabilityAreas: [],
+            deliverable: "",
+            impact: "",
+            timing: "",
+            stakeholders: [],
+          },
+        ],
+      };
+    case "strategy_project_detail":
+      return {
+        ...base,
+        eyebrow: `Update on ${year - 1} Strategies`,
+        paragraphs: ["Add project summary details here."],
+        aims: [],
+        priorities: [],
+        recommendations: [],
+      };
+    case "looking_forward":
+      return {
+        ...base,
+        eyebrow: "Looking Forward",
+        title: `${year + 1} and Beyond`,
+        intro: "Future priorities for Correctional Services.",
+        broaderPriorities: [],
+        emergingPriorities: [],
+      };
+    case "downloads":
+      return {
+        ...base,
+        eyebrow: "Download PDF",
+        fullReport: { heading: "FULL REPORT", title, buttonLabel: `Open ${year} PDF` },
+        previousHeading: "PREVIOUS REPORTS",
+        previousReports: [],
+      };
+    default:
+      return base;
+  }
+}
+
 router.post(
   "/reports/:reportId/pages",
   requireAuth,
@@ -151,7 +249,14 @@ router.post(
             intro: "",
             customSections: [],
           }
-        : baseContent);
+        : report.sector.code === "correctional-services" &&
+            !normalizedType.startsWith("one_off")
+          ? buildCsTemplateStarterContent(
+              normalizedType,
+              parsed.data.title,
+              report.year
+            )
+          : baseContent);
 
     const created = await prisma.chapterPage.create({
       data: {

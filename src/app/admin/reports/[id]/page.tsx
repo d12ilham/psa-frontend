@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/LgVisualPickers";
 import TemplateEditor from "@/components/admin/TemplateEditors";
 import LgVisualPageEditor from "@/components/admin/LgVisualPageEditor";
+import CsVisualPageEditor from "@/components/admin/CsVisualPageEditor";
 import LgNavMenuEditor from "@/components/admin/LgNavMenuEditor";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import { CmsBlockThemeProvider } from "@/components/cms/CmsBlockThemeContext";
@@ -73,6 +74,76 @@ const LG_GROUP_ORDER = [
   "Forward & Downloads",
   "Custom Pages",
 ] as const;
+
+const CS_GROUP_ORDER = [
+  "Front Matter",
+  "Industry & Data",
+  "Workforce Insights",
+  "Workforce Strategies",
+  "Forward & Downloads",
+  "Custom Pages",
+] as const;
+
+function getCsChapterGroup(p: CmsChapterPage): (typeof CS_GROUP_ORDER)[number] {
+  const tpl =
+    typeof p.content?.csTemplate === "string" ? p.content.csTemplate : "";
+  if (
+    [
+      "transition",
+      "introduction",
+      "about",
+      "methodology",
+      "executive_summary",
+      "drivers_of_change",
+    ].includes(p.pageType)
+  ) {
+    return "Front Matter";
+  }
+  if (
+    [
+      "industry_overview",
+      "industry_profile",
+      "industry_profile_community",
+      "industry_profile_presentation",
+      "state_territory",
+    ].includes(p.pageType) ||
+    ["data_story", "industry_profile_presentation", "state_territory"].includes(
+      tpl
+    )
+  ) {
+    return "Industry & Data";
+  }
+  if (
+    p.pageType.startsWith("workforce_insights") ||
+    tpl === "insight_detail" ||
+    tpl === "workforce_insights_intro" ||
+    tpl === "workforce_insights_overview"
+  ) {
+    return "Workforce Insights";
+  }
+  if (
+    p.pageType.startsWith("workforce_strategies") ||
+    p.pageType.startsWith("update_2024") ||
+    p.pageType.startsWith("update_2025") ||
+    ["existing_strategies", "federal_initiatives"].includes(p.pageType) ||
+    [
+      "workforce_strategies",
+      "strategy_update_hub",
+      "strategy_project_detail",
+      "existing_strategies",
+      "federal_initiatives",
+    ].includes(tpl)
+  ) {
+    return "Workforce Strategies";
+  }
+  if (
+    ["looking_forward", "downloads"].includes(p.pageType) ||
+    ["looking_forward", "downloads"].includes(tpl)
+  ) {
+    return "Forward & Downloads";
+  }
+  return "Custom Pages";
+}
 
 function getLgChapterGroup(p: CmsChapterPage): (typeof LG_GROUP_ORDER)[number] {
   const tpl =
@@ -215,7 +286,11 @@ export default function EditReportPage({
       setNewPageType("custom_page");
       if (!initialTabSetRef.current) {
         initialTabSetRef.current = true;
-        if (data.sector?.code === "local-government" && loadedPages.length > 0) {
+        if (
+          (data.sector?.code === "local-government" ||
+            data.sector?.code === "correctional-services") &&
+          loadedPages.length > 0
+        ) {
           const introPage =
             loadedPages.find((p) => p.pageType === "introduction") ||
             loadedPages[0];
@@ -266,13 +341,22 @@ export default function EditReportPage({
         selectedPage.content?.renderMode === "modular_blocks" ||
         selectedPage.content?.lgTemplate === "custom_page")
   );
+  const isCsVisualEditable = Boolean(
+    selectedPage &&
+      report?.sector?.code === "correctional-services" &&
+      (selectedPage.pageType === "transition" ||
+        selectedPage.content?.renderMode === "cs_static_template" ||
+        isModularCustomPage)
+  );
   const isLgVisualEditable = Boolean(
     selectedPage &&
+      !isCsVisualEditable &&
       ((report?.sector?.code === "local-government" &&
         (selectedPage.pageType === "transition" ||
           selectedPage.content?.renderMode === "lg_static_template")) ||
         isModularCustomPage)
   );
+  const isVisualEditable = isLgVisualEditable || isCsVisualEditable;
   const legacyBlockPalette = useMemo(
     () =>
       resolveCmsBlockPalette({
@@ -775,6 +859,19 @@ export default function EditReportPage({
     })).filter((g) => g.items.length > 0);
   }, [pages]);
 
+  const groupedCsPages = useMemo(() => {
+    const map = new Map<string, CmsChapterPage[]>();
+    CS_GROUP_ORDER.forEach((g) => map.set(g, []));
+    pages.forEach((p) => {
+      const grp = getCsChapterGroup(p);
+      map.get(grp)?.push(p);
+    });
+    return CS_GROUP_ORDER.map((label) => ({
+      label,
+      items: map.get(label) || [],
+    })).filter((g) => g.items.length > 0);
+  }, [pages]);
+
   const filteredPages = useMemo(() => {
     const q = chapterSearch.trim().toLowerCase();
     if (!q) return pages;
@@ -788,7 +885,7 @@ export default function EditReportPage({
   return (
     <AdminShell
       defaultSidebarOpen={false}
-      fullWidth={isLgVisualEditable}
+      fullWidth={isVisualEditable}
       title={report ? report.title : "Edit Report"}
       subtitle={
         report
@@ -858,7 +955,7 @@ export default function EditReportPage({
       {report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Chapter List Sidebar */}
-          {!(sidebarCollapsed && isLgVisualEditable) && (
+          {!(sidebarCollapsed && isVisualEditable) && (
             <div className="lg:col-span-4 xl:col-span-3 space-y-3 lg:sticky lg:top-24 lg:self-start">
               <button
                 type="button"
@@ -1081,10 +1178,10 @@ export default function EditReportPage({
                       );
                     };
 
-                    if (
-                      chapterSearch.trim() !== "" ||
-                      report.sector?.code !== "local-government"
-                    ) {
+                    const isGroupedSector =
+                      report.sector?.code === "local-government" ||
+                      report.sector?.code === "correctional-services";
+                    if (chapterSearch.trim() !== "" || !isGroupedSector) {
                       return filteredPages.length === 0 ? (
                         <p className="text-[11px] text-[#535862] text-center py-4">
                           No chapters match &ldquo;{chapterSearch}&rdquo;.
@@ -1094,7 +1191,12 @@ export default function EditReportPage({
                       );
                     }
 
-                    return groupedLgPages.map((group) => {
+                    const activeGroups =
+                      report.sector?.code === "correctional-services"
+                        ? groupedCsPages
+                        : groupedLgPages;
+
+                    return activeGroups.map((group) => {
                       const collapsed = Boolean(collapsedGroups[group.label]);
                       return (
                         <div key={group.label} className="pt-1 first:pt-0">
@@ -1137,7 +1239,7 @@ export default function EditReportPage({
           {/* Main Editor Area */}
           <div
             className={
-              sidebarCollapsed && isLgVisualEditable
+              sidebarCollapsed && isVisualEditable
                 ? "lg:col-span-12"
                 : "lg:col-span-8 xl:col-span-9"
             }
@@ -1475,6 +1577,36 @@ export default function EditReportPage({
                   updateReportSettings({ navMenu: nextMenu })
                 }
                 onSave={handleSaveSettings}
+              />
+            ) : selectedPage && isCsVisualEditable ? (
+              <CsVisualPageEditor
+                report={report}
+                pages={pages}
+                page={selectedPage}
+                siteSettings={siteSettings}
+                saving={saving}
+                isDirty={dirtyPageIds.has(selectedPage.id)}
+                readOnly={isReviewer}
+                sidebarCollapsed={sidebarCollapsed}
+                onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
+                onChangePage={updateSelectedPage}
+                onSavePage={handleSavePage}
+                onDeletePage={() => setDeletePageTarget(selectedPage)}
+                onPageRestored={(restored) => {
+                  setPages((prev) =>
+                    prev.map((p) => (p.id === restored.id ? restored : p))
+                  );
+                  setDirtyPageIds((prev) => {
+                    const next = new Set(prev);
+                    next.delete(restored.id);
+                    return next;
+                  });
+                  showToast(`Restored "${restored.title}" from history`);
+                }}
+                onSelectPageByType={(pt) => {
+                  const found = pages.find((x) => x.pageType === pt);
+                  if (found) setSelectedTab(found.id);
+                }}
               />
             ) : selectedPage && isLgVisualEditable ? (
               <LgVisualPageEditor
@@ -1864,6 +1996,30 @@ export default function EditReportPage({
                       </option>
                       <option value="state_territory">
                         State &amp; Territory Profile Page
+                      </option>
+                      <option value="downloads">
+                        Downloads &amp; Previous Reports Page
+                      </option>
+                    </>
+                  ) : report?.sector?.code === "correctional-services" ? (
+                    <>
+                      <option value="custom_page">
+                        Custom Visual Page (Modular Sections &amp; Columns)
+                      </option>
+                      <option value="insight_detail">
+                        Workforce Insight Detail Page
+                      </option>
+                      <option value="data_story">
+                        Data Story &amp; Charts Page
+                      </option>
+                      <option value="workforce_strategies">
+                        Proposed Workforce Strategy Page
+                      </option>
+                      <option value="strategy_project_detail">
+                        Strategy Update Project Detail Page
+                      </option>
+                      <option value="looking_forward">
+                        Looking Forward Page
                       </option>
                       <option value="downloads">
                         Downloads &amp; Previous Reports Page
