@@ -110,6 +110,24 @@ export interface PreviousPdfItem {
   url: string;
 }
 
+export interface CmsNavSubItem {
+  id: string;
+  label: string;
+  pageType?: string;
+  url?: string;
+  openInNewTab?: boolean;
+  highlight?: boolean;
+}
+
+export interface CmsNavMenuItem {
+  id: string;
+  label: string;
+  pageType?: string;
+  url?: string;
+  openInNewTab?: boolean;
+  children?: CmsNavSubItem[];
+}
+
 export interface CmsFootnote {
   number: number;
   text: string;
@@ -144,6 +162,7 @@ export interface CmsReport {
   coverImageUrl: string;
   pdfFileUrl: string;
   previousPdfs: PreviousPdfItem[];
+  navMenu?: CmsNavMenuItem[];
   psaSectorPageUrl: string;
   contactUrl: string;
   landingIntroDesc: string;

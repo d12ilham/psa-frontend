@@ -19,6 +19,24 @@ const previousPdfSchema = z.object({
   url: z.string(),
 });
 
+const navSubItemSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  pageType: z.string().optional(),
+  url: z.string().optional(),
+  openInNewTab: z.boolean().optional(),
+  highlight: z.boolean().optional(),
+});
+
+const navMenuItemSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  pageType: z.string().optional(),
+  url: z.string().optional(),
+  openInNewTab: z.boolean().optional(),
+  children: z.array(navSubItemSchema).optional(),
+});
+
 const createReportSchema = z.object({
   sectorId: z.string().min(1),
   year: z.number().int().min(2020).max(2100),
@@ -28,6 +46,7 @@ const createReportSchema = z.object({
   coverImageUrl: z.string().optional(),
   pdfFileUrl: z.string().optional(),
   previousPdfs: z.array(previousPdfSchema).optional(),
+  navMenu: z.array(navMenuItemSchema).optional(),
   psaSectorPageUrl: z.string().optional(),
   contactUrl: z.string().optional(),
   landingIntroDesc: z.string().optional(),
@@ -66,6 +85,7 @@ function formatReport(report: {
   coverImageUrl: string;
   pdfFileUrl: string;
   previousPdfsJson: string;
+  navMenuJson?: string;
   psaSectorPageUrl: string;
   contactUrl: string;
   landingIntroDesc: string;
@@ -95,6 +115,7 @@ function formatReport(report: {
     coverImageUrl: report.coverImageUrl,
     pdfFileUrl: report.pdfFileUrl,
     previousPdfs: safeJsonParse(report.previousPdfsJson, []),
+    navMenu: safeJsonParse(report.navMenuJson || "[]", []),
     psaSectorPageUrl: report.psaSectorPageUrl,
     contactUrl: report.contactUrl,
     landingIntroDesc: report.landingIntroDesc,
@@ -224,6 +245,7 @@ router.post(
           parsed.data.coverImageUrl || sector.defaultCoverImage || "",
         pdfFileUrl: parsed.data.pdfFileUrl || "",
         previousPdfsJson: JSON.stringify(parsed.data.previousPdfs || []),
+        navMenuJson: JSON.stringify(parsed.data.navMenu || []),
         psaSectorPageUrl:
           parsed.data.psaSectorPageUrl ||
           "https://publicskillsaustralia.org.au",
@@ -327,6 +349,13 @@ router.post(
           coverImageUrl: parsed.data.coverImageUrl || source.coverImageUrl,
           pdfFileUrl: parsed.data.pdfFileUrl || "",
           previousPdfsJson: JSON.stringify(prevPdfs),
+          navMenuJson: JSON.stringify(
+            replaceYearInContent(
+              safeJsonParse(source.navMenuJson || "[]", []),
+              source.year,
+              targetYear
+            )
+          ),
           psaSectorPageUrl: source.psaSectorPageUrl,
           contactUrl: source.contactUrl,
           landingIntroDesc: replaceYearInContent(
@@ -471,6 +500,8 @@ router.put(
       data.pdfFileUrl = parsed.data.pdfFileUrl;
     if (parsed.data.previousPdfs !== undefined)
       data.previousPdfsJson = JSON.stringify(parsed.data.previousPdfs);
+    if (parsed.data.navMenu !== undefined)
+      data.navMenuJson = JSON.stringify(parsed.data.navMenu);
     if (parsed.data.psaSectorPageUrl !== undefined)
       data.psaSectorPageUrl = parsed.data.psaSectorPageUrl;
     if (parsed.data.contactUrl !== undefined)

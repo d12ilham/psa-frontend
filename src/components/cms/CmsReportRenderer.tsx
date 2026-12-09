@@ -1687,6 +1687,13 @@ export default function CmsReportRenderer({
             ? navPagesOrder.map((n) => ({ pageType: n.key, title: n.label }))
             : undefined
         }
+        cmsNavMenu={
+          tokens.isLocalGovernment &&
+          Array.isArray(report.navMenu) &&
+          report.navMenu.length > 0
+            ? report.navMenu
+            : undefined
+        }
       />
 
       <main className="max-w-360 mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6 flex-1">

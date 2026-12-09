@@ -62,6 +62,7 @@ model Report {
   coverImageUrl    String        @default("")
   pdfFileUrl       String        @default("")
   previousPdfsJson String        @default("[]")
+  navMenuJson      String        @default("[]")
   psaSectorPageUrl String        @default("https://publicskillsaustralia.org.au")
   contactUrl       String        @default("https://publicskillsaustralia.org.au/contact")
   landingIntroDesc String        @default("")

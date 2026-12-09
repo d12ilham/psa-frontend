@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/LgVisualPickers";
 import TemplateEditor from "@/components/admin/TemplateEditors";
 import LgVisualPageEditor from "@/components/admin/LgVisualPageEditor";
+import LgNavMenuEditor from "@/components/admin/LgNavMenuEditor";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import {
   createChapterPage,
@@ -39,6 +40,7 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  Menu,
   Plus,
   Save,
   Search,
@@ -241,6 +243,7 @@ export default function EditReportPage({
         coverImageUrl: report.coverImageUrl,
         pdfFileUrl: report.pdfFileUrl,
         previousPdfs: report.previousPdfs,
+        navMenu: report.navMenu,
         psaSectorPageUrl: report.psaSectorPageUrl,
         contactUrl: report.contactUrl,
         landingIntroDesc: report.landingIntroDesc,
@@ -304,6 +307,7 @@ export default function EditReportPage({
           coverImageUrl: report.coverImageUrl,
           pdfFileUrl: report.pdfFileUrl,
           previousPdfs: report.previousPdfs,
+          navMenu: report.navMenu,
           psaSectorPageUrl: report.psaSectorPageUrl,
           contactUrl: report.contactUrl,
           landingIntroDesc: report.landingIntroDesc,
@@ -769,6 +773,27 @@ export default function EditReportPage({
                   />
                 )}
               </button>
+
+              {report.sector?.code === "local-government" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTab("navigation")}
+                  className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left text-sm font-bold cursor-pointer ${
+                    selectedTab === "navigation"
+                      ? "bg-[#252D02] text-white border-[#252D02]"
+                      : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#F7F8F0]"
+                  }`}
+                >
+                  <Menu className="w-4 h-4" />
+                  <span>Navigation Menu</span>
+                  {settingsDirty && (
+                    <span
+                      className="w-2 h-2 rounded-full bg-amber-500 ml-auto"
+                      title="Unsaved navigation changes"
+                    />
+                  )}
+                </button>
+              )}
 
               <div className="bg-white rounded-xl border border-[#E5E8DA] p-3 space-y-2">
                 <div className="flex items-center justify-between px-1 pb-2 border-b border-[#E5E8DA]">
@@ -1337,6 +1362,18 @@ export default function EditReportPage({
                   </fieldset>
                 </div>
               </div>
+            ) : selectedTab === "navigation" &&
+              report.sector?.code === "local-government" ? (
+              <LgNavMenuEditor
+                report={report}
+                pages={pages}
+                readOnly={isReviewer}
+                saving={saving}
+                onChangeNavMenu={(nextMenu) =>
+                  updateReportSettings({ navMenu: nextMenu })
+                }
+                onSave={handleSaveSettings}
+              />
             ) : selectedPage && isLgVisualEditable ? (
               <LgVisualPageEditor
                 report={report}
