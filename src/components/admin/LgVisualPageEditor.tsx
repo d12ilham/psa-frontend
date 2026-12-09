@@ -1635,7 +1635,7 @@ export function LgSectionForm({
                   onClick={handleHideSection}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
                 >
-                  <EyeOff className="w-3.5 h-3.5" /> Remove Section from Page
+                  <Trash2 className="w-3.5 h-3.5" /> Remove Section from Page
                 </button>
               </div>
             </div>

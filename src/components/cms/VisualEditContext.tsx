@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext } from "react";
-import { EyeOff, Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useLgBuilderContent } from "@/components/cms/LgBuilderContext";
 import { getHiddenSections } from "@/lib/lgCustomBlocks";
 
@@ -159,9 +159,10 @@ export function EditableBlock({
               onHideSection?.(sectionId);
             }}
             className="p-1.5 rounded-full bg-[#252D02]/85 hover:bg-red-700 text-white shadow-md transition-colors cursor-pointer"
-            title={`Hide or remove ${label}`}
+            title={`Remove ${label} from page`}
+            aria-label={`Remove ${label} from page`}
           >
-            <EyeOff className="w-3 h-3" />
+            <Trash2 className="w-3 h-3" />
           </button>
         )}
       </div>
