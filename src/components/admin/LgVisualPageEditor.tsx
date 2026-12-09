@@ -5448,6 +5448,7 @@ export default function LgVisualPageEditor({
   const [addSectionContext, setAddSectionContext] = useState<{
     anchorId: string;
     placement: "before" | "after";
+    insertBeforeSectionId?: string;
   } | null>(null);
   const [previewViewport, setPreviewViewport] = useState<
     "desktop" | "tablet" | "mobile"
@@ -5648,9 +5649,15 @@ export default function LgVisualPageEditor({
     [page.content]
   );
   const openAddSection = useCallback(
-    (anchorId?: string, placement: "before" | "after" = "after") => {
+    (
+      anchorId?: string,
+      placement: "before" | "after" = "after",
+      insertBeforeSectionId?: string
+    ) => {
       if (readOnly) return;
-      setAddSectionContext(anchorId ? { anchorId, placement } : null);
+      setAddSectionContext(
+        anchorId ? { anchorId, placement, insertBeforeSectionId } : null
+      );
       setAddSectionOpen(true);
     },
     [readOnly]
@@ -6560,7 +6567,18 @@ export default function LgVisualPageEditor({
           setAddSectionContext(null);
         }}
         onAdd={(newSec) => {
-          const nextList = [...customSections, newSec];
+          const beforeId = addSectionContext?.insertBeforeSectionId;
+          const insertIdx = beforeId
+            ? customSections.findIndex((s) => s.id === beforeId)
+            : -1;
+          const nextList =
+            insertIdx >= 0
+              ? [
+                  ...customSections.slice(0, insertIdx),
+                  newSec,
+                  ...customSections.slice(insertIdx),
+                ]
+              : [...customSections, newSec];
           applyPageChange({
             content: { ...(page.content || {}), customSections: nextList },
           });

@@ -10,7 +10,11 @@ export interface VisualEditContextValue {
   activeSectionId: string | null;
   onSelectSection: (sectionId: string) => void;
   onHideSection?: (sectionId: string) => void;
-  onRequestAddSection?: (anchorId: string, placement: "before" | "after") => void;
+  onRequestAddSection?: (
+    anchorId: string,
+    placement: "before" | "after",
+    insertBeforeSectionId?: string
+  ) => void;
 }
 
 export const VisualEditContext = createContext<VisualEditContextValue>({
@@ -35,7 +39,11 @@ export function VisualEditProvider({
   activeSectionId: string | null;
   onSelectSection: (sectionId: string) => void;
   onHideSection?: (sectionId: string) => void;
-  onRequestAddSection?: (anchorId: string, placement: "before" | "after") => void;
+  onRequestAddSection?: (
+    anchorId: string,
+    placement: "before" | "after",
+    insertBeforeSectionId?: string
+  ) => void;
   children: React.ReactNode;
 }) {
   return (

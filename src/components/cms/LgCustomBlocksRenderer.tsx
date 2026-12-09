@@ -553,6 +553,27 @@ function CustomSectionCard({
   );
 }
 
+function InlineAddSectionDivider({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="group/addslot flex items-center gap-2 py-0.5 opacity-60 hover:opacity-100 transition-opacity">
+      <div className="flex-1 border-t border-dashed border-[#B2DB79]" />
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onClick();
+        }}
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#8AC900] text-[#416102] hover:text-[#252D02] text-[10px] font-bold shadow-2xs cursor-pointer transition-colors"
+      >
+        <Plus className="w-3 h-3" />
+        <span>Add Section Here</span>
+      </button>
+      <div className="flex-1 border-t border-dashed border-[#B2DB79]" />
+    </div>
+  );
+}
+
 export function LgCustomSectionSlot({
   anchor,
   placement = "after",
@@ -572,43 +593,59 @@ export function LgCustomSectionSlot({
     return s.anchorSectionId === anchor && (s.placement || "after") === placement;
   });
 
-  const showInlineAdd =
+  const canAdd = visualEditEnabled && Boolean(onRequestAddSection);
+  const slotPlacement: "before" | "after" =
+    anchor === "__top__" ? "before" : anchor === "__bottom__" ? "after" : placement;
+  const isPrimarySlot =
     showAddButton &&
-    visualEditEnabled &&
-    Boolean(onRequestAddSection) &&
     (placement === "after" || anchor === "__top__" || anchor === "__bottom__");
+  const isBeforeSlot = placement === "before" && anchor !== "__top__";
 
-  if (matches.length === 0 && !showInlineAdd) return null;
+  if (matches.length === 0 && !(canAdd && isPrimarySlot)) return null;
+
+  if (matches.length === 0) {
+    return (
+      <InlineAddSectionDivider
+        onClick={() => onRequestAddSection?.(anchor, slotPlacement)}
+      />
+    );
+  }
+
+  if (isBeforeSlot) {
+    return (
+      <>
+        {matches.map((sec, idx) => (
+          <React.Fragment key={sec.id}>
+            <CustomSectionCard section={sec} onNavigate={onNavigate} />
+            {canAdd && (
+              <InlineAddSectionDivider
+                onClick={() =>
+                  onRequestAddSection?.(anchor, "before", matches[idx + 1]?.id)
+                }
+              />
+            )}
+          </React.Fragment>
+        ))}
+      </>
+    );
+  }
 
   return (
     <>
       {matches.map((sec) => (
-        <CustomSectionCard
-          key={sec.id}
-          section={sec}
-          onNavigate={onNavigate}
-        />
+        <React.Fragment key={sec.id}>
+          {canAdd && (
+            <InlineAddSectionDivider
+              onClick={() => onRequestAddSection?.(anchor, slotPlacement, sec.id)}
+            />
+          )}
+          <CustomSectionCard section={sec} onNavigate={onNavigate} />
+        </React.Fragment>
       ))}
-      {showInlineAdd && (
-        <div className="group/addslot flex items-center gap-2 py-0.5 opacity-60 hover:opacity-100 transition-opacity">
-          <div className="flex-1 border-t border-dashed border-[#B2DB79]" />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onRequestAddSection?.(
-                anchor,
-                anchor === "__top__" ? "before" : "after"
-              );
-            }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#8AC900] text-[#416102] hover:text-[#252D02] text-[10px] font-bold shadow-2xs cursor-pointer transition-colors"
-          >
-            <Plus className="w-3 h-3" />
-            <span>Add Section Here</span>
-          </button>
-          <div className="flex-1 border-t border-dashed border-[#B2DB79]" />
-        </div>
+      {canAdd && isPrimarySlot && (
+        <InlineAddSectionDivider
+          onClick={() => onRequestAddSection?.(anchor, slotPlacement)}
+        />
       )}
     </>
   );
