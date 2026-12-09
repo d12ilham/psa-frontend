@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlignLeft,
   ArrowDown,
@@ -1051,18 +1051,26 @@ export function LgElementsListEditor({
   pages,
   advancedMode,
   emptyMessage = "No elements added yet.",
+  openPaletteNonce,
   onChange,
 }: {
   elements: LgSectionElement[];
   pages: CmsChapterPage[];
   advancedMode: boolean;
   emptyMessage?: string;
+  openPaletteNonce?: number;
   onChange: (next: LgSectionElement[]) => void;
 }) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   const [showPalette, setShowPalette] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (openPaletteNonce) {
+      setShowPalette(true);
+    }
+  }, [openPaletteNonce]);
 
   const move = (idx: number, dir: -1 | 1) => {
     const target = idx + dir;
@@ -1455,6 +1463,7 @@ export function LgCustomSectionForm({
   pages,
   advancedMode,
   editorTab = "content",
+  focusColumn,
   onChange,
   onDelete,
 }: {
@@ -1463,11 +1472,18 @@ export function LgCustomSectionForm({
   pages: CmsChapterPage[];
   advancedMode: boolean;
   editorTab?: "content" | "style";
+  focusColumn?: { colIndex: number; nonce: number } | null;
   onChange: (next: LgCustomSection) => void;
   onDelete: () => void;
 }) {
   const [activeColIdx, setActiveColIdx] = useState(0);
   const [styleColIdx, setStyleColIdx] = useState(0);
+
+  useEffect(() => {
+    if (focusColumn) {
+      setActiveColIdx(focusColumn.colIndex);
+    }
+  }, [focusColumn]);
   const currentPlacement = buildPlacementValue(
     section.anchorSectionId,
     section.placement || "after"
@@ -1688,6 +1704,7 @@ export function LgCustomSectionForm({
         elements={currentCol.elements}
         pages={pages}
         advancedMode={advancedMode}
+        openPaletteNonce={focusColumn?.nonce}
         emptyMessage={
           cols.length > 1
             ? `Column ${safeColIdx + 1} has no elements yet. Click '+ Add Element' above to add any element to Column ${safeColIdx + 1}.`

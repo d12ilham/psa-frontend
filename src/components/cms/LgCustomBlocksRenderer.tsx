@@ -464,7 +464,11 @@ function CustomSectionCard({
   section: LgCustomSection;
   onNavigate: (pt: string) => void;
 }) {
-  const { enabled: visualEditEnabled } = useVisualEdit();
+  const {
+    enabled: visualEditEnabled,
+    onSelectSection,
+    onRequestAddElement,
+  } = useVisualEdit();
   const style = section.style || {};
   const cols = getSectionColumns(section);
   const isMultiCol =
@@ -526,9 +530,22 @@ function CustomSectionCard({
                     />
                   ) : (
                     visualEditEnabled && (
-                      <div className="border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0]">
-                        Column {ci + 1} — Click to add elements
-                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (onRequestAddElement) {
+                            onRequestAddElement(section.id, ci);
+                          } else {
+                            onSelectSection(section.id);
+                          }
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0] hover:bg-[#F0F5DF] hover:border-[#046D2A] hover:text-[#252D02] transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Column {ci + 1} — Click to add elements</span>
+                      </button>
                     )
                   )}
                 </div>
@@ -543,9 +560,22 @@ function CustomSectionCard({
           />
         ) : (
           visualEditEnabled && (
-            <div className="border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0]">
-              Blank Section — Click to add elements
-            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (onRequestAddElement) {
+                  onRequestAddElement(section.id, 0);
+                } else {
+                  onSelectSection(section.id);
+                }
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0] hover:bg-[#F0F5DF] hover:border-[#046D2A] hover:text-[#252D02] transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Blank Section — Click to add elements</span>
+            </button>
           )
         )}
       </div>

@@ -1400,6 +1400,7 @@ export function LgSectionForm({
   advancedMode,
   builtInSections,
   editorTab,
+  focusColumn,
   onChangePage,
   onSectionRemoved,
 }: {
@@ -1410,6 +1411,7 @@ export function LgSectionForm({
   advancedMode: boolean;
   builtInSections?: LgSectionDef[];
   editorTab?: "content" | "style";
+  focusColumn?: { colIndex: number; nonce: number } | null;
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
   onSectionRemoved?: () => void;
 }) {
@@ -1463,6 +1465,7 @@ export function LgSectionForm({
           pages={pages}
           advancedMode={advancedMode}
           editorTab={resolvedTab}
+          focusColumn={focusColumn}
           onChange={(nextSec: LgCustomSection) => {
             const nextList = customSections.map((s) =>
               s.id === matchedCustom.id ? nextSec : s
@@ -5450,6 +5453,11 @@ export default function LgVisualPageEditor({
     placement: "before" | "after";
     insertBeforeSectionId?: string;
   } | null>(null);
+  const [elementFocusRequest, setElementFocusRequest] = useState<{
+    sectionId: string;
+    colIndex: number;
+    nonce: number;
+  } | null>(null);
   const [previewViewport, setPreviewViewport] = useState<
     "desktop" | "tablet" | "mobile"
   >("desktop");
@@ -5659,6 +5667,20 @@ export default function LgVisualPageEditor({
         anchorId ? { anchorId, placement, insertBeforeSectionId } : null
       );
       setAddSectionOpen(true);
+    },
+    [readOnly]
+  );
+  const handleRequestAddElement = useCallback(
+    (secId: string, colIndex = 0) => {
+      if (readOnly) return;
+      setShowRawJson(false);
+      setEditorTab("content");
+      setActiveSectionId(secId);
+      setElementFocusRequest({
+        sectionId: secId,
+        colIndex,
+        nonce: Date.now(),
+      });
     },
     [readOnly]
   );
@@ -6396,6 +6418,7 @@ export default function LgVisualPageEditor({
                 onSelectSection={handleSelectSection}
                 onHideSection={readOnly ? undefined : handleHideSectionFromCanvas}
                 onRequestAddSection={readOnly ? undefined : openAddSection}
+                onRequestAddElement={readOnly ? undefined : handleRequestAddElement}
               >
                 {page.pageType === "transition" ? (
                   <LgTransitionVisualPreview
@@ -6528,6 +6551,11 @@ export default function LgVisualPageEditor({
                     advancedMode={advancedMode}
                     builtInSections={builtInSections}
                     editorTab={resolvedEditorTab}
+                    focusColumn={
+                      elementFocusRequest?.sectionId === activeDef.id
+                        ? elementFocusRequest
+                        : null
+                    }
                     onChangePage={applyPageChange}
                     onSectionRemoved={() => setActiveSectionId(null)}
                   />

@@ -15,6 +15,7 @@ export interface VisualEditContextValue {
     placement: "before" | "after",
     insertBeforeSectionId?: string
   ) => void;
+  onRequestAddElement?: (sectionId: string, colIndex?: number) => void;
 }
 
 export const VisualEditContext = createContext<VisualEditContextValue>({
@@ -33,6 +34,7 @@ export function VisualEditProvider({
   onSelectSection,
   onHideSection,
   onRequestAddSection,
+  onRequestAddElement,
   children,
 }: {
   enabled?: boolean;
@@ -44,6 +46,7 @@ export function VisualEditProvider({
     placement: "before" | "after",
     insertBeforeSectionId?: string
   ) => void;
+  onRequestAddElement?: (sectionId: string, colIndex?: number) => void;
   children: React.ReactNode;
 }) {
   return (
@@ -54,6 +57,7 @@ export function VisualEditProvider({
         onSelectSection,
         onHideSection,
         onRequestAddSection,
+        onRequestAddElement,
       }}
     >
       {children}
@@ -111,6 +115,10 @@ export function EditableBlock({
         interactive
           ? undefined
           : (e) => {
+              const targetEl = e.target as HTMLElement | null;
+              if (targetEl?.closest("[data-visual-edit-controls='true']")) {
+                return;
+              }
               e.preventDefault();
               e.stopPropagation();
               onSelectSection(sectionId);
@@ -125,6 +133,7 @@ export function EditableBlock({
       } ${className}`}
     >
       <div
+        data-visual-edit-controls="true"
         className={`absolute top-2.5 right-2.5 z-30 flex items-center gap-1 transition-all ${
           isActive
             ? "opacity-100 scale-100"
