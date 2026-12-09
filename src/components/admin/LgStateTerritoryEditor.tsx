@@ -36,6 +36,32 @@ type JsonObj = Record<string, unknown>;
 type SubTab = "order" | "national" | "state" | "compare";
 
 const RATINGS = ["-", "S", "R", "NS"] as const;
+const BADGE_RATINGS = ["S", "R", "NS"] as const;
+
+function cycleFullRating(cur: string): string {
+  const up = cur.toUpperCase();
+  const idx = RATINGS.indexOf(up as (typeof RATINGS)[number]);
+  return RATINGS[(idx + 1) % RATINGS.length];
+}
+
+function cycleBadgeRating(cur: string): string {
+  const up = cur.toUpperCase();
+  const idx = BADGE_RATINGS.indexOf(up as (typeof BADGE_RATINGS)[number]);
+  return BADGE_RATINGS[(idx + 1) % BADGE_RATINGS.length];
+}
+
+function ratingBadgeClass(val: string): string {
+  switch (val.toUpperCase()) {
+    case "S":
+      return "bg-[#9A3412] text-white border-[#9A3412]";
+    case "R":
+      return "bg-[#EAB308] text-[#1B240E] border-[#CA8A04]";
+    case "NS":
+      return "bg-[#8AC900] text-[#1B240E] border-[#77A60D]";
+    default:
+      return "bg-[#F7F8F0] text-[#667085] border-[#E5E8DA] hover:bg-[#F0F5DF]";
+  }
+}
 
 function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
@@ -1644,6 +1670,10 @@ export function LgStateTerritoryEditor({
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs text-[#252D02]"
               />
             </div>
+            <p className="text-[11px] text-[#535862]">
+              Type a rank # in any state to toggle its{" "}
+              <strong>S / R / NS</strong> badge (click badge to cycle).
+            </p>
             <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
               {compareOccs
                 .map((row, idx) => ({ row, idx }))
@@ -1681,24 +1711,26 @@ export function LgStateTerritoryEditor({
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        <div>
-                          <span className="block text-[10px] font-bold uppercase text-[#535862]">
+                      <div className="grid grid-cols-4 gap-2 items-end">
+                        <div className="space-y-1">
+                          <span className="block text-[10px] font-bold uppercase text-[#535862] leading-none whitespace-nowrap">
                             AUS
                           </span>
-                          <select
-                            value={str(row.aus, "-")}
-                            onChange={(e) =>
-                              updateRow({ ...row, aus: e.target.value })
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateRow({
+                                ...row,
+                                aus: cycleFullRating(str(row.aus, "-")),
+                              })
                             }
-                            className="w-full px-1.5 py-1 rounded border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02]"
+                            className={`w-full h-7 px-1.5 rounded border text-xs font-extrabold cursor-pointer transition-colors ${ratingBadgeClass(
+                              str(row.aus, "-")
+                            )}`}
+                            title="Click to cycle AUS rating"
                           >
-                            {RATINGS.map((r) => (
-                              <option key={r} value={r}>
-                                {r}
-                              </option>
-                            ))}
-                          </select>
+                            {str(row.aus, "-")}
+                          </button>
                         </div>
                         {stateOrder.map((code) => {
                           const colKey = code.toLowerCase();
@@ -1715,11 +1747,11 @@ export function LgStateTerritoryEditor({
                             ? str((rawCell as JsonObj).type, "S")
                             : "S";
                           return (
-                            <div key={colKey} className="space-y-1">
-                              <span className="block text-[10px] font-bold uppercase text-[#535862]">
-                                {code} Rank {displayRank !== "" ? "/ Badge" : ""}
+                            <div key={colKey} className="space-y-1 min-w-0">
+                              <span className="block text-[10px] font-bold uppercase text-[#535862] leading-none whitespace-nowrap">
+                                {code}
                               </span>
-                              <div className="flex gap-1">
+                              <div className="flex items-center gap-1 h-7">
                                 <input
                                   type="text"
                                   value={displayRank}
@@ -1735,26 +1767,27 @@ export function LgStateTerritoryEditor({
                                       });
                                     }
                                   }}
-                                  className="w-10 px-1.5 py-1 rounded border border-[#E5E8DA] bg-white text-xs text-center font-bold text-[#252D02]"
+                                  className="flex-1 min-w-0 w-full h-7 px-1 rounded border border-[#E5E8DA] bg-white text-xs text-center font-bold text-[#252D02] focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
                                 />
                                 {displayRank !== "" && (
-                                  <select
-                                    value={cellType}
-                                    onChange={(e) =>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
                                       updateRow({
                                         ...row,
                                         [colKey]: {
                                           val: displayRank,
-                                          type: e.target.value,
+                                          type: cycleBadgeRating(cellType),
                                         },
                                       })
                                     }
-                                    className="flex-1 px-1 py-1 rounded border border-[#E5E8DA] bg-white text-[11px] font-bold text-[#252D02]"
+                                    className={`w-7 h-7 shrink-0 rounded border text-[10px] font-extrabold cursor-pointer transition-colors ${ratingBadgeClass(
+                                      cellType
+                                    )}`}
+                                    title="Click to cycle S / R / NS badge"
                                   >
-                                    <option value="S">S</option>
-                                    <option value="R">R</option>
-                                    <option value="NS">NS</option>
-                                  </select>
+                                    {cellType}
+                                  </button>
                                 )}
                               </div>
                             </div>
