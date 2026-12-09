@@ -6023,7 +6023,7 @@ export default function LgVisualPageEditor({
             <div className="relative">
               {moreMenuOpen && (
                 <div
-                  className="fixed inset-0 z-30"
+                  className="fixed inset-0 z-10"
                   onClick={() => setMoreMenuOpen(false)}
                   aria-hidden="true"
                 />
@@ -6031,14 +6031,16 @@ export default function LgVisualPageEditor({
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-xs font-bold text-[#252D02] cursor-pointer relative z-40"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-xs font-bold text-[#252D02] cursor-pointer ${
+                  moreMenuOpen ? "relative z-20" : ""
+                }`}
                 title="More page tools"
               >
                 <MoreHorizontal className="w-3.5 h-3.5 text-[#598303]" />
                 <span>More</span>
               </button>
               {moreMenuOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 rounded-2xl border border-[#E5E8DA] bg-white shadow-xl py-1.5 z-40 text-xs">
+                <div className="absolute right-0 mt-1.5 w-56 rounded-2xl border border-[#E5E8DA] bg-white shadow-xl py-1.5 z-20 text-xs">
                   <button
                     type="button"
                     onClick={() => {
