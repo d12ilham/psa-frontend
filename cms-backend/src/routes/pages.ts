@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import { requireAuth, requireRole } from "../middleware/auth";
+import {
+  requireAuth,
+  requireRole,
+  type AuthenticatedRequest,
+} from "../middleware/auth";
 import { safeJsonParse } from "../lib/colourUtils";
 import { getDefaultPageContent } from "../lib/templateDefaults";
 import { triggerFrontendRevalidation } from "../lib/revalidate";
@@ -107,24 +111,43 @@ router.post(
       .trim()
       .replace(/[^a-z0-9_]+/g, "_");
 
-    const duplicate = report.pages.find((p) => p.pageType === normalizedType);
-    const finalPageType = duplicate
-      ? `${normalizedType}_${report.pages.length + 1}`
-      : normalizedType;
+    const existingTypes = new Set(report.pages.map((p) => p.pageType));
+    let finalPageType = normalizedType;
+    if (existingTypes.has(finalPageType)) {
+      let suffix = 2;
+      while (existingTypes.has(`${normalizedType}_${suffix}`)) {
+        suffix += 1;
+      }
+      finalPageType = `${normalizedType}_${suffix}`;
+    }
 
     const maxOrder = report.pages.reduce(
       (max, p) => Math.max(max, p.sortOrder),
       -1
     );
 
+    const baseContent = getDefaultPageContent(
+      normalizedType.startsWith("one_off") || normalizedType === "custom_page"
+        ? "one_off_page"
+        : normalizedType,
+      report.sector.name,
+      report.year,
+      report.sector.code
+    );
+
     const content =
       parsed.data.content ||
-      getDefaultPageContent(
-        normalizedType.startsWith("one_off") ? "one_off_page" : normalizedType,
-        report.sector.name,
-        report.year,
-        report.sector.code
-      );
+      (report.sector.code === "local-government" &&
+      baseContent.renderMode !== "lg_static_template"
+        ? {
+            renderMode: "lg_static_template",
+            lgTemplate: "custom_page",
+            eyebrow: "",
+            title: parsed.data.title,
+            intro: "",
+            customSections: [],
+          }
+        : baseContent);
 
     const created = await prisma.chapterPage.create({
       data: {
@@ -141,6 +164,15 @@ router.post(
         footnotesJson: JSON.stringify(parsed.data.footnotes || []),
       },
     });
+
+    if (report.status === "PUBLISHED") {
+      await triggerFrontendRevalidation([
+        `/reports/${report.slug}`,
+        `/reports/cms/${report.slug}`,
+        `/reports/${report.slug}/${created.pageType}`,
+        `/reports/cms/${report.slug}/${created.pageType}`,
+      ]);
+    }
 
     res.status(201).json(formatPage(created));
   }
@@ -170,6 +202,18 @@ router.put(
       where: { reportId: req.params.reportId },
       orderBy: { sortOrder: "asc" },
     });
+
+    const parentReport = await prisma.report.findUnique({
+      where: { id: req.params.reportId },
+      select: { slug: true, status: true },
+    });
+    if (parentReport?.status === "PUBLISHED") {
+      await triggerFrontendRevalidation([
+        `/reports/${parentReport.slug}`,
+        `/reports/cms/${parentReport.slug}`,
+      ]);
+    }
+
     res.json(updated.map(formatPage));
   }
 );
@@ -189,7 +233,7 @@ router.put(
   "/pages/:pageId",
   requireAuth,
   requireRole("SUPER_ADMIN", "EDITOR"),
-  async (req, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const parsed = updatePageSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
@@ -203,6 +247,29 @@ router.put(
     if (!existing) {
       res.status(404).json({ error: "Chapter page not found" });
       return;
+    }
+
+    await prisma.chapterPageRevision.create({
+      data: {
+        pageId: existing.id,
+        title: existing.title,
+        contentJson: existing.contentJson,
+        footnotesJson: existing.footnotesJson,
+        editedBy: req.user?.email || req.user?.name || "admin",
+      },
+    });
+
+    // Keep at most 25 most recent revisions per chapter page
+    const staleRevisions = await prisma.chapterPageRevision.findMany({
+      where: { pageId: existing.id },
+      orderBy: { createdAt: "desc" },
+      skip: 25,
+      select: { id: true },
+    });
+    if (staleRevisions.length > 0) {
+      await prisma.chapterPageRevision.deleteMany({
+        where: { id: { in: staleRevisions.map((r) => r.id) } },
+      });
     }
 
     const data: Record<string, unknown> = {};
@@ -229,6 +296,82 @@ router.put(
 
     if (existing.report.status === "PUBLISHED") {
       await triggerFrontendRevalidation([
+        `/reports/${existing.report.slug}`,
+        `/reports/cms/${existing.report.slug}`,
+        `/reports/${existing.report.slug}/${existing.pageType}`,
+        `/reports/cms/${existing.report.slug}/${existing.pageType}`,
+      ]);
+    }
+
+    res.json(formatPage(updated));
+  }
+);
+
+router.get("/pages/:pageId/revisions", requireAuth, async (req, res) => {
+  const revisions = await prisma.chapterPageRevision.findMany({
+    where: { pageId: req.params.pageId },
+    orderBy: { createdAt: "desc" },
+    take: 25,
+  });
+
+  res.json(
+    revisions.map((rev) => ({
+      id: rev.id,
+      pageId: rev.pageId,
+      title: rev.title,
+      editedBy: rev.editedBy,
+      createdAt: rev.createdAt,
+      content: safeJsonParse(rev.contentJson, {}),
+      footnotes: safeJsonParse(rev.footnotesJson, []),
+    }))
+  );
+});
+
+router.post(
+  "/pages/:pageId/revisions/:revisionId/restore",
+  requireAuth,
+  requireRole("SUPER_ADMIN", "EDITOR"),
+  async (req: AuthenticatedRequest, res) => {
+    const existing = await prisma.chapterPage.findUnique({
+      where: { id: req.params.pageId },
+      include: { report: true },
+    });
+    if (!existing) {
+      res.status(404).json({ error: "Chapter page not found" });
+      return;
+    }
+
+    const revision = await prisma.chapterPageRevision.findUnique({
+      where: { id: req.params.revisionId },
+    });
+    if (!revision || revision.pageId !== existing.id) {
+      res.status(404).json({ error: "Revision not found for this page" });
+      return;
+    }
+
+    await prisma.chapterPageRevision.create({
+      data: {
+        pageId: existing.id,
+        title: existing.title,
+        contentJson: existing.contentJson,
+        footnotesJson: existing.footnotesJson,
+        editedBy: `${req.user?.email || "admin"} (pre-restore)`,
+      },
+    });
+
+    const updated = await prisma.chapterPage.update({
+      where: { id: existing.id },
+      data: {
+        title: revision.title,
+        contentJson: revision.contentJson,
+        footnotesJson: revision.footnotesJson,
+      },
+    });
+
+    if (existing.report.status === "PUBLISHED") {
+      await triggerFrontendRevalidation([
+        `/reports/${existing.report.slug}`,
+        `/reports/cms/${existing.report.slug}`,
         `/reports/${existing.report.slug}/${existing.pageType}`,
         `/reports/cms/${existing.report.slug}/${existing.pageType}`,
       ]);
@@ -245,12 +388,19 @@ router.delete(
   async (req, res) => {
     const existing = await prisma.chapterPage.findUnique({
       where: { id: req.params.pageId },
+      include: { report: { select: { slug: true, status: true } } },
     });
     if (!existing) {
       res.status(404).json({ error: "Chapter page not found" });
       return;
     }
     await prisma.chapterPage.delete({ where: { id: req.params.pageId } });
+    if (existing.report.status === "PUBLISHED") {
+      await triggerFrontendRevalidation([
+        `/reports/${existing.report.slug}`,
+        `/reports/cms/${existing.report.slug}`,
+      ]);
+    }
     res.json({ deleted: true, id: req.params.pageId });
   }
 );

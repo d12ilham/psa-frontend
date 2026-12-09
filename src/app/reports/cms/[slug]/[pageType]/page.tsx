@@ -2,7 +2,7 @@
 
 import React, { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   getPublicReportPage,
   type PublicReportPageResponse,
@@ -13,35 +13,60 @@ export function CmsReportChapterLoader({
   slug,
   pageType,
   isPreview = false,
+  previewToken = "",
   isCmsRoute = false,
 }: {
   slug: string;
   pageType: string;
   isPreview?: boolean;
+  previewToken?: string;
   isCmsRoute?: boolean;
 }) {
+  const router = useRouter();
   const [data, setData] = useState<PublicReportPageResponse | null>(null);
   const [error, setError] = useState("");
-  const [effectivePreview, setEffectivePreview] = useState(isPreview);
+  const [effectivePreview, setEffectivePreview] = useState(
+    isPreview || Boolean(previewToken)
+  );
 
   useEffect(() => {
-    let previewFlag = isPreview;
+    let previewFlag = isPreview || Boolean(previewToken);
+    let activeToken = previewToken;
     if (isCmsRoute && typeof window !== "undefined") {
       const storageKey = `cms_preview_${slug}`;
-      if (isPreview) {
+      const tokenKey = `cms_preview_token_${slug}`;
+      if (previewFlag) {
         sessionStorage.setItem(storageKey, "1");
+        if (previewToken) {
+          sessionStorage.setItem(tokenKey, previewToken);
+        }
       } else if (sessionStorage.getItem(storageKey) === "1") {
         previewFlag = true;
+        activeToken = sessionStorage.getItem(tokenKey) || "";
       }
     }
     setEffectivePreview(previewFlag);
+    setError("");
 
-    getPublicReportPage(slug, pageType, previewFlag)
+    getPublicReportPage(slug, pageType, previewFlag, activeToken || undefined)
       .then(setData)
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Chapter not found")
       );
-  }, [slug, pageType, isPreview, isCmsRoute]);
+  }, [slug, pageType, isPreview, previewToken, isCmsRoute]);
+
+  const handleExitPreview = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(`cms_preview_${slug}`);
+      sessionStorage.removeItem(`cms_preview_token_${slug}`);
+    }
+    setEffectivePreview(false);
+    router.replace(
+      isCmsRoute
+        ? `/reports/cms/${slug}/${pageType}`
+        : `/reports/${slug}/${pageType}`
+    );
+  };
 
   if (error) {
     return (
@@ -73,6 +98,7 @@ export function CmsReportChapterLoader({
       data={data}
       isPreview={effectivePreview}
       isCmsRoute={isCmsRoute}
+      onExitPreview={handleExitPreview}
     />
   );
 }
@@ -86,6 +112,7 @@ function CmsReportChapterContent({
 }) {
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
+  const previewToken = searchParams.get("previewToken") || "";
   const insightParam = searchParams.get("insight") || "";
   const insightMatch =
     pageType === "workforce_insights"
@@ -100,6 +127,7 @@ function CmsReportChapterContent({
       slug={slug}
       pageType={effectivePageType}
       isPreview={isPreview}
+      previewToken={previewToken}
       isCmsRoute={true}
     />
   );

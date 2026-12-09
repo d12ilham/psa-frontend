@@ -139,7 +139,9 @@ export interface LgCustomSection {
   backgroundColor?: string;
   style?: LgStyleProps;
   columnLayout?: LgSectionColumnLayout;
+  columnAlign?: "top" | "center" | "stretch";
   columns?: LgCustomSectionColumn[];
+  columnStyles?: LgStyleProps[];
   elements: LgSectionElement[];
 }
 
@@ -173,8 +175,9 @@ export function resizeSectionColumns(
 
   if (nextCount <= 1) {
     const flattened = currentCols.flatMap((c) => c.elements);
-    const { columns: _removed, ...rest } = section;
+    const { columns: _removed, columnStyles: _removedStyles, ...rest } = section;
     void _removed;
+    void _removedStyles;
     return {
       ...rest,
       columnLayout: "1",
@@ -182,6 +185,10 @@ export function resizeSectionColumns(
     };
   }
 
+  const prevStyles = Array.isArray(section.columnStyles)
+    ? section.columnStyles
+    : [];
+  const nextColStyles: LgStyleProps[] = [];
   const nextCols: LgCustomSectionColumn[] = [];
   for (let i = 0; i < nextCount; i++) {
     const existing = currentCols[i];
@@ -189,6 +196,7 @@ export function resizeSectionColumns(
       id: existing?.id || `col_${i + 1}`,
       elements: existing ? [...existing.elements] : [],
     });
+    nextColStyles.push(prevStyles[i] ? { ...prevStyles[i] } : {});
   }
 
   // Merge any elements from dropped trailing columns into the last kept column
@@ -204,6 +212,7 @@ export function resizeSectionColumns(
     ...section,
     columnLayout: nextLayout,
     columns: nextCols,
+    columnStyles: nextColStyles,
     elements: [],
   };
 }

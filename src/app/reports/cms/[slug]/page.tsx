@@ -2,7 +2,7 @@
 
 import React, { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   getPublicReport,
   type PublicReportLandingResponse,
@@ -12,34 +12,55 @@ import { CmsReportLandingView } from "@/components/cms/CmsReportRenderer";
 export function CmsReportLandingLoader({
   slug,
   isPreview = false,
+  previewToken = "",
   isCmsRoute = false,
 }: {
   slug: string;
   isPreview?: boolean;
+  previewToken?: string;
   isCmsRoute?: boolean;
 }) {
+  const router = useRouter();
   const [data, setData] = useState<PublicReportLandingResponse | null>(null);
   const [error, setError] = useState("");
-  const [effectivePreview, setEffectivePreview] = useState(isPreview);
+  const [effectivePreview, setEffectivePreview] = useState(
+    isPreview || Boolean(previewToken)
+  );
 
   useEffect(() => {
-    let previewFlag = isPreview;
+    let previewFlag = isPreview || Boolean(previewToken);
+    let activeToken = previewToken;
     if (isCmsRoute && typeof window !== "undefined") {
       const storageKey = `cms_preview_${slug}`;
-      if (isPreview) {
+      const tokenKey = `cms_preview_token_${slug}`;
+      if (previewFlag) {
         sessionStorage.setItem(storageKey, "1");
+        if (previewToken) {
+          sessionStorage.setItem(tokenKey, previewToken);
+        }
       } else if (sessionStorage.getItem(storageKey) === "1") {
         previewFlag = true;
+        activeToken = sessionStorage.getItem(tokenKey) || "";
       }
     }
     setEffectivePreview(previewFlag);
+    setError("");
 
-    getPublicReport(slug, previewFlag)
+    getPublicReport(slug, previewFlag, activeToken || undefined)
       .then(setData)
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Report not found")
       );
-  }, [slug, isPreview, isCmsRoute]);
+  }, [slug, isPreview, previewToken, isCmsRoute]);
+
+  const handleExitPreview = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(`cms_preview_${slug}`);
+      sessionStorage.removeItem(`cms_preview_token_${slug}`);
+    }
+    setEffectivePreview(false);
+    router.replace(isCmsRoute ? `/reports/cms/${slug}` : `/reports/${slug}`);
+  };
 
   if (error) {
     return (
@@ -79,6 +100,7 @@ export function CmsReportLandingLoader({
       data={data}
       isPreview={effectivePreview}
       isCmsRoute={isCmsRoute}
+      onExitPreview={handleExitPreview}
     />
   );
 }
@@ -86,10 +108,12 @@ export function CmsReportLandingLoader({
 function CmsReportLandingContent({ slug }: { slug: string }) {
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
+  const previewToken = searchParams.get("previewToken") || "";
   return (
     <CmsReportLandingLoader
       slug={slug}
       isPreview={isPreview}
+      previewToken={previewToken}
       isCmsRoute={true}
     />
   );

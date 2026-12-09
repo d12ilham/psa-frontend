@@ -3,6 +3,7 @@ import type React from "react";
 export type LgBorderSide = "all" | "top" | "left";
 
 export interface LgStyleProps {
+  bgColor?: string;
   borderColor?: string;
   borderWidth?: number;
   borderSide?: LgBorderSide;

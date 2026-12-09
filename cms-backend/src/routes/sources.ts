@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { requireAuth, requireRole } from "../middleware/auth";
+import { isSafeExternalUrl } from "../lib/securityUtils";
 
 const router = Router();
 
@@ -32,6 +33,14 @@ router.post(
       return;
     }
 
+    if (!(await isSafeExternalUrl(parsed.data.url))) {
+      res.status(400).json({
+        error:
+          "URL must be a public http/https address (private or local destinations are blocked)",
+      });
+      return;
+    }
+
     const created = await prisma.sourceLink.create({
       data: {
         label: parsed.data.label,
@@ -55,6 +64,17 @@ router.put(
     const parsed = sourceSchema.partial().safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    if (
+      parsed.data.url !== undefined &&
+      !(await isSafeExternalUrl(parsed.data.url))
+    ) {
+      res.status(400).json({
+        error:
+          "URL must be a public http/https address (private or local destinations are blocked)",
+      });
       return;
     }
 
@@ -84,16 +104,26 @@ router.post(
 
     for (const src of sources) {
       let status = "BROKEN";
-      try {
-        const resp = await fetch(src.url, {
-          method: "HEAD",
-          signal: AbortSignal.timeout(4000),
-        });
-        if (resp.ok || resp.status === 405 || resp.status === 403) {
-          status = "OK";
+      if (!(await isSafeExternalUrl(src.url))) {
+        status = "BLOCKED";
+      } else {
+        try {
+          const resp = await fetch(src.url, {
+            method: "HEAD",
+            redirect: "manual",
+            signal: AbortSignal.timeout(4000),
+          });
+          if (
+            resp.ok ||
+            resp.status === 405 ||
+            resp.status === 403 ||
+            (resp.status >= 300 && resp.status < 400)
+          ) {
+            status = "OK";
+          }
+        } catch {
+          status = "BROKEN";
         }
-      } catch {
-        status = "BROKEN";
       }
 
       const updated = await prisma.sourceLink.update({

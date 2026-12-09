@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Download, ExternalLink } from "lucide-react";
 import type { LgHeroButton } from "@/lib/lgHeroButtons";
+import { sanitizeHref } from "@/lib/cmsApi";
 
 function renderPlainOrEm(text: string): React.ReactNode {
   const parts = text.split(/(\*[^*]+\*)/g);
@@ -38,7 +39,7 @@ export function LgRichInline({
           return (
             <a
               key={i}
-              href={linkMatch[2]}
+              href={sanitizeHref(linkMatch[2])}
               target="_blank"
               rel="noopener noreferrer"
               className="text-active underline underline-offset-2 hover:text-lg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-active"
@@ -155,7 +156,7 @@ export function LgHeroActionButtons({
           );
         }
 
-        const href = btn.href || "#";
+        const href = sanitizeHref(btn.href || "#");
         const isExternal =
           Boolean(btn.openInNewTab) || /^(https?:|mailto:)/i.test(href);
         if (isExternal) {

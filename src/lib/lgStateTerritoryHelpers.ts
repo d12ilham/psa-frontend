@@ -49,6 +49,7 @@ export interface LgStateTerritoryMetrics {
   selectorHeading: string;
   nationalMapTitle: string;
   nationalMapNote: string;
+  stateEmployeesSource: string;
   nationalTableTitle: string;
   nationalTableDescription: string;
   nationalTableSource: string;
@@ -281,6 +282,10 @@ export function getLgNationalMetrics(
     nationalMapNote: nonEmpty(
       m.nationalMapNote,
       "Source: Australian Bureau of Statistics (ABS), Public sector employment and earnings, 2025, Table 2 · state and territory Local Government associations (see state profiles for full references)."
+    ),
+    stateEmployeesSource: nonEmpty(
+      m.stateEmployeesSource,
+      "ABS, Public sector employment and earnings, 2025, Table 2"
     ),
     nationalTableTitle: nonEmpty(
       m.nationalTableTitle,

@@ -17,6 +17,7 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Users,
 } from "lucide-react";
 import {
   clearCmsSession,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { href: "/admin/theme", label: "Colours & Home", icon: Palette },
   { href: "/admin/sources", label: "Sources Library", icon: Link2 },
   { href: "/admin/media", label: "PDFs & Media", icon: FolderOpen },
+  { href: "/admin/users", label: "Users & Account", icon: Users },
 ];
 
 export default function AdminShell({

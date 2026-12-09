@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -12,15 +12,22 @@ import {
   EyeOff,
   ExternalLink,
   FileText,
+  History,
   ListChecks,
+  Monitor,
   MousePointerClick,
   Palette,
   PanelLeft,
   Plus,
+  Redo2,
   RotateCcw,
   Save,
   SlidersHorizontal,
+  Smartphone,
+  Tablet,
   Trash2,
+  Undo2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -71,15 +78,20 @@ import {
 } from "@/lib/lgCustomBlocks";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
 import { SITE_SETTINGS } from "@/config/reports/sectors";
-import type {
-  CmsChapterPage,
-  CmsFootnote,
-  CmsReport,
-  CmsSiteSettings,
-  CtaColours,
-  PublicReportPageResponse,
-  ResolvedThemeTokens,
+import {
+  getChapterPageRevisions,
+  restoreChapterPageRevision,
+  type CmsChapterPage,
+  type CmsChapterPageRevision,
+  type CmsFootnote,
+  type CmsReport,
+  type CmsSiteSettings,
+  type CtaColours,
+  type PublicReportPageResponse,
+  type ResolvedThemeTokens,
 } from "@/lib/cmsApi";
+import { ConfirmModal, RichTextArea } from "@/components/admin/AdminUiHelpers";
+import { CsvTableImportModal } from "@/components/admin/CsvTableImportModal";
 
 const FALLBACK_CTA_COLOURS: CtaColours = {
   primaryBg: "#8AC900",
@@ -128,6 +140,7 @@ const TEMPLATE_DISPLAY_NAMES: Record<string, string> = {
   federal_initiatives: "Federal Government Initiatives",
   looking_forward: "Looking Forward (2027 & Beyond)",
   downloads: "Downloads & Previous Reports",
+  custom_page: "Custom Visual Page",
 };
 
 export function getLgSectionsForPage(
@@ -253,6 +266,11 @@ export function getLgSectionsForPage(
         { id: "full_report", label: "Full Report PDF Card" },
         { id: "previous_reports", label: "Previous Reports Card" },
       ];
+    case "custom_page":
+      return [
+        { id: "hero", label: "Page Header & Intro" },
+        { id: "footnotes", label: "Footnotes & Sources" },
+      ];
     default:
       return [];
   }
@@ -299,10 +317,10 @@ function TextArea({
   placeholder?: string;
 }) {
   return (
-    <textarea
+    <RichTextArea
       rows={rows}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
       placeholder={placeholder}
       className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-sm text-[#252D02] focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
     />
@@ -832,6 +850,7 @@ function ChartFields({
   advancedMode?: boolean;
   onChange: (next: JsonObj) => void;
 }) {
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const years = arr<string>(chart.years);
   const series = arr<JsonObj>(chart.series);
   const chartType = (str(chart.chartType, "bar") || "bar") as LgChartType;
@@ -1029,15 +1048,24 @@ function ChartFields({
 
       {/* Data Points / Stats Rows */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <FLabel>Stats / Data Points ({years.length})</FLabel>
-          <button
-            type="button"
-            onClick={handleAddDataPoint}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
-          >
-            <Plus className="w-3 h-3" /> Add Stat
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCsvImportOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#046D2A] text-[11px] font-bold cursor-pointer"
+            >
+              <Upload className="w-3 h-3" /> Import CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleAddDataPoint}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3 h-3" /> Add Stat
+            </button>
+          </div>
         </div>
         {years.map((yr, yi) => (
           <div
@@ -1092,6 +1120,39 @@ function ChartFields({
           onChange={(v) => onChange({ ...chart, sourceMarkdown: v })}
         />
       </div>
+
+      <CsvTableImportModal
+        open={csvImportOpen}
+        title="Import Chart Stats CSV"
+        description="First column sets each stat/year label; each numeric column updates the corresponding series."
+        expectedColumnsHint="Label, Series 1 Value, Series 2 Value (optional)"
+        sampleCsv={"Label,Local Government,Total Sector\n2021,198000,205000\n2022,204000,210000\n2023,218000,224000"}
+        onClose={() => setCsvImportOpen(false)}
+        onImportRows={(rows) => {
+          const filtered = rows.filter((r) => (r[0] || "").trim().length > 0);
+          if (filtered.length === 0) return;
+          const nextYears = filtered.map((r) => r[0].trim());
+          const colCount = Math.max(
+            1,
+            series.length,
+            ...filtered.map((r) => Math.max(1, r.length - 1))
+          );
+          const palette = ["#8AC900", "#598303", "#046D2A", "#9CAA54"];
+          const nextSeries = Array.from({ length: colCount }, (_, si) => {
+            const existing = series[si];
+            return {
+              name: existing ? str(existing.name, `Series ${si + 1}`) : `Series ${si + 1}`,
+              color: existing ? str(existing.color, palette[si % palette.length]) : palette[si % palette.length],
+              values: filtered.map((r) => {
+                const rawNum = (r[si + 1] || "0").replace(/[%,\s]/g, "");
+                const parsed = Number.parseFloat(rawNum);
+                return Number.isFinite(parsed) ? parsed : 0;
+              }),
+            };
+          });
+          onChange({ ...chart, years: nextYears, series: nextSeries });
+        }}
+      />
     </div>
   );
 }
@@ -1413,6 +1474,7 @@ export function LgSectionForm({
         "workforce_strategies",
         "looking_forward",
         "downloads",
+        "custom_page",
       ].includes(tpl)) ||
     (sectionId === "header" && tpl === "insight_detail");
 
@@ -5270,6 +5332,40 @@ function LgSectionFormFields({
     }
   }
 
+  /* ── Custom Visual Page Template ── */
+  if (tpl === "custom_page" && sectionId === "hero") {
+    return (
+      <div className="space-y-3">
+        <SimpleRichTextTip />
+        <div>
+          <FLabel>Eyebrow Label (optional)</FLabel>
+          <TextInput
+            value={str(content.eyebrow)}
+            onChange={(v) => patch({ eyebrow: v })}
+            placeholder="e.g. SPECIAL FOCUS"
+          />
+        </div>
+        <div>
+          <FLabel>Page Heading</FLabel>
+          <TextInput
+            value={str(content.title, page.title)}
+            onChange={(v) => patch({ title: v })}
+            placeholder="Page Title"
+          />
+        </div>
+        <div>
+          <FLabel>Introduction Text</FLabel>
+          <TextArea
+            rows={4}
+            value={str(content.intro)}
+            onChange={(v) => patch({ intro: v })}
+            placeholder="Write an opening summary for this page..."
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <p className="text-xs text-[#535862]">
       Select any highlighted block in the preview to edit its content.
@@ -5285,12 +5381,14 @@ export default function LgVisualPageEditor({
   siteSettings,
   saving,
   isDirty,
+  readOnly = false,
   sidebarCollapsed,
   onToggleSidebar,
   onChangePage,
   onSavePage,
   onDeletePage,
   onSelectPageByType,
+  onPageRestored,
 }: {
   report: CmsReport;
   pages: CmsChapterPage[];
@@ -5298,22 +5396,209 @@ export default function LgVisualPageEditor({
   siteSettings: CmsSiteSettings | null;
   saving: boolean;
   isDirty: boolean;
+  readOnly?: boolean;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
   onSavePage: () => void;
   onDeletePage: () => void;
   onSelectPageByType: (pageType: string) => void;
+  onPageRestored?: (restored: CmsChapterPage) => void;
 }) {
+  type PageSnapshot = {
+    title: string;
+    content: Record<string, unknown>;
+    footnotes: CmsFootnote[];
+  };
+
   const [viewMode, setViewMode] = useState<ViewMode>("visual");
   const [editorTab, setEditorTab] = useState<"content" | "style">("content");
   const [advancedMode, setAdvancedMode] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<
+    "desktop" | "tablet" | "mobile"
+  >("desktop");
   const [showRawJson, setShowRawJson] = useState(false);
   const [rawText, setRawText] = useState(() =>
     JSON.stringify(page.content || {}, null, 2)
   );
   const [rawError, setRawError] = useState<string | null>(null);
+
+  // Undo / Redo state
+  const [past, setPast] = useState<PageSnapshot[]>([]);
+  const [future, setFuture] = useState<PageSnapshot[]>([]);
+  const lastHistoryPushRef = useRef<number>(0);
+
+  // Local draft recovery state
+  const [recoverableDraft, setRecoverableDraft] = useState<{
+    savedAt: number;
+    snapshot: PageSnapshot;
+  } | null>(null);
+
+  // Revision History state
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [revisions, setRevisions] = useState<CmsChapterPageRevision[]>([]);
+  const [restoreConfirmRev, setRestoreConfirmRev] =
+    useState<CmsChapterPageRevision | null>(null);
+  const [restoringRev, setRestoringRev] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+
+  const makeSnapshot = useCallback(
+    (): PageSnapshot => ({
+      title: page.title,
+      content: JSON.parse(JSON.stringify(page.content || {})) as Record<
+        string,
+        unknown
+      >,
+      footnotes: JSON.parse(JSON.stringify(page.footnotes || [])) as CmsFootnote[],
+    }),
+    [page.title, page.content, page.footnotes]
+  );
+
+  // Reset history & check local autosave when switching chapter pages
+  useEffect(() => {
+    setPast([]);
+    setFuture([]);
+    setHistoryOpen(false);
+    setRestoreConfirmRev(null);
+    setRecoverableDraft(null);
+    setShowRawJson(false);
+    setRawText(JSON.stringify(page.content || {}, null, 2));
+
+    if (readOnly || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(`cms_draft_${page.id}`);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        savedAt?: number;
+        title?: string;
+        content?: Record<string, unknown>;
+        footnotes?: CmsFootnote[];
+      };
+      const serverUpdatedMs = page.updatedAt
+        ? new Date(page.updatedAt).getTime()
+        : 0;
+      if (
+        parsed?.savedAt &&
+        parsed.savedAt > serverUpdatedMs &&
+        parsed.content &&
+        (JSON.stringify(parsed.content) !== JSON.stringify(page.content || {}) ||
+          (parsed.title || "") !== page.title)
+      ) {
+        setRecoverableDraft({
+          savedAt: parsed.savedAt,
+          snapshot: {
+            title: parsed.title || page.title,
+            content: parsed.content,
+            footnotes: Array.isArray(parsed.footnotes)
+              ? parsed.footnotes
+              : page.footnotes || [],
+          },
+        });
+      }
+    } catch {
+      // ignore corrupted local draft
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.id]);
+
+  // Debounced local autosave when dirty, clear when clean
+  useEffect(() => {
+    if (typeof window === "undefined" || readOnly) return;
+    const key = `cms_draft_${page.id}`;
+    if (!isDirty) {
+      localStorage.removeItem(key);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            savedAt: Date.now(),
+            title: page.title,
+            content: page.content || {},
+            footnotes: page.footnotes || [],
+          })
+        );
+      } catch {
+        // storage quota full; ignore silently
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [page.id, page.title, page.content, page.footnotes, isDirty, readOnly]);
+
+  const applyPageChange = useCallback(
+    (patch: Partial<CmsChapterPage>) => {
+      if (readOnly) return;
+      const now = Date.now();
+      if (now - lastHistoryPushRef.current > 600) {
+        setPast((prev) => [...prev.slice(-29), makeSnapshot()]);
+      }
+      lastHistoryPushRef.current = now;
+      setFuture([]);
+      onChangePage(patch);
+    },
+    [readOnly, makeSnapshot, onChangePage]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (readOnly || past.length === 0) return;
+    const previous = past[past.length - 1];
+    setPast((prev) => prev.slice(0, -1));
+    setFuture((prev) => [makeSnapshot(), ...prev.slice(0, 29)]);
+    onChangePage(previous);
+  }, [readOnly, past, makeSnapshot, onChangePage]);
+
+  const handleRedo = useCallback(() => {
+    if (readOnly || future.length === 0) return;
+    const [nextSnap, ...rest] = future;
+    setFuture(rest);
+    setPast((prev) => [...prev.slice(-29), makeSnapshot()]);
+    onChangePage(nextSnap);
+  }, [readOnly, future, makeSnapshot, onChangePage]);
+
+  const openHistoryModal = async () => {
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const list = await getChapterPageRevisions(page.id);
+      setRevisions(list);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? err.message : "Failed to load revisions"
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const confirmRestoreRevision = async () => {
+    if (!restoreConfirmRev || readOnly) return;
+    setRestoringRev(true);
+    try {
+      const restored = await restoreChapterPageRevision(
+        page.id,
+        restoreConfirmRev.id
+      );
+      setPast([]);
+      setFuture([]);
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(`cms_draft_${page.id}`);
+      }
+      onPageRestored?.(restored);
+      setRestoreConfirmRev(null);
+      setHistoryOpen(false);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? err.message : "Failed to restore revision"
+      );
+    } finally {
+      setRestoringRev(false);
+    }
+  };
 
   const lgTemplate = str(page.content?.lgTemplate);
   const builtInSections = useMemo(
@@ -5394,6 +5679,55 @@ export default function LgVisualPageEditor({
   };
 
   const activeIdx = sections.findIndex((s) => s.id === resolvedActiveSection);
+
+  // Global keyboard shortcuts (Ctrl/Cmd+S, Esc, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z/Y)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!readOnly && !saving) onSavePage();
+        return;
+      }
+      if (e.key === "Escape") {
+        if (restoreConfirmRev) setRestoreConfirmRev(null);
+        else if (historyOpen) setHistoryOpen(false);
+        else if (addSectionOpen) setAddSectionOpen(false);
+        else if (viewMode === "visual" && activeSectionId) {
+          setActiveSectionId(null);
+        }
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName || "";
+      const isTextField =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (!isTextField && mod && !readOnly) {
+        if (e.key.toLowerCase() === "z" && !e.shiftKey) {
+          e.preventDefault();
+          handleUndo();
+        } else if (
+          (e.key.toLowerCase() === "z" && e.shiftKey) ||
+          e.key.toLowerCase() === "y"
+        ) {
+          e.preventDefault();
+          handleRedo();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    readOnly,
+    saving,
+    onSavePage,
+    restoreConfirmRev,
+    historyOpen,
+    addSectionOpen,
+    viewMode,
+    activeSectionId,
+    handleUndo,
+    handleRedo,
+  ]);
   const activeDef = activeIdx >= 0 ? sections[activeIdx] : null;
   const activeCanStyle = Boolean(
     activeDef && activeDef.id !== "footnotes" && activeDef.id !== "nav_ctas"
@@ -5498,6 +5832,40 @@ export default function LgVisualPageEditor({
 
   return (
     <div className="space-y-4">
+      {recoverableDraft && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+          <span>
+            <strong>Unsaved browser draft recovered</strong> (saved{" "}
+            {new Date(recoverableDraft.savedAt).toLocaleString()}). Restore local
+            edits or discard?
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                applyPageChange(recoverableDraft.snapshot);
+                setRecoverableDraft(null);
+              }}
+              className="px-3 py-1 rounded-full bg-amber-900 text-white font-bold cursor-pointer"
+            >
+              Restore Draft
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  localStorage.removeItem(`cms_draft_${page.id}`);
+                }
+                setRecoverableDraft(null);
+              }}
+              className="px-3 py-1 rounded-full border border-amber-400 bg-white text-amber-900 font-bold cursor-pointer"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Studio Control Toolbar */}
       <div className="bg-white rounded-2xl border border-[#E5E8DA] p-4 space-y-3 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -5505,7 +5873,7 @@ export default function LgVisualPageEditor({
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-[#FAFAF0] hover:bg-[#F0F5DF] text-xs font-bold text-[#252D02] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-[#F7F8F0] hover:bg-[#F0F5DF] text-xs font-bold text-[#252D02] cursor-pointer"
               title={sidebarCollapsed ? "Show chapter list" : "Expand canvas"}
             >
               <PanelLeft className="w-4 h-4 text-[#598303]" />
@@ -5518,7 +5886,12 @@ export default function LgVisualPageEditor({
                 <span className="text-[11px] font-bold uppercase text-[#598303] truncate">
                   {friendlyTemplateTitle}
                 </span>
-                {isDirty && (
+                {readOnly && (
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-700 text-[10px] font-bold">
+                    Read-Only Reviewer
+                  </span>
+                )}
+                {isDirty && !readOnly && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold">
                     Unsaved changes
                   </span>
@@ -5531,6 +5904,30 @@ export default function LgVisualPageEditor({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Undo / Redo */}
+            {!readOnly && (
+              <div className="inline-flex items-center bg-[#F7F8F0] p-1 rounded-full border border-[#E5E8DA]">
+                <button
+                  type="button"
+                  disabled={past.length === 0}
+                  onClick={handleUndo}
+                  title="Undo (Ctrl+Z)"
+                  className="p-1.5 rounded-full text-[#252D02] hover:bg-white disabled:opacity-30 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={future.length === 0}
+                  onClick={handleRedo}
+                  title="Redo (Ctrl+Y)"
+                  className="p-1.5 rounded-full text-[#252D02] hover:bg-white disabled:opacity-30 cursor-pointer"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* 3-Way View Mode Toggle */}
             <div className="inline-flex items-center bg-[#FAFAF0] p-1 rounded-full border border-[#E5E8DA]">
               {(
@@ -5563,6 +5960,17 @@ export default function LgVisualPageEditor({
               ))}
             </div>
 
+            {/* Revision History */}
+            <button
+              type="button"
+              onClick={openHistoryModal}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-xs font-bold text-[#252D02] cursor-pointer"
+              title="View past saved versions"
+            >
+              <History className="w-3.5 h-3.5 text-[#598303]" />
+              <span>History</span>
+            </button>
+
             {/* Simple vs Advanced Mode */}
             <button
               type="button"
@@ -5591,15 +5999,18 @@ export default function LgVisualPageEditor({
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
 
-            <button
-              type="button"
-              disabled={saving}
-              onClick={onSavePage}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "Saving..." : "Save Chapter"}</span>
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={onSavePage}
+                title="Save Chapter (Ctrl+S)"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? "Saving..." : "Save Chapter"}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -5630,13 +6041,15 @@ export default function LgVisualPageEditor({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setAddSectionOpen(true)}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#8AC900] hover:bg-[#77A60D] text-[#252D02] cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Section
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setAddSectionOpen(true)}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#8AC900] hover:bg-[#77A60D] text-[#252D02] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Section
+            </button>
+          )}
           {advancedMode && (
             <button
               type="button"
@@ -5657,7 +6070,7 @@ export default function LgVisualPageEditor({
         </div>
 
         {/* Hidden Sections Restore Bar */}
-        {hiddenSections.length > 0 && (
+        {hiddenSections.length > 0 && !readOnly && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-dashed border-[#E5E8DA]">
             <span className="text-[11px] font-bold uppercase text-[#535862] mr-1">
               Removed Sections:
@@ -5676,7 +6089,7 @@ export default function LgVisualPageEditor({
                     } else {
                       nextContent.hiddenSections = nextHidden;
                     }
-                    onChangePage({ content: nextContent });
+                    applyPageChange({ content: nextContent });
                     setActiveSectionId(hid);
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#416102] cursor-pointer"
@@ -5697,19 +6110,20 @@ export default function LgVisualPageEditor({
               <FLabel>Chapter Title</FLabel>
               <TextInput
                 value={page.title}
-                onChange={(v) => onChangePage({ title: v })}
+                onChange={(v) => applyPageChange({ title: v })}
               />
             </div>
             <div>
               <FLabel>Colour Rule</FLabel>
               <select
+                disabled={readOnly}
                 value={page.paletteMode}
                 onChange={(e) =>
-                  onChangePage({
+                  applyPageChange({
                     paletteMode: e.target.value as CmsChapterPage["paletteMode"],
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-xs bg-white disabled:opacity-60"
               >
                 <option value="GLOBAL_PSA">GLOBAL_PSA (PSA Green)</option>
                 <option value="SECTOR">SECTOR ({report.sector?.shortCode})</option>
@@ -5719,8 +6133,9 @@ export default function LgVisualPageEditor({
             <div className="flex items-end justify-end gap-2">
               <button
                 type="button"
-                onClick={() => onChangePage({ isVisible: !page.isVisible })}
-                className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                disabled={readOnly}
+                onClick={() => applyPageChange({ isVisible: !page.isVisible })}
+                className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold cursor-pointer disabled:opacity-60 ${
                   page.isVisible
                     ? "bg-white border-[#B2DB79] text-[#416102]"
                     : "bg-amber-50 border-amber-200 text-amber-800"
@@ -5736,14 +6151,16 @@ export default function LgVisualPageEditor({
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={onDeletePage}
-                className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                title="Delete chapter page"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={onDeletePage}
+                  className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                  title="Delete chapter page"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -5755,6 +6172,7 @@ export default function LgVisualPageEditor({
           <FLabel>Advanced Raw JSON Content</FLabel>
           <textarea
             rows={22}
+            readOnly={readOnly}
             value={rawText}
             onChange={(e) => {
               const val = e.target.value;
@@ -5763,7 +6181,7 @@ export default function LgVisualPageEditor({
                 const parsed = JSON.parse(val) as JsonObj;
                 if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
                   setRawError(null);
-                  onChangePage({ content: parsed });
+                  applyPageChange({ content: parsed });
                 } else {
                   setRawError("Root JSON value must be an object.");
                 }
@@ -5780,7 +6198,7 @@ export default function LgVisualPageEditor({
           )}
         </div>
       ) : viewMode === "form" ? (
-        <div className="space-y-4">
+        <fieldset disabled={readOnly} className="space-y-4">
           {sections.map((sec) => (
             <div
               key={sec.id}
@@ -5796,12 +6214,12 @@ export default function LgVisualPageEditor({
                 report={report}
                 advancedMode={advancedMode}
                 builtInSections={builtInSections}
-                onChangePage={onChangePage}
+                onChangePage={applyPageChange}
                 onSectionRemoved={() => setActiveSectionId(null)}
               />
             </div>
           ))}
-        </div>
+        </fieldset>
       ) : (
         <div className="flex flex-col xl:flex-row gap-5 items-start relative">
           {/* Live Real Block Preview Frame */}
@@ -5809,42 +6227,77 @@ export default function LgVisualPageEditor({
             data-cms-report-root
             className="flex-1 min-w-0 w-full rounded-2xl border border-[#D8D4CC] bg-[#FAF8F4] overflow-hidden shadow-sm"
           >
-            <div className="bg-[#252D02] text-white px-4 py-2 flex items-center justify-between text-xs">
+            <div className="bg-[#252D02] text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#8AC900] inline-block" />
                 <span className="font-bold">Live Visual Preview</span>
                 <span className="text-white/70 hidden sm:inline">
-                  — Click any outlined block to edit its content
+                  — Click any outlined block to {readOnly ? "inspect" : "edit its content"}
                 </span>
               </div>
-              <span className="text-[11px] font-semibold text-[#B2DB79]">
-                {report.year} · {friendlyTemplateTitle}
-              </span>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center rounded-full bg-white/10 p-0.5">
+                  {(
+                    [
+                      ["desktop", "Desktop", Monitor],
+                      ["tablet", "Tablet", Tablet],
+                      ["mobile", "Mobile", Smartphone],
+                    ] as const
+                  ).map(([vp, title, Icon]) => (
+                    <button
+                      key={vp}
+                      type="button"
+                      onClick={() => setPreviewViewport(vp)}
+                      title={`${title} preview`}
+                      className={`p-1 rounded-full cursor-pointer transition-colors ${
+                        previewViewport === vp
+                          ? "bg-[#8AC900] text-[#252D02]"
+                          : "text-white/75 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] font-semibold text-[#B2DB79] hidden md:inline">
+                  {report.year} · {friendlyTemplateTitle}
+                </span>
+              </div>
             </div>
 
-            <VisualEditProvider
-              enabled
-              activeSectionId={resolvedActiveSection}
-              onSelectSection={handleSelectSection}
+            <div
+              className={
+                previewViewport === "tablet"
+                  ? "max-w-[768px] mx-auto my-4 rounded-xl border border-[#D8D4CC] overflow-hidden shadow-md bg-[#FAF8F4]"
+                  : previewViewport === "mobile"
+                    ? "max-w-[390px] mx-auto my-4 rounded-xl border border-[#D8D4CC] overflow-hidden shadow-md bg-[#FAF8F4]"
+                    : ""
+              }
             >
-              {page.pageType === "transition" ? (
-                <LgTransitionVisualPreview
-                  report={report}
-                  page={page}
-                  siteSettings={siteSettings}
-                  onSelectPageByType={onSelectPageByType}
-                />
-              ) : (
-                <div className="p-4 sm:p-6">
-                  <LocalGovernmentCmsPageView
-                    data={liveData}
-                    content={page.content || {}}
-                    shellSlug={`cms/${report.slug}`}
-                    onNavigate={onSelectPageByType}
+              <VisualEditProvider
+                enabled={!readOnly}
+                activeSectionId={resolvedActiveSection}
+                onSelectSection={handleSelectSection}
+              >
+                {page.pageType === "transition" ? (
+                  <LgTransitionVisualPreview
+                    report={report}
+                    page={page}
+                    siteSettings={siteSettings}
+                    onSelectPageByType={onSelectPageByType}
                   />
-                </div>
-              )}
-            </VisualEditProvider>
+                ) : (
+                  <div className="p-4 sm:p-6">
+                    <LocalGovernmentCmsPageView
+                      data={liveData}
+                      content={page.content || {}}
+                      shellSlug={`cms/${report.slug}`}
+                      onNavigate={onSelectPageByType}
+                    />
+                  </div>
+                )}
+              </VisualEditProvider>
+            </div>
           </div>
 
           {/* Click-to-Edit Backdrop (Visual Canvas Drawer Mode) */}
@@ -5958,17 +6411,19 @@ export default function LgVisualPageEditor({
               )}
 
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                <LgSectionForm
-                  sectionId={activeDef.id}
-                  page={page}
-                  pages={pages}
-                  report={report}
-                  advancedMode={advancedMode}
-                  builtInSections={builtInSections}
-                  editorTab={resolvedEditorTab}
-                  onChangePage={onChangePage}
-                  onSectionRemoved={() => setActiveSectionId(null)}
-                />
+                <fieldset disabled={readOnly} className="space-y-4">
+                  <LgSectionForm
+                    sectionId={activeDef.id}
+                    page={page}
+                    pages={pages}
+                    report={report}
+                    advancedMode={advancedMode}
+                    builtInSections={builtInSections}
+                    editorTab={resolvedEditorTab}
+                    onChangePage={applyPageChange}
+                    onSectionRemoved={() => setActiveSectionId(null)}
+                  />
+                </fieldset>
               </div>
 
               <div
@@ -5989,15 +6444,17 @@ export default function LgVisualPageEditor({
                     Changes preview live on left
                   </span>
                 )}
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={onSavePage}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-xs font-bold cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? "Saving..." : "Save Chapter"}</span>
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={onSavePage}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-xs font-bold cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? "Saving..." : "Save Chapter"}</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -6005,17 +6462,102 @@ export default function LgVisualPageEditor({
       )}
 
       <LgAddSectionModal
-        open={addSectionOpen}
+        open={addSectionOpen && !readOnly}
         existingSections={builtInSections}
         onClose={() => setAddSectionOpen(false)}
         onAdd={(newSec) => {
           const nextList = [...customSections, newSec];
-          onChangePage({
+          applyPageChange({
             content: { ...(page.content || {}), customSections: nextList },
           });
           setShowRawJson(false);
           setActiveSectionId(newSec.id);
         }}
+      />
+
+      {historyOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-2xl border border-[#E5E8DA] shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5 text-[#046D2A]" />
+                <h3 className="text-base font-extrabold text-[#252D02]">
+                  Revision History — {page.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="w-7 h-7 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] flex items-center justify-center text-[#535862] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {historyError && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">
+                {historyError}
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {historyLoading ? (
+                <p className="text-xs text-[#535862] py-6 text-center">
+                  Loading saved revisions...
+                </p>
+              ) : revisions.length === 0 ? (
+                <p className="text-xs text-[#535862] py-6 text-center">
+                  No previous revisions yet. Revisions are recorded automatically each
+                  time you save changes.
+                </p>
+              ) : (
+                revisions.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] p-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#252D02] truncate">
+                        {rev.title}
+                      </div>
+                      <div className="text-[11px] text-[#535862]">
+                        {new Date(rev.createdAt).toLocaleString()}
+                        {rev.editedBy ? ` · ${rev.editedBy}` : ""}
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => setRestoreConfirmRev(rev)}
+                        className="px-3 py-1.5 rounded-full border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#046D2A] text-xs font-bold shrink-0 cursor-pointer"
+                      >
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(restoreConfirmRev)}
+        title="Restore Previous Revision?"
+        message={
+          restoreConfirmRev
+            ? `This will replace the current chapter content with the snapshot saved on ${new Date(restoreConfirmRev.createdAt).toLocaleString()} (your current live version will also be backed up in history).`
+            : ""
+        }
+        confirmLabel="Restore Revision"
+        loading={restoringRev}
+        onCancel={() => setRestoreConfirmRev(null)}
+        onConfirm={confirmRestoreRevision}
       />
     </div>
   );

@@ -1,8 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import { requireAuth, requireRole } from "../middleware/auth";
+import {
+  requireAuth,
+  requireRole,
+  signPreviewToken,
+} from "../middleware/auth";
 import { safeJsonParse } from "../lib/colourUtils";
+import { replaceYearInContent } from "../lib/securityUtils";
 import { buildDefaultPagesForSector } from "../lib/templateDefaults";
 import { triggerFrontendRevalidation } from "../lib/revalidate";
 
@@ -286,7 +291,7 @@ router.post(
     const clonedTitle =
       parsed.data.title ||
       (source.title.includes(String(source.year))
-        ? source.title.replaceAll(String(source.year), String(targetYear))
+        ? replaceYearInContent(source.title, source.year, targetYear)
         : `${targetYear} ${source.sector.name} Workforce Insights Report`);
 
     const prevPdfs = safeJsonParse<
@@ -312,31 +317,53 @@ router.post(
           year: targetYear,
           title: clonedTitle,
           slug: finalSlug,
-          shortDescription: source.shortDescription,
+          shortDescription: replaceYearInContent(
+            source.shortDescription,
+            source.year,
+            targetYear
+          ),
           coverImageUrl: source.coverImageUrl,
           pdfFileUrl: "",
           previousPdfsJson: JSON.stringify(prevPdfs),
           psaSectorPageUrl: source.psaSectorPageUrl,
           contactUrl: source.contactUrl,
-          landingIntroDesc: source.landingIntroDesc,
-          landingExecDesc: source.landingExecDesc,
+          landingIntroDesc: replaceYearInContent(
+            source.landingIntroDesc,
+            source.year,
+            targetYear
+          ),
+          landingExecDesc: replaceYearInContent(
+            source.landingExecDesc,
+            source.year,
+            targetYear
+          ),
           status: parsed.data.status || "DRAFT",
           isFeatured: false,
           pages: {
             create: source.pages.map((p) => {
-              const sourceYearStr = String(source.year);
-              const targetYearStr = String(targetYear);
+              const parsedContent = safeJsonParse<Record<string, unknown>>(
+                p.contentJson,
+                {}
+              );
+              const parsedFootnotes = safeJsonParse<unknown[]>(
+                p.footnotesJson,
+                []
+              );
               return {
                 pageType: p.pageType,
-                title: p.title.replaceAll(sourceYearStr, targetYearStr),
+                title: replaceYearInContent(p.title, source.year, targetYear),
                 slug: p.slug,
                 sortOrder: p.sortOrder,
                 isVisible: p.isVisible,
                 paletteMode: p.paletteMode,
                 subSectorCode: p.subSectorCode,
                 layoutVariant: p.layoutVariant,
-                contentJson: p.contentJson,
-                footnotesJson: p.footnotesJson,
+                contentJson: JSON.stringify(
+                  replaceYearInContent(parsedContent, source.year, targetYear)
+                ),
+                footnotesJson: JSON.stringify(
+                  replaceYearInContent(parsedFootnotes, source.year, targetYear)
+                ),
               };
             }),
           },
@@ -349,6 +376,25 @@ router.post(
     });
 
     res.status(201).json(formatReport(cloned));
+  }
+);
+
+router.post(
+  "/:id/preview-token",
+  requireAuth,
+  async (req, res) => {
+    const report = await prisma.report.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, slug: true, title: true },
+    });
+    if (!report) {
+      res.status(404).json({ error: "Report not found" });
+      return;
+    }
+    res.json({
+      token: signPreviewToken(report.slug),
+      slug: report.slug,
+    });
   }
 );
 
@@ -374,7 +420,24 @@ router.put(
     const data: Record<string, unknown> = {};
     if (parsed.data.year !== undefined) data.year = parsed.data.year;
     if (parsed.data.title !== undefined) data.title = parsed.data.title;
-    if (parsed.data.slug !== undefined) data.slug = slugify(parsed.data.slug);
+    if (parsed.data.slug !== undefined) {
+      const nextSlug = slugify(parsed.data.slug);
+      if (!nextSlug || nextSlug.length < 3) {
+        res.status(400).json({ error: "Slug must be at least 3 characters" });
+        return;
+      }
+      const conflict = await prisma.report.findFirst({
+        where: { slug: nextSlug, NOT: { id: req.params.id } },
+        select: { id: true },
+      });
+      if (conflict) {
+        res
+          .status(409)
+          .json({ error: "A report with that URL slug already exists" });
+        return;
+      }
+      data.slug = nextSlug;
+    }
     if (parsed.data.shortDescription !== undefined)
       data.shortDescription = parsed.data.shortDescription;
     if (parsed.data.coverImageUrl !== undefined)
@@ -404,11 +467,14 @@ router.put(
       },
     });
 
-    await triggerFrontendRevalidation([
+    const paths = new Set([
       "/reports",
+      `/reports/${existing.slug}`,
+      `/reports/cms/${existing.slug}`,
       `/reports/${updated.slug}`,
       `/reports/cms/${updated.slug}`,
     ]);
+    await triggerFrontendRevalidation(Array.from(paths));
     res.json(formatReport(updated));
   }
 );

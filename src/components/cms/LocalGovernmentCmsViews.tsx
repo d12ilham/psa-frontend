@@ -46,7 +46,12 @@ import {
   getLgTabExtras,
   getLgTabHiddenBlocks,
 } from "@/lib/lgStateTerritoryHelpers";
-import type { CmsFootnote, PublicReportPageResponse } from "@/lib/cmsApi";
+import {
+  resolveCmsAssetUrl,
+  sanitizeHref,
+  type CmsFootnote,
+  type PublicReportPageResponse,
+} from "@/lib/cmsApi";
 
 export { LgHeroActionButtons };
 
@@ -100,7 +105,7 @@ function LgFootnoteRow({ fn }: { fn: CmsFootnote }) {
           <>
             {fn.url ? (
               <a
-                href={fn.url}
+                href={sanitizeHref(fn.url)}
                 target={fn.openInNewTab === false ? "_self" : "_blank"}
                 rel="noopener noreferrer"
                 className="text-active underline underline-offset-2 hover:text-lg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-active"
@@ -2563,7 +2568,7 @@ function LgStateTerritoryCmsView({
       <>
         {citation.slice(0, pos)}
         <a
-          href={href}
+          href={sanitizeHref(href)}
           target="_blank"
           rel="noopener noreferrer"
           className={sourceLinkClass}
@@ -2782,7 +2787,7 @@ function LgStateTerritoryCmsView({
                               {kpi.sourceText}{" "}
                               {kpi.sourceLinkText && kpi.sourceUrl ? (
                                 <a
-                                  href={kpi.sourceUrl}
+                                  href={sanitizeHref(kpi.sourceUrl)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={sourceLinkClass}
@@ -3188,16 +3193,23 @@ function LgStateTerritoryCmsView({
                         </p>
                         <div className="border-t border-gray-100 my-2" />
                         <p className="text-xs text-active">
-                          Source: Australian Bureau of Statistics (ABS),{" "}
-                          <a
-                            href={absUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={sourceLinkClass}
-                          >
-                            Public sector employment and earnings
-                          </a>
-                          , 2025, Table 2.
+                          {metrics.stateEmployeesSource ===
+                          "ABS, Public sector employment and earnings, 2025, Table 2" ? (
+                            <>
+                              Source: Australian Bureau of Statistics (ABS),{" "}
+                              <a
+                                href={sanitizeHref(absUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={sourceLinkClass}
+                              >
+                                Public sector employment and earnings
+                              </a>
+                              , 2025, Table 2.
+                            </>
+                          ) : (
+                            `Source: ${metrics.stateEmployeesSource}`
+                          )}
                         </p>
                       </div>
 
@@ -6567,9 +6579,10 @@ function LgLookingForwardCmsView({
             </button>
 
             <a
-              href={
-                data.report.contactUrl || "https://publicskillsaustralia.org.au/contact"
-              }
+              href={sanitizeHref(
+                data.report.contactUrl ||
+                  "https://publicskillsaustralia.org.au/contact"
+              )}
               target="_blank"
               rel="noopener noreferrer"
               className="border border-gray200 hover:bg-gray200 text-gray800 text-sm font-bold px-6 py-3 rounded-full cursor-pointer transition-[background-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-sm motion-reduce:hover:translate-y-0 no-underline inline-flex items-center justify-center"
@@ -6696,7 +6709,9 @@ function LgDownloadsCmsView({
             </div>
             <div>
               <a
-                href={str(full.url, "#")}
+                href={sanitizeHref(
+                  resolveCmsAssetUrl(str(full.url, "#")) || "#"
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-sweep-white-notes text-gray800 font-bold text-xs px-6 py-3 rounded-full inline-flex items-center gap-2 cursor-pointer shadow-xs no-underline"
@@ -6729,7 +6744,9 @@ function LgDownloadsCmsView({
                   return (
                   <a
                     key={idx}
-                    href={str(pr.url, "#")}
+                    href={sanitizeHref(
+                      resolveCmsAssetUrl(str(pr.url, "#")) || "#"
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
@@ -6893,6 +6910,14 @@ export function LocalGovernmentCmsPageView({
         return (
           <LgDownloadsCmsView content={content} onNavigate={onNavigate} />
         );
+      case "custom_page":
+        return (
+          <LgCustomPageCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
+        );
       default:
         return null;
     }
@@ -6902,5 +6927,65 @@ export function LocalGovernmentCmsPageView({
     <LgBuilderContentProvider content={content} onNavigate={onNavigate}>
       {renderTemplate()}
     </LgBuilderContentProvider>
+  );
+}
+
+function LgCustomPageCmsView({
+  data,
+  content,
+  onNavigate,
+}: {
+  data: PublicReportPageResponse;
+  content: JsonObj;
+  onNavigate: (pt: string) => void;
+}) {
+  const heroStyle = getSectionStyleObj(content, "hero");
+  const eyebrow = str(content.eyebrow);
+  const title = str(content.title, data.page.title);
+  const intro = str(content.intro);
+  const heroButtons = resolveLgHeroButtons(content, []);
+
+  return (
+    <div className="space-y-6">
+      <LgCustomSectionSlot anchor="__top__" />
+
+      <EditableBlock sectionId="hero" label="Page Header & Intro">
+        <section
+          data-report-surface="card"
+          style={getLgBorderStyle(heroStyle, "all")}
+          className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 space-y-4"
+        >
+          {eyebrow && (
+            <span
+              style={getLgEyebrowColorStyle(content)}
+              className="text-xs font-semibold uppercase tracking-wider text-[#728C28] block"
+            >
+              {eyebrow}
+            </span>
+          )}
+          <h1
+            style={getLgHeadingStyle(heroStyle)}
+            className="text-2xl sm:text-4xl font-bold text-gray800 leading-tight"
+          >
+            {title}
+          </h1>
+          {intro && (
+            <p
+              style={getLgTextStyle(heroStyle)}
+              className="text-sm sm:text-base text-gray600 leading-relaxed max-w-4xl"
+            >
+              <LgRichInline text={intro} />
+            </p>
+          )}
+          {heroButtons.length > 0 && (
+            <LgHeroActionButtons buttons={heroButtons} onNavigate={onNavigate} />
+          )}
+        </section>
+      </EditableBlock>
+
+      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot anchor="__bottom__" />
+      <LgSourcesCard footnotes={data.page.footnotes || []} />
+    </div>
   );
 }

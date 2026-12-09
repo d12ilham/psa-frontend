@@ -4,14 +4,18 @@ import React, { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Download,
   Eye,
   EyeOff,
   Plus,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { FriendlyImagePicker } from "@/components/admin/LgVisualPickers";
 import { LgElementsListEditor } from "@/components/admin/LgCustomSectionEditor";
+import { CsvTableImportModal } from "@/components/admin/CsvTableImportModal";
+import { toCsvText, triggerCsvDownload } from "@/lib/csvHelpers";
 import {
   getLgNationalKpiCards,
   getLgNationalMetrics,
@@ -222,6 +226,55 @@ export function LgStateTerritoryEditor({
   const [natSearch, setNatSearch] = useState("");
   const [cmpSearch, setCmpSearch] = useState("");
   const [oslSearch, setOslSearch] = useState("");
+  const [csvModalTarget, setCsvModalTarget] = useState<
+    null | "national" | "osl" | "compare"
+  >(null);
+
+  const normalizeRating = (raw?: string): string => {
+    const up = (raw || "").trim().toUpperCase();
+    return up === "S" || up === "R" || up === "NS" ? up : "-";
+  };
+
+  const handleExportNationalCsv = () => {
+    const header = ["Occupation", "AUS", ...stateOrder];
+    const rows = nationalOccs.map((r) => [
+      str(r.name),
+      str(r.aus, "-"),
+      ...stateOrder.map((c) => str(r[c.toLowerCase()], "-")),
+    ]);
+    triggerCsvDownload("lg-national-shortage-table.csv", toCsvText([header, ...rows]));
+  };
+
+  const handleExportOslCsv = () => {
+    const oslRows = arr<JsonObj>(activeState.oslTable);
+    const header = ["Occupation", "State Rating", "National Rating"];
+    const rows = oslRows.map((r) => [
+      str(r.occupation),
+      str(r.stateShortage, "-"),
+      str(r.nationalShortage, "-"),
+    ]);
+    triggerCsvDownload(
+      `lg-${activeCode.toLowerCase()}-osl-table.csv`,
+      toCsvText([header, ...rows])
+    );
+  };
+
+  const handleExportCompareCsv = () => {
+    const header = ["Occupation", "AUS", ...stateOrder];
+    const rows = compareOccs.map((r) => [
+      str(r.name),
+      str(r.aus, "-"),
+      ...stateOrder.map((c) => {
+        const cell = r[c.toLowerCase()];
+        if (cell && typeof cell === "object" && !Array.isArray(cell)) {
+          const obj = cell as JsonObj;
+          return `${str(obj.val, "-")}:${str(obj.type, "S")}`;
+        }
+        return str(cell, "-");
+      }),
+    ]);
+    triggerCsvDownload("lg-compare-table.csv", toCsvText([header, ...rows]));
+  };
 
   const stateOrder = getLgStateOrder(content);
   const [activeStateCode, setActiveStateCode] = useState(
@@ -639,6 +692,13 @@ export function LgStateTerritoryEditor({
               />
             </div>
             <div>
+              <FLabel>State Employees Card Source Citation</FLabel>
+              <TextInput
+                value={metrics.stateEmployeesSource}
+                onChange={(v) => patchMetric("stateEmployeesSource", v)}
+              />
+            </div>
+            <div>
               <FLabel>Shortage Matrix Heading</FLabel>
               <TextInput
                 value={metrics.nationalTableTitle}
@@ -664,25 +724,41 @@ export function LgStateTerritoryEditor({
 
           {/* National Occupation Shortage Table Editor */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <FLabel>National Shortage Table ({nationalOccs.length} rows)</FLabel>
-              <button
-                type="button"
-                onClick={() => {
-                  const row: JsonObj = {
-                    name: "New Occupation",
-                    lgSpecific: "",
-                    aus: "-",
-                  };
-                  stateOrder.forEach((c) => {
-                    row[c.toLowerCase()] = "-";
-                  });
-                  patch({ nationalOccupations: [row, ...nationalOccs] });
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
-              >
-                <Plus className="w-3 h-3" /> Add Row
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportNationalCsv}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-[#252D02] text-[11px] font-bold cursor-pointer"
+                >
+                  <Download className="w-3 h-3" /> Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCsvModalTarget("national")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#046D2A] text-[11px] font-bold cursor-pointer"
+                >
+                  <Upload className="w-3 h-3" /> Import CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const row: JsonObj = {
+                      name: "New Occupation",
+                      lgSpecific: "",
+                      aus: "-",
+                    };
+                    stateOrder.forEach((c) => {
+                      row[c.toLowerCase()] = "-";
+                    });
+                    patch({ nationalOccupations: [row, ...nationalOccs] });
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Add Row
+                </button>
+              </div>
             </div>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1009,37 +1085,53 @@ export function LgStateTerritoryEditor({
                 value={metrics.section2Title}
                 onChange={(v) => patchMetric("section2Title", v)}
               />
-              <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <FLabel>
                   {activeCode} OSL Validation Table (
                   {arr<JsonObj>(activeState.oslTable).length} rows)
                 </FLabel>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prevOsl = arr<JsonObj>(activeState.oslTable);
-                    patch({
-                      statesData: {
-                        ...statesMap,
-                        [activeCode]: {
-                          ...activeState,
-                          code: activeCode,
-                          oslTable: [
-                            ...prevOsl,
-                            {
-                              occupation: "New Occupation",
-                              stateShortage: "S",
-                              nationalShortage: "NS",
-                            },
-                          ],
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleExportOslCsv}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-[#252D02] text-[11px] font-bold cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" /> Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCsvModalTarget("osl")}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#046D2A] text-[11px] font-bold cursor-pointer"
+                  >
+                    <Upload className="w-3 h-3" /> Import CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prevOsl = arr<JsonObj>(activeState.oslTable);
+                      patch({
+                        statesData: {
+                          ...statesMap,
+                          [activeCode]: {
+                            ...activeState,
+                            code: activeCode,
+                            oslTable: [
+                              ...prevOsl,
+                              {
+                                occupation: "New Occupation",
+                                stateShortage: "S",
+                                nationalShortage: "NS",
+                              },
+                            ],
+                          },
                         },
-                      },
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" /> Add OSL Row
-                </button>
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add OSL Row
+                  </button>
+                </div>
               </div>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1354,21 +1446,37 @@ export function LgStateTerritoryEditor({
               onChange={(nextP) => patchMetric("compareTableParagraphs", nextP)}
             />
 
-            <div className="flex items-center justify-between gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <FLabel>Compare Table Rows ({compareOccs.length})</FLabel>
-              <button
-                type="button"
-                onClick={() => {
-                  const row: JsonObj = { name: "New Occupation", aus: "-" };
-                  stateOrder.forEach((c) => {
-                    row[c.toLowerCase()] = "-";
-                  });
-                  patch({ compareOccupations: [row, ...compareOccs] });
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
-              >
-                <Plus className="w-3 h-3" /> Add Row
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportCompareCsv}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-[#252D02] text-[11px] font-bold cursor-pointer"
+                >
+                  <Download className="w-3 h-3" /> Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCsvModalTarget("compare")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#F0F5DF] text-[#046D2A] text-[11px] font-bold cursor-pointer"
+                >
+                  <Upload className="w-3 h-3" /> Import CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const row: JsonObj = { name: "New Occupation", aus: "-" };
+                    stateOrder.forEach((c) => {
+                      row[c.toLowerCase()] = "-";
+                    });
+                    patch({ compareOccupations: [row, ...compareOccs] });
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Add Row
+                </button>
+              </div>
             </div>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#535862] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1508,6 +1616,100 @@ export function LgStateTerritoryEditor({
           />
         </div>
       )}
+
+      <CsvTableImportModal
+        open={csvModalTarget !== null}
+        title={
+          csvModalTarget === "national"
+            ? "Import National Shortage Table CSV"
+            : csvModalTarget === "osl"
+              ? `Import ${activeCode} OSL Validation CSV`
+              : "Import Compare States Table CSV"
+        }
+        description="Replaces the current table rows with the imported CSV rows."
+        expectedColumnsHint={
+          csvModalTarget === "osl"
+            ? "Occupation, State Rating (- / S / R / NS), National Rating (- / S / R / NS)"
+            : csvModalTarget === "compare"
+              ? `Occupation, AUS, ${stateOrder.join(", ")} (cells accept - or rank:badge e.g. 1:S)`
+              : `Occupation, AUS, ${stateOrder.join(", ")} (ratings: -, S, R, NS)`
+        }
+        sampleCsv={
+          csvModalTarget === "osl"
+            ? "Occupation,State Rating,National Rating\nBuilding Surveyor,S,S\nCivil Engineer,R,S"
+            : csvModalTarget === "compare"
+              ? `Occupation,AUS,${stateOrder.join(",")}\nCivil Engineer,S,${stateOrder.map((_, idx) => (idx === 0 ? "1:S" : "-")).join(",")}`
+              : `Occupation,AUS,${stateOrder.join(",")}\nCivil Engineer,S,${stateOrder.map(() => "S").join(",")}`
+        }
+        onClose={() => setCsvModalTarget(null)}
+        onImportRows={(rows) => {
+          if (csvModalTarget === "national") {
+            const nextRows = rows
+              .filter((r) => (r[0] || "").trim().length > 0)
+              .map((r) => {
+                const obj: JsonObj = {
+                  name: r[0].trim(),
+                  lgSpecific: "",
+                  aus: normalizeRating(r[1]),
+                };
+                stateOrder.forEach((c, idx) => {
+                  obj[c.toLowerCase()] = normalizeRating(r[idx + 2]);
+                });
+                return obj;
+              });
+            patch({ nationalOccupations: nextRows });
+          } else if (csvModalTarget === "osl") {
+            const nextOsl = rows
+              .filter((r) => (r[0] || "").trim().length > 0)
+              .map((r) => ({
+                occupation: r[0].trim(),
+                stateShortage: normalizeRating(r[1]),
+                nationalShortage: normalizeRating(r[2]),
+              }));
+            patch({
+              statesData: {
+                ...statesMap,
+                [activeCode]: {
+                  ...activeState,
+                  code: activeCode,
+                  oslTable: nextOsl,
+                },
+              },
+            });
+          } else if (csvModalTarget === "compare") {
+            const nextCompare = rows
+              .filter((r) => (r[0] || "").trim().length > 0)
+              .map((r) => {
+                const obj: JsonObj = {
+                  name: r[0].trim(),
+                  aus: normalizeRating(r[1]),
+                };
+                stateOrder.forEach((c, idx) => {
+                  const raw = (r[idx + 2] || "").trim();
+                  if (!raw || raw === "-") {
+                    obj[c.toLowerCase()] = "-";
+                  } else if (raw.includes(":")) {
+                    const [valPart, typePart] = raw.split(":");
+                    const normType = normalizeRating(typePart);
+                    obj[c.toLowerCase()] = {
+                      val: valPart.trim() || "1",
+                      type: normType === "-" ? "S" : normType,
+                    };
+                  } else {
+                    const up = raw.toUpperCase();
+                    if (up === "S" || up === "R" || up === "NS") {
+                      obj[c.toLowerCase()] = { val: "1", type: up };
+                    } else {
+                      obj[c.toLowerCase()] = { val: raw, type: "S" };
+                    }
+                  }
+                });
+                return obj;
+              });
+            patch({ compareOccupations: nextCompare });
+          }
+        }}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  GripVertical,
   Heading2,
   Image as ImageIcon,
   LayoutGrid,
@@ -33,6 +34,7 @@ import {
   SimpleRichTextTip,
 } from "@/components/admin/LgVisualPickers";
 import { LgHeroButtonsField } from "@/components/admin/LgHeroButtonsField";
+import { RichTextArea } from "@/components/admin/AdminUiHelpers";
 import {
   createDefaultElement,
   createPresetSection,
@@ -291,7 +293,7 @@ function SingleElementEditor({
           <SimpleRichTextTip />
           <div>
             <FLabel>Paragraph Text</FLabel>
-            <TextArea
+            <RichTextArea
               rows={4}
               value={element.text}
               onChange={(v) => onChange({ ...element, text: v })}
@@ -987,7 +989,7 @@ function SingleElementEditor({
           </div>
           <div>
             <FLabel>Callout Body Text</FLabel>
-            <TextArea
+            <RichTextArea
               rows={3}
               value={element.text}
               onChange={(v) => onChange({ ...element, text: v })}
@@ -1059,6 +1061,8 @@ export function LgElementsListEditor({
 }) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   const [showPalette, setShowPalette] = useState(false);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
 
   const move = (idx: number, dir: -1 | 1) => {
     const target = idx + dir;
@@ -1068,6 +1072,15 @@ export function LgElementsListEditor({
     copy.splice(target, 0, item);
     onChange(copy);
     setOpenIdx(target);
+  };
+
+  const reorderDrop = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    const copy = [...elements];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    onChange(copy);
+    setOpenIdx(toIdx);
   };
 
   const handleAdd = (type: LgSectionElementType) => {
@@ -1105,12 +1118,46 @@ export function LgElementsListEditor({
 
       {elements.map((el, idx) => {
         const isOpen = openIdx === idx;
+        const isDropTarget = dropTargetIdx === idx && dragIdx !== idx;
         return (
           <div
             key={idx}
-            className="rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] overflow-hidden"
+            onDragOver={(e) => {
+              if (dragIdx === null) return;
+              e.preventDefault();
+              if (dropTargetIdx !== idx) setDropTargetIdx(idx);
+            }}
+            onDrop={(e) => {
+              if (dragIdx === null) return;
+              e.preventDefault();
+              reorderDrop(dragIdx, idx);
+              setDragIdx(null);
+              setDropTargetIdx(null);
+            }}
+            className={`rounded-xl border bg-[#F7F8F0] overflow-hidden transition-all ${
+              isDropTarget
+                ? "border-[#046D2A] ring-2 ring-[#8AC900]"
+                : "border-[#E5E8DA]"
+            }`}
           >
-            <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-white border-b border-[#E5E8DA]">
+            <div
+              draggable
+              onDragStart={(e) => {
+                setDragIdx(idx);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragEnd={() => {
+                setDragIdx(null);
+                setDropTargetIdx(null);
+              }}
+              className="flex items-center justify-between gap-2 px-3 py-2.5 bg-white border-b border-[#E5E8DA]"
+            >
+              <span
+                className="text-[#98A2B3] hover:text-[#252D02] cursor-grab active:cursor-grabbing shrink-0"
+                title="Drag to reorder element"
+              >
+                <GripVertical className="w-4 h-4" />
+              </span>
               <button
                 type="button"
                 onClick={() => setOpenIdx(isOpen ? null : idx)}
@@ -1439,6 +1486,7 @@ export function LgCustomSectionForm({
   onDelete: () => void;
 }) {
   const [activeColIdx, setActiveColIdx] = useState(0);
+  const [styleColIdx, setStyleColIdx] = useState(0);
   const currentPlacement = buildPlacementValue(
     section.anchorSectionId,
     section.placement || "after"
@@ -1447,6 +1495,7 @@ export function LgCustomSectionForm({
   const resolvedLayout: LgSectionColumnLayout =
     section.columnLayout || (cols.length > 1 ? (String(cols.length) as LgSectionColumnLayout) : "1");
   const safeColIdx = Math.min(activeColIdx, Math.max(0, cols.length - 1));
+  const safeStyleColIdx = Math.min(styleColIdx, Math.max(0, cols.length - 1));
   const currentCol = cols[safeColIdx] || { id: "col_1", elements: [] };
 
   const handleUpdateColumnElements = (nextElements: LgSectionElement[]) => {
@@ -1465,7 +1514,21 @@ export function LgCustomSectionForm({
     });
   };
 
+  const handleUpdateColumnStyle = (colIndex: number, nextStyle: LgStyleProps) => {
+    const existing = Array.isArray(section.columnStyles)
+      ? section.columnStyles
+      : [];
+    const nextColumnStyles: LgStyleProps[] = cols.map((_, idx) =>
+      idx === colIndex ? nextStyle : existing[idx] ? { ...existing[idx] } : {}
+    );
+    onChange({ ...section, columnStyles: nextColumnStyles });
+  };
+
   if (editorTab === "style") {
+    const currentColStyle =
+      (Array.isArray(section.columnStyles)
+        ? section.columnStyles[safeStyleColIdx]
+        : undefined) || {};
     return (
       <div className="space-y-4">
         <div className="p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-3">
@@ -1483,6 +1546,79 @@ export function LgCustomSectionForm({
             onChange={(nextStyle) => onChange({ ...section, style: nextStyle })}
           />
         </div>
+
+        {cols.length > 1 && (
+          <div className="p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-3">
+            <div>
+              <FLabel>Column Vertical Alignment</FLabel>
+              <div className="grid grid-cols-3 gap-1.5 mt-1">
+                {(
+                  [
+                    ["top", "Top"],
+                    ["center", "Center"],
+                    ["stretch", "Stretch"],
+                  ] as const
+                ).map(([val, lbl]) => {
+                  const active = (section.columnAlign || "top") === val;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => onChange({ ...section, columnAlign: val })}
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+                        active
+                          ? "bg-[#046D2A] text-white border-[#046D2A]"
+                          : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#F0F5DF]"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-[#E5E8DA]">
+              <FLabel>Per-Column Style Overrides</FLabel>
+              <div className="flex flex-wrap gap-1.5">
+                {cols.map((col, idx) => (
+                  <button
+                    key={col.id || idx}
+                    type="button"
+                    onClick={() => setStyleColIdx(idx)}
+                    className={`flex-1 min-w-[80px] px-2.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                      idx === safeStyleColIdx
+                        ? "bg-[#046D2A] text-white"
+                        : "bg-white text-[#535862] border border-[#E5E8DA] hover:bg-[#F0F5DF] hover:text-[#252D02]"
+                    }`}
+                  >
+                    Column {idx + 1}
+                  </button>
+                ))}
+              </div>
+              <FriendlyThemeColorPicker
+                label={`Column ${safeStyleColIdx + 1} Background Tint`}
+                value={currentColStyle.bgColor}
+                advancedMode={advancedMode}
+                onChange={(hex) =>
+                  handleUpdateColumnStyle(safeStyleColIdx, {
+                    ...currentColStyle,
+                    bgColor: hex,
+                  })
+                }
+              />
+              <FriendlyAppearancePanel
+                title={`Column ${safeStyleColIdx + 1} Border, Colour & Font Sizes`}
+                value={currentColStyle}
+                advancedMode={advancedMode}
+                onChange={(nextStyle) =>
+                  handleUpdateColumnStyle(safeStyleColIdx, nextStyle)
+                }
+              />
+            </div>
+          </div>
+        )}
+
         <p className="text-[11px] text-[#535862] px-1">
           To adjust individual element colours or sizes inside this custom
           section, edit the elements under the <strong>Content</strong> tab.

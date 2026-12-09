@@ -1,5 +1,10 @@
 export async function triggerFrontendRevalidation(paths: string[] = ["/reports"]) {
-  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+  const rawFrontendUrls = process.env.FRONTEND_URL || "http://localhost:3000";
+  const frontendUrl =
+    rawFrontendUrls
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)[0] || "";
   const secret = process.env.REVALIDATION_SECRET || "";
 
   if (!frontendUrl || !secret) {

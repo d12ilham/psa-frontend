@@ -2,6 +2,34 @@ export const CMS_API_BASE = (
   process.env.NEXT_PUBLIC_CMS_API_URL || "http://localhost:4000/api/v1"
 ).replace(/\/$/, "");
 
+export const CMS_ORIGIN = CMS_API_BASE.replace(/\/api\/v1$/, "");
+
+export function resolveCmsAssetUrl(url?: string | null): string {
+  if (!url || typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("/uploads/")) {
+    return `${CMS_ORIGIN}${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function sanitizeHref(raw?: string | null): string {
+  if (!raw || typeof raw !== "string") return "#";
+  const trimmed = raw.trim();
+  if (!trimmed) return "#";
+  if (trimmed.startsWith("/uploads/")) {
+    return resolveCmsAssetUrl(trimmed);
+  }
+  if (trimmed.startsWith("/") || trimmed.startsWith("#")) {
+    return trimmed;
+  }
+  if (/^(https?:|mailto:|tel:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return "#";
+}
+
 export const STATIC_2026_SLUGS = new Set([
   "local-government-workforce-insights-report",
   "public-safety-wir-2026",
@@ -240,6 +268,17 @@ export function clearCmsSession() {
   localStorage.removeItem(USER_KEY);
 }
 
+export class CmsApiError extends Error {
+  status: number;
+  references?: string[];
+  constructor(message: string, status: number, references?: string[]) {
+    super(message);
+    this.name = "CmsApiError";
+    this.status = status;
+    this.references = references;
+  }
+}
+
 async function cmsFetch<T>(
   path: string,
   options: RequestInit & { auth?: boolean } = {}
@@ -271,7 +310,10 @@ async function cmsFetch<T>(
       typeof payload?.error === "string"
         ? payload.error
         : `CMS API error (${res.status})`;
-    throw new Error(msg);
+    const refs = Array.isArray(payload?.references)
+      ? (payload.references as string[])
+      : undefined;
+    throw new CmsApiError(msg, res.status, refs);
   }
   return payload as T;
 }
@@ -288,6 +330,61 @@ export async function loginCms(email: string, password: string) {
 
 export async function getCmsMe() {
   return cmsFetch<{ user: CmsUser }>("/auth/me", { auth: true });
+}
+
+export async function changeOwnPassword(
+  currentPassword: string,
+  newPassword: string
+) {
+  return cmsFetch<{ updated: boolean }>("/auth/password", {
+    method: "PUT",
+    auth: true,
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
+export interface CmsAdminUserRecord extends CmsUser {
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function getCmsUsers() {
+  return cmsFetch<CmsAdminUserRecord[]>("/auth/users", { auth: true });
+}
+
+export async function createCmsUser(payload: {
+  email: string;
+  name: string;
+  password: string;
+  role: "SUPER_ADMIN" | "EDITOR" | "REVIEWER";
+}) {
+  return cmsFetch<CmsAdminUserRecord>("/auth/users", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCmsUser(
+  id: string,
+  payload: {
+    name?: string;
+    role?: "SUPER_ADMIN" | "EDITOR" | "REVIEWER";
+    password?: string;
+  }
+) {
+  return cmsFetch<CmsAdminUserRecord>(`/auth/users/${id}`, {
+    method: "PUT",
+    auth: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCmsUser(id: string) {
+  return cmsFetch<{ deleted: boolean; id: string }>(`/auth/users/${id}`, {
+    method: "DELETE",
+    auth: true,
+  });
 }
 
 // Site Settings & Theme
@@ -380,6 +477,16 @@ export async function deleteAdminReport(id: string) {
   });
 }
 
+export async function createReportPreviewToken(id: string) {
+  return cmsFetch<{ token: string; slug: string }>(
+    `/reports/${id}/preview-token`,
+    {
+      method: "POST",
+      auth: true,
+    }
+  );
+}
+
 // Chapter Pages
 export async function createChapterPage(
   reportId: string,
@@ -423,6 +530,35 @@ export async function reorderChapterPages(reportId: string, pageIds: string[]) {
   });
 }
 
+export interface CmsChapterPageRevision {
+  id: string;
+  pageId: string;
+  title: string;
+  editedBy: string;
+  createdAt: string;
+  content: Record<string, unknown>;
+  footnotes: CmsFootnote[];
+}
+
+export async function getChapterPageRevisions(pageId: string) {
+  return cmsFetch<CmsChapterPageRevision[]>(`/pages/${pageId}/revisions`, {
+    auth: true,
+  });
+}
+
+export async function restoreChapterPageRevision(
+  pageId: string,
+  revisionId: string
+) {
+  return cmsFetch<CmsChapterPage>(
+    `/pages/${pageId}/revisions/${revisionId}/restore`,
+    {
+      method: "POST",
+      auth: true,
+    }
+  );
+}
+
 // Shared Templates
 export async function getSharedTemplates() {
   return cmsFetch<
@@ -440,6 +576,16 @@ export async function updateSharedTemplate(
       method: "PUT",
       auth: true,
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function syncSharedTemplateToReports(key: string) {
+  return cmsFetch<{ key: string; syncedCount: number }>(
+    `/shared-content/${key}/sync-reports`,
+    {
+      method: "POST",
+      auth: true,
     }
   );
 }
@@ -496,11 +642,14 @@ export async function uploadMediaAsset(file: File, category = "general") {
   });
 }
 
-export async function deleteMediaAsset(id: string) {
-  return cmsFetch<{ deleted: boolean }>(`/media/${id}`, {
-    method: "DELETE",
-    auth: true,
-  });
+export async function deleteMediaAsset(id: string, force = false) {
+  return cmsFetch<{ deleted: boolean }>(
+    `/media/${id}${force ? "?force=1" : ""}`,
+    {
+      method: "DELETE",
+      auth: true,
+    }
+  );
 }
 
 // Public Endpoints
@@ -517,24 +666,38 @@ export async function getPublicReports(params?: {
   if (params?.includeAll) qs.set("includeAll", "1");
   const q = qs.toString() ? `?${qs.toString()}` : "";
   return cmsFetch<{ siteSettings: CmsSiteSettings; reports: CmsReport[] }>(
-    `/public/reports${q}`
+    `/public/reports${q}`,
+    { auth: Boolean(params?.includeAll) }
   );
 }
 
-export async function getPublicReport(slug: string, preview = false) {
-  const q = preview ? "?preview=1" : "";
+export async function getPublicReport(
+  slug: string,
+  preview = false,
+  previewToken?: string
+) {
+  const qs = new URLSearchParams();
+  if (preview) qs.set("preview", "1");
+  if (previewToken) qs.set("previewToken", previewToken);
+  const q = qs.toString() ? `?${qs.toString()}` : "";
   return cmsFetch<PublicReportLandingResponse>(
-    `/public/reports/${encodeURIComponent(slug)}${q}`
+    `/public/reports/${encodeURIComponent(slug)}${q}`,
+    { auth: preview && !previewToken }
   );
 }
 
 export async function getPublicReportPage(
   slug: string,
   pageType: string,
-  preview = false
+  preview = false,
+  previewToken?: string
 ) {
-  const q = preview ? "?preview=1" : "";
+  const qs = new URLSearchParams();
+  if (preview) qs.set("preview", "1");
+  if (previewToken) qs.set("previewToken", previewToken);
+  const q = qs.toString() ? `?${qs.toString()}` : "";
   return cmsFetch<PublicReportPageResponse>(
-    `/public/reports/${encodeURIComponent(slug)}/pages/${encodeURIComponent(pageType)}${q}`
+    `/public/reports/${encodeURIComponent(slug)}/pages/${encodeURIComponent(pageType)}${q}`,
+    { auth: preview && !previewToken }
   );
 }

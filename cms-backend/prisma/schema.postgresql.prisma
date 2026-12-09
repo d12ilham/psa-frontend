@@ -89,13 +89,27 @@ model ChapterPage {
   isVisible     Boolean  @default(true)
   paletteMode   String   @default("SECTOR") // GLOBAL_PSA | SECTOR | SUB_SECTOR
   subSectorCode String?
-  layoutVariant String   @default("standard")
-  contentJson   Json     @default("{}")
-  footnotesJson Json     @default("[]")
-  updatedAt     DateTime @updatedAt
+  layoutVariant String                @default("standard")
+  contentJson   Json                  @default("{}")
+  footnotesJson Json                  @default("[]")
+  revisions     ChapterPageRevision[]
+  updatedAt     DateTime              @updatedAt
 
   @@unique([reportId, pageType])
   @@index([reportId, sortOrder])
+}
+
+model ChapterPageRevision {
+  id            String      @id @default(cuid())
+  pageId        String
+  page          ChapterPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  title         String
+  contentJson   Json        @default("{}")
+  footnotesJson Json        @default("[]")
+  editedBy      String      @default("")
+  createdAt     DateTime    @default(now())
+
+  @@index([pageId, createdAt])
 }
 
 model SharedTemplateContent {

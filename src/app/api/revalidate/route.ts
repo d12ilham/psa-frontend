@@ -2,8 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
 export async function POST(request: NextRequest) {
-  const configuredSecret = process.env.CMS_REVALIDATION_SECRET || "";
+  const configuredSecret =
+    process.env.CMS_REVALIDATION_SECRET || process.env.REVALIDATION_SECRET || "";
   const headerSecret = request.headers.get("x-revalidation-secret") || "";
+
+  if (process.env.NODE_ENV === "production" && !configuredSecret) {
+    return NextResponse.json(
+      { error: "Revalidation secret is not configured on the server" },
+      { status: 500 }
+    );
+  }
 
   if (configuredSecret && headerSecret !== configuredSecret) {
     return NextResponse.json({ error: "Invalid revalidation secret" }, { status: 401 });

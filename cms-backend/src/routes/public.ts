@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { resolvePageTheme, safeJsonParse } from "../lib/colourUtils";
+import { hasValidAdminAuth, verifyPreviewToken } from "../middleware/auth";
 import {
   DEFAULT_CTA_COLOURS,
   DEFAULT_HOME_PAGE_CONFIG,
@@ -52,7 +53,8 @@ router.get("/site-settings", async (_req, res) => {
 });
 
 router.get("/reports", async (req, res) => {
-  const includeAll = req.query.includeAll === "1";
+  const includeAll =
+    req.query.includeAll === "1" && hasValidAdminAuth(req) !== null;
   const yearParam = req.query.year ? Number(req.query.year) : undefined;
 
   const where: Record<string, unknown> = {};
@@ -108,7 +110,12 @@ router.get("/reports", async (req, res) => {
 });
 
 router.get("/reports/:slug", async (req, res) => {
-  const preview = req.query.preview === "1";
+  const previewToken =
+    typeof req.query.previewToken === "string" ? req.query.previewToken : "";
+  const canPreview =
+    req.query.preview === "1" &&
+    (hasValidAdminAuth(req) !== null ||
+      verifyPreviewToken(previewToken, req.params.slug));
   const report = await prisma.report.findUnique({
     where: { slug: req.params.slug },
     include: {
@@ -120,7 +127,7 @@ router.get("/reports/:slug", async (req, res) => {
     },
   });
 
-  if (!report || (!preview && report.status !== "PUBLISHED")) {
+  if (!report || (!canPreview && report.status !== "PUBLISHED")) {
     res.status(404).json({ error: "Report not found" });
     return;
   }
@@ -184,7 +191,12 @@ router.get("/reports/:slug", async (req, res) => {
 });
 
 router.get("/reports/:slug/pages/:pageType", async (req, res) => {
-  const preview = req.query.preview === "1";
+  const previewToken =
+    typeof req.query.previewToken === "string" ? req.query.previewToken : "";
+  const canPreview =
+    req.query.preview === "1" &&
+    (hasValidAdminAuth(req) !== null ||
+      verifyPreviewToken(previewToken, req.params.slug));
   const report = await prisma.report.findUnique({
     where: { slug: req.params.slug },
     include: {
@@ -196,7 +208,7 @@ router.get("/reports/:slug/pages/:pageType", async (req, res) => {
     },
   });
 
-  if (!report || (!preview && report.status !== "PUBLISHED")) {
+  if (!report || (!canPreview && report.status !== "PUBLISHED")) {
     res.status(404).json({ error: "Report not found" });
     return;
   }

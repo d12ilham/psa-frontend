@@ -72,11 +72,13 @@ import {
   DEFAULT_LANDING_INTRO_DESC,
   SITE_SETTINGS,
 } from "@/config/reports/sectors";
-import type {
-  CmsFootnote,
-  PublicReportLandingResponse,
-  PublicReportPageResponse,
-  ResolvedThemeTokens,
+import {
+  resolveCmsAssetUrl,
+  sanitizeHref,
+  type CmsFootnote,
+  type PublicReportLandingResponse,
+  type PublicReportPageResponse,
+  type ResolvedThemeTokens,
 } from "@/lib/cmsApi";
 
 type JsonObj = Record<string, unknown>;
@@ -708,7 +710,7 @@ function FootnotesSection({ footnotes }: { footnotes: CmsFootnote[] }) {
                 <>
                   {" "}
                   <a
-                    href={fn.url}
+                    href={sanitizeHref(fn.url)}
                     target={fn.openInNewTab === false ? "_self" : "_blank"}
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-notes font-semibold underline hover:text-lg-dark"
@@ -751,10 +753,12 @@ export function CmsReportLandingView({
   data,
   isPreview = false,
   isCmsRoute = false,
+  onExitPreview,
 }: {
   data: PublicReportLandingResponse;
   isPreview?: boolean;
   isCmsRoute?: boolean;
+  onExitPreview?: () => void;
 }) {
   const router = useRouter();
   const { report, sector, transitionContent, resolvedTheme, siteSettings } = data;
@@ -763,10 +767,11 @@ export function CmsReportLandingView({
     ? `/reports/cms/${report.slug}`
     : `/reports/${report.slug}`;
   const previewSuffix = isPreview ? "?preview=1" : "";
-  const logoUrl =
+  const logoUrl = resolveCmsAssetUrl(
     siteSettings?.logoDarkUrl ||
-    siteSettings?.logoLightUrl ||
-    SITE_SETTINGS.logoDarkUrl;
+      siteSettings?.logoLightUrl ||
+      SITE_SETTINGS.logoDarkUrl
+  );
 
   const isPublicSafety = sector.code === "public-safety";
   const isFederalState = sector.code === "federal-state";
@@ -836,8 +841,19 @@ export function CmsReportLandingView({
         />
 
         {isPreview && (
-          <div className="relative z-30 bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900">
-            CMS PREVIEW MODE ({report.status}) — Dynamic Report /{report.slug}
+          <div className="relative z-30 bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900 flex items-center justify-center flex-wrap gap-3">
+            <span>
+              CMS PREVIEW MODE ({report.status}) — Dynamic Report /{report.slug}
+            </span>
+            {onExitPreview && (
+              <button
+                type="button"
+                onClick={onExitPreview}
+                className="px-2.5 py-0.5 rounded-full bg-amber-900 text-white text-[11px] font-bold hover:bg-amber-950 cursor-pointer"
+              >
+                Exit Preview
+              </button>
+            )}
           </div>
         )}
 
@@ -1010,8 +1026,19 @@ export function CmsReportLandingView({
         />
 
         {isPreview && (
-          <div className="relative z-30 bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900">
-            CMS PREVIEW MODE ({report.status}) — Dynamic Report /{report.slug}
+          <div className="relative z-30 bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900 flex items-center justify-center flex-wrap gap-3">
+            <span>
+              CMS PREVIEW MODE ({report.status}) — Dynamic Report /{report.slug}
+            </span>
+            {onExitPreview && (
+              <button
+                type="button"
+                onClick={onExitPreview}
+                className="px-2.5 py-0.5 rounded-full bg-amber-900 text-white text-[11px] font-bold hover:bg-amber-950 cursor-pointer"
+              >
+                Exit Preview
+              </button>
+            )}
           </div>
         )}
 
@@ -1197,8 +1224,19 @@ export function CmsReportLandingView({
       />
 
       {isPreview && (
-        <div className="relative z-30 bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900">
-          CMS PREVIEW MODE ({report.status}) — Dynamic Report /{report.slug}
+        <div className="relative z-30 bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900 flex items-center justify-center flex-wrap gap-3">
+          <span>
+            CMS PREVIEW MODE ({report.status}) — Dynamic Report /{report.slug}
+          </span>
+          {onExitPreview && (
+            <button
+              type="button"
+              onClick={onExitPreview}
+              className="px-2.5 py-0.5 rounded-full bg-amber-900 text-white text-[11px] font-bold hover:bg-amber-950 cursor-pointer"
+            >
+              Exit Preview
+            </button>
+          )}
         </div>
       )}
 
@@ -1449,9 +1487,9 @@ export function CmsReportLandingView({
         </button>
         <a
           data-report-action="secondary"
-          href={
+          href={sanitizeHref(
             report.contactUrl || "https://publicskillsaustralia.org.au/contact"
-          }
+          )}
           target="_blank"
           rel="noopener noreferrer"
           className={`border ${isCorrectionalServices ? "border-[#E9EAEB] bg-white text-[#252D02]" : "border-[#B2DB79] bg-[#FAFAF0] text-notes"} font-semibold text-sm px-5 py-2 rounded-full cursor-pointer no-underline`}
@@ -1469,10 +1507,12 @@ export default function CmsReportRenderer({
   data,
   isPreview = false,
   isCmsRoute = false,
+  onExitPreview,
 }: {
   data: PublicReportPageResponse;
   isPreview?: boolean;
   isCmsRoute?: boolean;
+  onExitPreview?: () => void;
 }) {
   const router = useRouter();
   const { report, sector, page, resolvedTheme, navigation } = data;
@@ -1579,9 +1619,19 @@ export default function CmsReportRenderer({
       <div data-cms-report-root>
         <CtaThemeInjector theme={resolvedTheme} />
         {isPreview && (
-          <div className="bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900">
-            CMS PREVIEW MODE ({report.status}) · {sector.name} ({report.year}) ·
-            Palette: {resolvedTheme.paletteMode}
+          <div className="bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900 flex items-center justify-center flex-wrap gap-3">
+            <span>
+              CMS PREVIEW MODE ({report.status}) · {sector.name} ({report.year}) · Palette: {resolvedTheme.paletteMode}
+            </span>
+            {onExitPreview && (
+              <button
+                type="button"
+                onClick={onExitPreview}
+                className="px-2.5 py-0.5 rounded-full bg-amber-900 text-white text-[11px] font-bold hover:bg-amber-950 cursor-pointer"
+              >
+                Exit Preview
+              </button>
+            )}
           </div>
         )}
         <PublicSafetyPageShell
@@ -1611,9 +1661,19 @@ export default function CmsReportRenderer({
       <CtaThemeInjector theme={resolvedTheme} />
 
       {isPreview && (
-        <div className="bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900">
-          CMS PREVIEW MODE ({report.status}) · {sector.name} ({report.year}) ·
-          Palette: {resolvedTheme.paletteMode}
+        <div className="bg-amber-100 border-b border-amber-300 px-4 py-1.5 text-center text-xs font-bold text-amber-900 flex items-center justify-center flex-wrap gap-3">
+          <span>
+            CMS PREVIEW MODE ({report.status}) · {sector.name} ({report.year}) · Palette: {resolvedTheme.paletteMode}
+          </span>
+          {onExitPreview && (
+            <button
+              type="button"
+              onClick={onExitPreview}
+              className="px-2.5 py-0.5 rounded-full bg-amber-900 text-white text-[11px] font-bold hover:bg-amber-950 cursor-pointer"
+            >
+              Exit Preview
+            </button>
+          )}
         </div>
       )}
 
@@ -1785,7 +1845,9 @@ function TemplateBody({
               {report.previousPdfs && report.previousPdfs.length > 0 && (
                 <a
                   data-report-action="secondary"
-                  href={report.previousPdfs[0].url || "#"}
+                  href={sanitizeHref(
+                    resolveCmsAssetUrl(report.previousPdfs[0].url || "#")
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="border border-[#B2DB79] bg-[#FAFAF0] hover:bg-gray-50 text-notes font-bold text-xs px-5 py-2.5 rounded-full transition-colors cursor-pointer no-underline"
@@ -1796,7 +1858,7 @@ function TemplateBody({
               {report.psaSectorPageUrl && (
                 <a
                   data-report-action="secondary"
-                  href={report.psaSectorPageUrl}
+                  href={sanitizeHref(report.psaSectorPageUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="border border-gray200 bg-white hover:bg-gray-50 text-[#252D02] font-bold text-xs px-5 py-2.5 rounded-full transition-colors cursor-pointer no-underline"
@@ -2072,7 +2134,7 @@ function TemplateBody({
               {report.pdfFileUrl ? (
                 <a
                   data-report-action="primary"
-                  href={report.pdfFileUrl}
+                  href={sanitizeHref(resolveCmsAssetUrl(report.pdfFileUrl))}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-sweep-white-notes text-gray800 font-bold text-xs px-6 py-3 rounded-full inline-flex items-center gap-2 cursor-pointer shadow-xs no-underline"
@@ -2103,7 +2165,7 @@ function TemplateBody({
                 {(report.previousPdfs || []).map((pdf, i) => (
                   <a
                     key={i}
-                    href={pdf.url || "#"}
+                    href={sanitizeHref(resolveCmsAssetUrl(pdf.url || "#"))}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
@@ -5431,7 +5493,7 @@ function RichSingleBlock({
                       </button>
                     ) : (
                       <a
-                        href={targetUrl}
+                        href={sanitizeHref(targetUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border border-gray200 text-gray800 hover:bg-gray-50 no-underline"
@@ -5680,7 +5742,7 @@ function RichSingleBlock({
           </div>
           {currentUrl && (
             <a
-              href={currentUrl}
+              href={sanitizeHref(resolveCmsAssetUrl(currentUrl))}
               target="_blank"
               rel="noopener noreferrer"
               data-report-action="download"
@@ -5705,7 +5767,7 @@ function RichSingleBlock({
               {previous.map((pr, pi) => (
                 <a
                   key={pi}
-                  href={str(pr.url, "#")}
+                  href={sanitizeHref(resolveCmsAssetUrl(str(pr.url, "#")))}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-between gap-3 p-4 rounded-xl border border-gray200 bg-[#FAFAF0] hover:border-[#8AC900] transition-colors no-underline"

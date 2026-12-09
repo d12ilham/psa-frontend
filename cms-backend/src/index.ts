@@ -24,12 +24,10 @@ const allowedOrigins = (
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.endsWith(".vercel.app") ||
-        origin.startsWith("http://localhost:")
-      ) {
+      const isLocalOrigin =
+        process.env.NODE_ENV !== "production" &&
+        origin?.startsWith("http://localhost:");
+      if (!origin || allowedOrigins.includes(origin) || isLocalOrigin) {
         callback(null, true);
       } else {
         callback(new Error("Origin not allowed by CORS"));
@@ -40,7 +38,20 @@ app.use(
 );
 
 app.use(express.json({ limit: "10mb" }));
-app.use("/uploads", express.static(uploadsDir));
+app.use(
+  "/uploads",
+  express.static(uploadsDir, {
+    setHeaders: (res, filePath) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      if (filePath.toLowerCase().endsWith(".svg")) {
+        res.setHeader(
+          "Content-Security-Policy",
+          "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        );
+      }
+    },
+  })
+);
 
 app.get("/api/v1/health", (_req, res) => {
   res.json({

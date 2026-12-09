@@ -12,6 +12,7 @@ import {
   LgHeroActionButtons,
   LgRichInline,
 } from "@/components/cms/LgHeroActionButtons";
+import { resolveCmsAssetUrl, sanitizeHref } from "@/lib/cmsApi";
 import { LgInteractiveChart } from "@/components/cms/LgInteractiveChart";
 import {
   getCustomSections,
@@ -288,7 +289,7 @@ export function LgSectionElementsRenderer({
                         <div>
                           {c.linkType === "url" ? (
                             <Link
-                              href={c.href || "#"}
+                              href={sanitizeHref(c.href || "#")}
                               target={c.openInNewTab ? "_blank" : undefined}
                               rel={
                                 c.openInNewTab
@@ -348,7 +349,10 @@ export function LgSectionElementsRenderer({
             return (
               <figure key={idx} className={`space-y-1.5 ${sizeCls} ${alignCls}`}>
                 <img
-                  src={el.src || "/images/reports/workforce-insights.png"}
+                  src={
+                    resolveCmsAssetUrl(el.src) ||
+                    "/images/reports/workforce-insights.png"
+                  }
                   alt={el.alt || ""}
                   className="w-full h-auto rounded-xl object-contain"
                 />
@@ -418,17 +422,26 @@ export function LgSectionElementsRenderer({
   );
 }
 
-function sectionGridContainerClass(layout?: LgSectionColumnLayout): string {
+function sectionGridContainerClass(
+  layout?: LgSectionColumnLayout,
+  align?: "top" | "center" | "stretch"
+): string {
+  const alignCls =
+    align === "center"
+      ? "items-center"
+      : align === "stretch"
+        ? "items-stretch"
+        : "items-start";
   if (layout === "2_left" || layout === "2_right") {
-    return "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start";
+    return `grid grid-cols-1 lg:grid-cols-12 gap-6 ${alignCls}`;
   }
   if (layout === "3") {
-    return "grid grid-cols-1 md:grid-cols-3 gap-6 items-start";
+    return `grid grid-cols-1 md:grid-cols-3 gap-6 ${alignCls}`;
   }
   if (layout === "4") {
-    return "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-start";
+    return `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 ${alignCls}`;
   }
-  return "grid grid-cols-1 lg:grid-cols-2 gap-6 items-start";
+  return `grid grid-cols-1 lg:grid-cols-2 gap-6 ${alignCls}`;
 }
 
 function sectionColumnSpanClass(
@@ -474,27 +487,53 @@ function CustomSectionCard({
         }}
       >
         {isMultiCol ? (
-          <div className={sectionGridContainerClass(section.columnLayout)}>
-            {cols.map((col, ci) => (
-              <div
-                key={col.id || ci}
-                className={sectionColumnSpanClass(section.columnLayout, ci)}
-              >
-                {col.elements.length > 0 ? (
-                  <LgSectionElementsRenderer
-                    elements={col.elements}
-                    onNavigate={onNavigate}
-                    parentStyle={style}
-                  />
-                ) : (
-                  visualEditEnabled && (
-                    <div className="border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0]">
-                      Column {ci + 1} — Click to add elements
-                    </div>
-                  )
-                )}
-              </div>
-            ))}
+          <div
+            className={sectionGridContainerClass(
+              section.columnLayout,
+              section.columnAlign
+            )}
+          >
+            {cols.map((col, ci) => {
+              const colStyle = Array.isArray(section.columnStyles)
+                ? section.columnStyles[ci] || {}
+                : {};
+              const mergedColStyle = mergeStyleProps(style, colStyle);
+              const hasColBox = Boolean(
+                colStyle.bgColor ||
+                  colStyle.borderColor ||
+                  (colStyle.borderWidth && colStyle.borderWidth > 0)
+              );
+              return (
+                <div
+                  key={col.id || ci}
+                  style={{
+                    ...(colStyle.bgColor
+                      ? { backgroundColor: colStyle.bgColor }
+                      : {}),
+                    ...getLgBorderStyle(colStyle, "all"),
+                  }}
+                  className={`${sectionColumnSpanClass(section.columnLayout, ci)} ${
+                    hasColBox
+                      ? "rounded-xl p-4 border border-gray200/70 space-y-4"
+                      : "space-y-4"
+                  }`}
+                >
+                  {col.elements.length > 0 ? (
+                    <LgSectionElementsRenderer
+                      elements={col.elements}
+                      onNavigate={onNavigate}
+                      parentStyle={mergedColStyle}
+                    />
+                  ) : (
+                    visualEditEnabled && (
+                      <div className="border border-dashed border-[#B2DB79] rounded-xl p-5 text-center text-xs font-semibold text-[#598303] bg-[#F7F8F0]">
+                        Column {ci + 1} — Click to add elements
+                      </div>
+                    )
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : cols[0]?.elements.length ? (
           <LgSectionElementsRenderer
