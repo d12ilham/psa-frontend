@@ -556,9 +556,11 @@ function CustomSectionCard({
 export function LgCustomSectionSlot({
   anchor,
   placement = "after",
+  showAddButton = true,
 }: {
   anchor: string;
   placement?: "before" | "after";
+  showAddButton?: boolean;
 }) {
   const { content, onNavigate } = useLgBuilderContent();
   const { enabled: visualEditEnabled, onRequestAddSection } = useVisualEdit();
@@ -571,6 +573,7 @@ export function LgCustomSectionSlot({
   });
 
   const showInlineAdd =
+    showAddButton &&
     visualEditEnabled &&
     Boolean(onRequestAddSection) &&
     (placement === "after" || anchor === "__top__" || anchor === "__bottom__");

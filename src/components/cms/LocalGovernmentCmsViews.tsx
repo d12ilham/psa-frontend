@@ -389,7 +389,11 @@ function LgIntroductionCmsView({
           </div>
         </EditableBlock>
       </div>
-      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot
+        anchor="hero"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="glance" placement="after" />
 
       <LgCustomSectionSlot anchor="structure" placement="before" />
@@ -535,7 +539,11 @@ function LgIntroductionCmsView({
           })}
         </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="banners" placement="after" />
+      <LgCustomSectionSlot
+        anchor="banners"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -757,7 +765,11 @@ function LgAboutCmsView({
           <LgVisualFootnotesAnchor footnotes={footnotes} />
         )}
       </div>
-      <LgCustomSectionSlot anchor="commitment" placement="after" />
+      <LgCustomSectionSlot
+        anchor="commitment"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -966,7 +978,11 @@ function LgMethodologyCmsView({
           </div>
         </EditableBlock>
       </div>
-      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot
+        anchor="hero"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="representatives" placement="after" />
 
       <LgCustomSectionSlot anchor="research" placement="before" />
@@ -1800,11 +1816,15 @@ function LgExecutiveSummaryCmsView({
           </div>
         </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="themes" placement="after" />
+      <LgCustomSectionSlot anchor="looking_forward" placement="after" />
 
       <LgCustomSectionSlot anchor="footnotes" placement="before" />
       <LgSourcesCard heading="Footnotes" footnotes={data.page.footnotes || []} />
-      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot
+        anchor="footnotes"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -2288,7 +2308,11 @@ function LgIndustryOverviewCmsView({
           </div>
         </EditableBlock>
       </div>
-      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot
+        anchor="hero"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="stats" placement="after" />
 
       <LgCustomSectionSlot anchor="workforce" placement="before" />
@@ -3911,7 +3935,11 @@ function LgStateTerritoryCmsView({
           </div>
         </EditableBlock>
       )}
-      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot
+        anchor="footnotes"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -4286,7 +4314,11 @@ function LgIndustryProfileCmsView({
           </div>
         </EditableBlock>
       </div>
-      <LgCustomSectionSlot anchor="growth_chart" placement="after" />
+      <LgCustomSectionSlot
+        anchor="growth_chart"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="training_chart" placement="after" />
 
       <LgCustomSectionSlot anchor="assets" placement="before" />
@@ -4358,7 +4390,11 @@ function LgIndustryProfileCmsView({
           </p>
         </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="assets" placement="after" />
+      <LgCustomSectionSlot
+        anchor="assets"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -4555,7 +4591,11 @@ function LgWorkforceInsightsCmsView({
 
       <LgCustomSectionSlot anchor="footnotes" placement="before" />
       <LgSourcesCard heading="Footnotes" footnotes={data.page.footnotes || []} />
-      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot
+        anchor="footnotes"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -5117,7 +5157,11 @@ function LgInsightDetailCmsView({
         );
       })()}
 
-      <LgCustomSectionSlot anchor="left_content" placement="after" />
+      <LgCustomSectionSlot
+        anchor="left_content"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="right_content" placement="after" />
       <LgCustomSectionSlot anchor="footnotes" placement="before" />
       {useVisualEdit().enabled && (
@@ -5128,7 +5172,11 @@ function LgInsightDetailCmsView({
           </div>
         </EditableBlock>
       )}
-      <LgCustomSectionSlot anchor="footnotes" placement="after" />
+      <LgCustomSectionSlot
+        anchor="footnotes"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -5306,7 +5354,11 @@ function LgWorkforceStrategiesCmsView({
         })}
         </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="strategies" placement="after" />
+      <LgCustomSectionSlot
+        anchor="strategies"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -5554,7 +5606,11 @@ function LgUpdate2025StrategiesCmsView({
         })}
         </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="projects" placement="after" />
+      <LgCustomSectionSlot
+        anchor="projects"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -5885,7 +5941,11 @@ function LgExistingStrategiesCmsView({
         </div>
       </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="strategies" placement="after" />
+      <LgCustomSectionSlot
+        anchor="strategies"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -6416,7 +6476,11 @@ function LgFederalInitiativesCmsView({
         </div>
       </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="initiatives" placement="after" />
+      <LgCustomSectionSlot
+        anchor="initiatives"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -6619,7 +6683,11 @@ function LgLookingForwardCmsView({
           </div>
         </div>
       </EditableBlock>
-      <LgCustomSectionSlot anchor="summary_box" placement="after" />
+      <LgCustomSectionSlot
+        anchor="summary_box"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -6814,8 +6882,16 @@ function LgDownloadsCmsView({
           </div>
         </EditableBlock>
       </div>
-      <LgCustomSectionSlot anchor="full_report" placement="after" />
-      <LgCustomSectionSlot anchor="previous_reports" placement="after" />
+      <LgCustomSectionSlot
+        anchor="full_report"
+        placement="after"
+        showAddButton={false}
+      />
+      <LgCustomSectionSlot
+        anchor="previous_reports"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
     </div>
   );
@@ -7030,7 +7106,11 @@ function LgCustomPageCmsView({
         </section>
       </EditableBlock>
 
-      <LgCustomSectionSlot anchor="hero" placement="after" />
+      <LgCustomSectionSlot
+        anchor="hero"
+        placement="after"
+        showAddButton={false}
+      />
       <LgCustomSectionSlot anchor="__bottom__" />
       <LgSourcesCard footnotes={data.page.footnotes || []} />
     </div>

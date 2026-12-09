@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   AlignLeft,
   ArrowDown,
@@ -1317,14 +1317,13 @@ function ColumnLayoutPicker({
 
 export function LgAddSectionModal({
   open,
-  existingSections,
   initialAnchor,
   initialPlacement,
   onClose,
   onAdd,
 }: {
   open: boolean;
-  existingSections: LgAnchorOption[];
+  existingSections?: LgAnchorOption[];
   initialAnchor?: string;
   initialPlacement?: "before" | "after";
   onClose: () => void;
@@ -1333,27 +1332,18 @@ export function LgAddSectionModal({
   const [preset, setPreset] = useState<LgSectionPreset>("blank");
   const [columnLayout, setColumnLayout] = useState<LgSectionColumnLayout>("1");
   const [title, setTitle] = useState("");
-  const [placementVal, setPlacementVal] = useState("__bottom__");
-
-  useEffect(() => {
-    if (!open) return;
-    if (initialAnchor) {
-      setPlacementVal(
-        buildPlacementValue(initialAnchor, initialPlacement || "after")
-      );
-    } else {
-      setPlacementVal("__bottom__");
-    }
-  }, [open, initialAnchor, initialPlacement]);
 
   if (!open) return null;
 
   const handleSubmit = () => {
-    const parsed = parsePlacementValue(placementVal);
+    const anchor = initialAnchor || "__bottom__";
+    const placement: "before" | "after" = initialAnchor
+      ? initialPlacement || "after"
+      : "after";
     const created = createPresetSection(
       preset,
-      parsed.anchorSectionId,
-      parsed.placement,
+      anchor,
+      placement,
       title.trim() || undefined,
       preset === "blank" ? columnLayout : "1"
     );
@@ -1435,30 +1425,6 @@ export function LgAddSectionModal({
               onChange={setTitle}
               placeholder="e.g. Regional Council Insights"
             />
-          </div>
-
-          <div>
-            <FLabel>
-              {3 + stepLabelOffset}. Where Should This Section Appear?
-            </FLabel>
-            <select
-              value={placementVal}
-              onChange={(e) => setPlacementVal(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm bg-white text-[#252D02]"
-            >
-              <option value="__top__">Very Top of Page</option>
-              {existingSections.map((sec) => (
-                <React.Fragment key={sec.id}>
-                  <option value={`before:${sec.id}`}>
-                    Before &ldquo;{sec.label}&rdquo;
-                  </option>
-                  <option value={`after:${sec.id}`}>
-                    After &ldquo;{sec.label}&rdquo;
-                  </option>
-                </React.Fragment>
-              ))}
-              <option value="__bottom__">Very Bottom of Page</option>
-            </select>
           </div>
         </div>
 

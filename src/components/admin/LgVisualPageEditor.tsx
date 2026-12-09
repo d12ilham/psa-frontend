@@ -1372,8 +1372,16 @@ function LgTransitionVisualPreview({
 
         {hasBottomSlots && (
           <div className="w-full max-w-5xl mx-auto space-y-6 mt-8">
-            <LgCustomSectionSlot anchor="intro_card" placement="after" />
-            <LgCustomSectionSlot anchor="exec_card" placement="after" />
+            <LgCustomSectionSlot
+              anchor="intro_card"
+              placement="after"
+              showAddButton={false}
+            />
+            <LgCustomSectionSlot
+              anchor="exec_card"
+              placement="after"
+              showAddButton={false}
+            />
             <LgCustomSectionSlot anchor="__bottom__" />
           </div>
         )}
