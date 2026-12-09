@@ -460,7 +460,7 @@ function CsIntroductionView({
       )}
 
       <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
-      <LgCustomSectionSlot anchor="glance" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="glance" placement="after" />
       <LgCustomSectionSlot anchor="structure" placement="before" />
 
       {!hidden.includes("structure") && (
@@ -556,7 +556,7 @@ function CsIntroductionView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="structure" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="structure" placement="after" />
       <LgCustomSectionSlot anchor="banners" placement="before" />
 
       {!hidden.includes("banners") && bottomBanners.length > 0 && (
@@ -712,7 +712,7 @@ function CsAboutView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="cards" placement="before" />
 
       {!hidden.includes("cards") && cards.length > 0 && (
@@ -773,7 +773,7 @@ function CsAboutView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="cards" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="cards" placement="after" />
       <LgCustomSectionSlot anchor="commitment" placement="before" />
 
       {!hidden.includes("commitment") && str(commit.title || commit.description) && (
@@ -884,7 +884,7 @@ function CsMethodologyView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="consultation" placement="before" />
 
       {!hidden.includes("consultation") && consultationSteps.length > 0 && (
@@ -908,7 +908,7 @@ function CsMethodologyView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="consultation" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="consultation" placement="after" />
       <LgCustomSectionSlot anchor="governance" placement="before" />
 
       {!hidden.includes("governance") && governanceSteps.length > 0 && (
@@ -951,7 +951,7 @@ function CsMethodologyView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="governance" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="governance" placement="after" />
       <LgCustomSectionSlot anchor="bottom_cards" placement="before" />
 
       {!hidden.includes("bottom_cards") && bottomCards.length > 0 && (
@@ -1054,7 +1054,7 @@ function CsDriversOfChangeView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="drivers" placement="before" />
 
       {!hidden.includes("drivers") && drivers.length > 0 && (
@@ -1128,7 +1128,7 @@ function CsDriversOfChangeView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="drivers" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="drivers" placement="after" />
       <LgCustomSectionSlot anchor="megatrends" placement="before" />
 
       {!hidden.includes("megatrends") && megatrends.length > 0 && (
@@ -1292,7 +1292,7 @@ function CsExecutiveSummaryView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="drivers_banner" placement="before" />
 
       {!hidden.includes("drivers_banner") && (
@@ -1335,7 +1335,7 @@ function CsExecutiveSummaryView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="drivers_banner" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="drivers_banner" placement="after" />
       <LgCustomSectionSlot anchor="themes" placement="before" />
 
       {!hidden.includes("themes") && (
@@ -1443,7 +1443,7 @@ function CsExecutiveSummaryView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="themes" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="themes" placement="after" />
       <LgCustomSectionSlot anchor="strategies" placement="before" />
 
       {!hidden.includes("strategies") && (
@@ -1574,7 +1574,7 @@ function CsExecutiveSummaryView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="strategies" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="strategies" placement="after" />
       <LgCustomSectionSlot anchor="looking_forward" placement="before" />
 
       {!hidden.includes("looking_forward") && (
@@ -1699,7 +1699,7 @@ function CsIndustryOverviewView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="stories" placement="before" />
 
       {!hidden.includes("stories") && (
@@ -1803,7 +1803,7 @@ function CsDataStoryView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="charts" placement="before" />
 
       {!hidden.includes("charts") && charts.length > 0 && (
@@ -1950,7 +1950,7 @@ function CsIndustryProfilePresentationView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="reader" placement="before" />
 
       {!hidden.includes("reader") && tabs.length > 0 && safeTab && (
@@ -2165,7 +2165,7 @@ function CsWorkforceInsightsIntroView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="groups" placement="before" />
 
       {!hidden.includes("groups") && (
@@ -2286,7 +2286,7 @@ function CsWorkforceInsightsOverviewView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="themes" placement="before" />
 
       {!hidden.includes("themes") && (
@@ -2353,7 +2353,7 @@ function CsWorkforceInsightsOverviewView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="themes" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="themes" placement="after" />
       <LgCustomSectionSlot anchor="challenges" placement="before" />
 
       {!hidden.includes("challenges") && challenges.length > 0 && (
@@ -2478,7 +2478,7 @@ function CsInsightDetailView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="header" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="header" placement="after" />
       <LgCustomSectionSlot anchor="bands" placement="before" />
 
       {!hidden.includes("bands") && bands.length > 0 && (
@@ -2713,7 +2713,7 @@ function CsWorkforceStrategiesView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="strategies" placement="before" />
 
       {!hidden.includes("strategies") && (
@@ -2861,7 +2861,7 @@ function CsStrategyUpdateHubView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="challenges" placement="before" />
 
       {!hidden.includes("challenges") && challenges.length > 0 && (
@@ -2906,7 +2906,7 @@ function CsStrategyUpdateHubView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="challenges" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="challenges" placement="after" />
       <LgCustomSectionSlot anchor="projects" placement="before" />
 
       {!hidden.includes("projects") && projects.length > 0 && (
@@ -3046,7 +3046,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="aims" placement="before" />
 
       {!hidden.includes("aims") && aims.length > 0 && (
@@ -3074,7 +3074,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="aims" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="aims" placement="after" />
       <LgCustomSectionSlot anchor="priorities" placement="before" />
 
       {!hidden.includes("priorities") && priorities.length > 0 && (
@@ -3099,7 +3099,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="priorities" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="priorities" placement="after" />
       <LgCustomSectionSlot anchor="parts" placement="before" />
 
       {!hidden.includes("parts") && reportParts.length > 0 && (
@@ -3128,7 +3128,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="parts" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="parts" placement="after" />
       <LgCustomSectionSlot anchor="table" placement="before" />
 
       {!hidden.includes("table") && table && arr(table.rows).length > 0 && (
@@ -3180,7 +3180,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="table" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="table" placement="after" />
       <LgCustomSectionSlot anchor="recommendations" placement="before" />
 
       {!hidden.includes("recommendations") && recommendations.length > 0 && (
@@ -3218,7 +3218,7 @@ function CsStrategyProjectDetailView({ content }: { content: JsonObj }) {
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="recommendations" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="recommendations" placement="after" />
       <LgCustomSectionSlot anchor="progress" placement="before" />
 
       {!hidden.includes("progress") && str(progressBox.title || progressBox.body) && (
@@ -3326,7 +3326,7 @@ function CsExistingStrategiesView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="strategies" placement="before" />
 
       {!hidden.includes("strategies") && strategies.length > 0 && current && (
@@ -3510,7 +3510,7 @@ function CsFederalInitiativesView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="initiatives" placement="before" />
 
       {!hidden.includes("initiatives") && initiatives.length > 0 && current && (
@@ -3706,7 +3706,7 @@ function CsLookingForwardView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="cards" placement="before" />
 
       {!hidden.includes("cards") && (
@@ -3769,7 +3769,7 @@ function CsLookingForwardView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="cards" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="cards" placement="after" />
       <LgCustomSectionSlot anchor="summary_box" placement="before" />
 
       {!hidden.includes("summary_box") && (
@@ -3859,7 +3859,7 @@ function CsDownloadsView({
         </EditableBlock>
       )}
 
-      <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+      <LgCustomSectionSlot anchor="hero" placement="after" />
       <LgCustomSectionSlot anchor="full_report" placement="before" />
 
       <section className="grid items-stretch gap-6 lg:grid-cols-2">
@@ -3975,6 +3975,9 @@ function CsStateTerritoryView({
           )}
         </section>
       </EditableBlock>
+
+      <LgCustomSectionSlot anchor="header" placement="after" />
+      <LgCustomSectionSlot anchor="states" placement="before" />
 
       {jurisdictions.length > 0 && active && (
         <EditableBlock sectionId="states" label="Jurisdiction Profiles">

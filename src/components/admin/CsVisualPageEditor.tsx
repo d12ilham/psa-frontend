@@ -4345,7 +4345,7 @@ function CsTransitionVisualPreview({
             </EditableBlock>
           )}
 
-          <LgCustomSectionSlot anchor="hero" placement="after" showAddButton={false} />
+          <LgCustomSectionSlot anchor="hero" placement="after" />
 
           {(!hidden.includes("intro_card") || !hidden.includes("exec_card")) && (
             <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
