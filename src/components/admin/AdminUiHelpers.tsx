@@ -1,7 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bold, CheckCircle2, Info, Italic, Link2, Superscript, X } from "lucide-react";
+
+export interface RichTextFootnoteItem {
+  number: number;
+  sourceName?: string;
+  text?: string;
+}
+
+export const RichTextFootnotesContext = createContext<RichTextFootnoteItem[]>([]);
 
 export function ConfirmModal({
   open,
@@ -175,6 +183,7 @@ export function RichTextArea({
   placeholder,
   className = "",
   disabled = false,
+  footnotes,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -182,8 +191,12 @@ export function RichTextArea({
   placeholder?: string;
   className?: string;
   disabled?: boolean;
+  footnotes?: RichTextFootnoteItem[];
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
+  const contextFootnotes = useContext(RichTextFootnotesContext);
+  const availableFootnotes = footnotes ?? contextFootnotes;
+  const [fnPickerOpen, setFnPickerOpen] = useState(false);
 
   const wrapSelection = (before: string, after: string, fallback: string) => {
     if (disabled) return;
@@ -207,8 +220,27 @@ export function RichTextArea({
     });
   };
 
+  const insertAtCursor = (snippet: string) => {
+    if (disabled) return;
+    const el = ref.current;
+    if (!el) {
+      onChange(`${value}${snippet}`);
+      return;
+    }
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + snippet + value.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      if (!ref.current) return;
+      ref.current.focus();
+      const pos = start + snippet.length;
+      ref.current.setSelectionRange(pos, pos);
+    });
+  };
+
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 relative">
       {!disabled && (
         <div className="flex flex-wrap items-center gap-1">
           <button
@@ -240,13 +272,53 @@ export function RichTextArea({
           </button>
           <button
             type="button"
-            onClick={() => wrapSelection("[[", "]]", "1")}
-            title="Insert footnote reference ([[1]])"
+            onClick={() => {
+              if (availableFootnotes.length > 0) {
+                setFnPickerOpen((o) => !o);
+              } else {
+                wrapSelection("[[", "]]", "1");
+              }
+            }}
+            title="Insert footnote reference ([[N]])"
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E5E8DA] bg-white hover:bg-[#F0F5DF] text-[10px] font-bold text-[#252D02] cursor-pointer"
           >
             <Superscript className="w-2.5 h-2.5" />
             <span>Footnote</span>
           </button>
+        </div>
+      )}
+      {fnPickerOpen && availableFootnotes.length > 0 && (
+        <div className="z-30 rounded-xl border border-[#B2DB79] bg-white shadow-lg p-2 space-y-1 max-h-44 overflow-y-auto">
+          <div className="flex items-center justify-between px-1.5 pb-1 border-b border-[#E5E8DA]">
+            <span className="text-[10px] font-bold uppercase text-[#535862]">
+              Pick Footnote to Insert
+            </span>
+            <button
+              type="button"
+              onClick={() => setFnPickerOpen(false)}
+              className="text-[#535862] hover:text-[#252D02] cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+          {availableFootnotes.map((fn) => (
+            <button
+              key={fn.number}
+              type="button"
+              onClick={() => {
+                insertAtCursor(`[[${fn.number}]]`);
+                setFnPickerOpen(false);
+              }}
+              className="w-full text-left px-2 py-1 rounded-lg hover:bg-[#F0F5DF] text-[11px] text-[#252D02] flex items-start gap-2 cursor-pointer"
+            >
+              <span className="px-1.5 py-0.5 rounded bg-[#046D2A] text-white text-[10px] font-bold shrink-0">
+                {fn.number}
+              </span>
+              <span className="truncate">
+                {fn.sourceName || fn.text || `Footnote ${fn.number}`}
+              </span>
+            </button>
+          ))}
         </div>
       )}
       <textarea

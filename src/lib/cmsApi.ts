@@ -440,6 +440,7 @@ export async function createAdminReport(payload: {
   title: string;
   slug?: string;
   shortDescription?: string;
+  coverImageUrl?: string;
   pdfFileUrl?: string;
   status?: string;
   scaffoldTemplates?: boolean;
@@ -453,7 +454,14 @@ export async function createAdminReport(payload: {
 
 export async function cloneAdminReport(
   id: string,
-  payload: { targetYear: number; title?: string; slug?: string; status?: string }
+  payload: {
+    targetYear: number;
+    title?: string;
+    slug?: string;
+    pdfFileUrl?: string;
+    coverImageUrl?: string;
+    status?: string;
+  }
 ) {
   return cmsFetch<CmsReport>(`/reports/${id}/clone`, {
     method: "POST",
@@ -512,6 +520,13 @@ export async function updateChapterPage(
     method: "PUT",
     auth: true,
     body: JSON.stringify(payload),
+  });
+}
+
+export async function duplicateChapterPage(pageId: string) {
+  return cmsFetch<CmsChapterPage>(`/pages/${pageId}/duplicate`, {
+    method: "POST",
+    auth: true,
   });
 }
 

@@ -381,6 +381,78 @@ router.post(
   }
 );
 
+router.post(
+  "/pages/:pageId/duplicate",
+  requireAuth,
+  requireRole("SUPER_ADMIN", "EDITOR"),
+  async (req, res) => {
+    const source = await prisma.chapterPage.findUnique({
+      where: { id: req.params.pageId },
+      include: {
+        report: {
+          include: {
+            pages: { orderBy: { sortOrder: "asc" } },
+          },
+        },
+      },
+    });
+    if (!source) {
+      res.status(404).json({ error: "Chapter page not found" });
+      return;
+    }
+
+    const existingTypes = new Set(source.report.pages.map((p) => p.pageType));
+    const baseCopyType = `${source.pageType}_copy`;
+    let finalPageType = baseCopyType;
+    if (existingTypes.has(finalPageType)) {
+      let suffix = 2;
+      while (existingTypes.has(`${baseCopyType}_${suffix}`)) {
+        suffix += 1;
+      }
+      finalPageType = `${baseCopyType}_${suffix}`;
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+      await tx.chapterPage.updateMany({
+        where: {
+          reportId: source.reportId,
+          sortOrder: { gt: source.sortOrder },
+        },
+        data: {
+          sortOrder: { increment: 1 },
+        },
+      });
+
+      return tx.chapterPage.create({
+        data: {
+          reportId: source.reportId,
+          pageType: finalPageType,
+          title: `${source.title} (Copy)`,
+          slug: finalPageType,
+          sortOrder: source.sortOrder + 1,
+          isVisible: source.isVisible,
+          paletteMode: source.paletteMode,
+          subSectorCode: source.subSectorCode,
+          layoutVariant: source.layoutVariant,
+          contentJson: source.contentJson,
+          footnotesJson: source.footnotesJson,
+        },
+      });
+    });
+
+    if (source.report.status === "PUBLISHED") {
+      await triggerFrontendRevalidation([
+        `/reports/${source.report.slug}`,
+        `/reports/cms/${source.report.slug}`,
+        `/reports/${source.report.slug}/${created.pageType}`,
+        `/reports/cms/${source.report.slug}/${created.pageType}`,
+      ]);
+    }
+
+    res.status(201).json(formatPage(created));
+  }
+);
+
 router.delete(
   "/pages/:pageId",
   requireAuth,

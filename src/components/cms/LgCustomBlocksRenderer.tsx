@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { EditableBlock, useVisualEdit } from "@/components/cms/VisualEditContext";
 import {
   LgBuilderProvider,
@@ -561,6 +561,7 @@ export function LgCustomSectionSlot({
   placement?: "before" | "after";
 }) {
   const { content, onNavigate } = useLgBuilderContent();
+  const { enabled: visualEditEnabled, onRequestAddSection } = useVisualEdit();
   const customSections = getCustomSections(content);
   const matches = customSections.filter((s) => {
     if (anchor === "__top__" || anchor === "__bottom__") {
@@ -569,7 +570,12 @@ export function LgCustomSectionSlot({
     return s.anchorSectionId === anchor && (s.placement || "after") === placement;
   });
 
-  if (matches.length === 0) return null;
+  const showInlineAdd =
+    visualEditEnabled &&
+    Boolean(onRequestAddSection) &&
+    (placement === "after" || anchor === "__top__" || anchor === "__bottom__");
+
+  if (matches.length === 0 && !showInlineAdd) return null;
 
   return (
     <>
@@ -580,6 +586,27 @@ export function LgCustomSectionSlot({
           onNavigate={onNavigate}
         />
       ))}
+      {showInlineAdd && (
+        <div className="group/addslot flex items-center gap-2 py-0.5 opacity-60 hover:opacity-100 transition-opacity">
+          <div className="flex-1 border-t border-dashed border-[#B2DB79]" />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onRequestAddSection?.(
+                anchor,
+                anchor === "__top__" ? "before" : "after"
+              );
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#B2DB79] bg-white hover:bg-[#8AC900] text-[#416102] hover:text-[#252D02] text-[10px] font-bold shadow-2xs cursor-pointer transition-colors"
+          >
+            <Plus className="w-3 h-3" />
+            <span>Add Section Here</span>
+          </button>
+          <div className="flex-1 border-t border-dashed border-[#B2DB79]" />
+        </div>
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlignLeft,
   ArrowDown,
@@ -1318,11 +1318,15 @@ function ColumnLayoutPicker({
 export function LgAddSectionModal({
   open,
   existingSections,
+  initialAnchor,
+  initialPlacement,
   onClose,
   onAdd,
 }: {
   open: boolean;
   existingSections: LgAnchorOption[];
+  initialAnchor?: string;
+  initialPlacement?: "before" | "after";
   onClose: () => void;
   onAdd: (section: LgCustomSection) => void;
 }) {
@@ -1330,6 +1334,17 @@ export function LgAddSectionModal({
   const [columnLayout, setColumnLayout] = useState<LgSectionColumnLayout>("1");
   const [title, setTitle] = useState("");
   const [placementVal, setPlacementVal] = useState("__bottom__");
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialAnchor) {
+      setPlacementVal(
+        buildPlacementValue(initialAnchor, initialPlacement || "after")
+      );
+    } else {
+      setPlacementVal("__bottom__");
+    }
+  }, [open, initialAnchor, initialPlacement]);
 
   if (!open) return null;
 

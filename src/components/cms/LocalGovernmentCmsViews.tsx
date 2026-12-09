@@ -61,6 +61,10 @@ function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
 }
 
+function imgUrl(v: unknown, fallback = ""): string {
+  return resolveCmsAssetUrl(str(v, fallback)) || fallback;
+}
+
 function arr<T = JsonObj>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
 }
@@ -459,7 +463,7 @@ function LgIntroductionCmsView({
 
                     <div className="shrink-0 pt-0.5">
                       <img
-                        src={str(section.icon, "/images/reports/introduction/Summary.svg")}
+                        src={imgUrl(section.icon, "/images/reports/introduction/Summary.svg")}
                         alt={str(section.title)}
                         className="w-14 h-14 object-contain"
                       />
@@ -500,7 +504,7 @@ function LgIntroductionCmsView({
               >
                 <div className="flex items-center gap-4">
                   <img
-                    src={str(b.icon, "/images/reports/introduction/About.svg")}
+                    src={imgUrl(b.icon, "/images/reports/introduction/About.svg")}
                     alt={str(b.title)}
                     className="w-12 h-12 shrink-0 object-contain"
                   />
@@ -589,7 +593,7 @@ function LgAboutCmsView({
           style={getLgBorderStyle(heroSecStyle, "all")}
         >
           <img
-            src={str(content.waveImage, "/images/wave-right.png")}
+            src={imgUrl(content.waveImage, "/images/wave-right.png")}
             alt=""
             className="absolute top-0 right-0 w-80 pointer-events-none opacity-40 z-0 object-contain object-top-right select-none animate-hero-rotate"
           />
@@ -618,7 +622,7 @@ function LgAboutCmsView({
             style={getLgBorderStyle(partnershipStyle, "all")}
           >
             <img
-              src={str(
+              src={imgUrl(
                 partnership.icon,
                 "/images/reports/about/working-in-partnership.svg"
               )}
@@ -678,7 +682,7 @@ function LgAboutCmsView({
                 >
                   <div className="space-y-5">
                     <img
-                      src={str(card.icon, "/images/reports/about/Workforce.svg")}
+                      src={imgUrl(card.icon, "/images/reports/about/Workforce.svg")}
                       alt={str(card.title)}
                       className="w-16 h-16 shrink-0 object-contain group-hover:scale-110 transition-transform duration-600 ease-[cubic-bezier(0.25,1,0.5,1)]"
                     />
@@ -711,7 +715,7 @@ function LgAboutCmsView({
             style={getLgBorderStyle(commitmentStyle, "all")}
           >
             <img
-              src={str(commitment.icon, "/images/reports/about/Commitment.svg")}
+              src={imgUrl(commitment.icon, "/images/reports/about/Commitment.svg")}
               alt={str(commitment.title, "Our commitment")}
               className="w-16 h-16 shrink-0 object-contain"
             />
@@ -826,7 +830,7 @@ function LgMethodologyCmsView({
         </span>
         <div className="flex items-center gap-2">
           <img
-            src={str(s.icon, "/images/reports/methodology/Data-sources.svg")}
+            src={imgUrl(s.icon, "/images/reports/methodology/Data-sources.svg")}
             alt={str(s.title)}
             className="w-12 h-12 shrink-0 object-contain animate-zoom-in"
           />
@@ -931,7 +935,7 @@ function LgMethodologyCmsView({
                   {str(repsCard.title, "Key industry-sector representatives")}
                 </h3>
                 <img
-                  src={str(
+                  src={imgUrl(
                     repsCard.icon,
                     "/images/reports/methodology/industry-sector representatives.svg"
                   )}
@@ -1119,7 +1123,7 @@ function LgMethodologyCmsView({
                 }`}
               >
                 <img
-                  src={str(bc.icon)}
+                  src={imgUrl(bc.icon)}
                   alt={str(bc.title)}
                   className="w-16 h-16 shrink-0 object-contain"
                 />
@@ -1374,7 +1378,7 @@ function LgExecutiveSummaryCmsView({
                   >
                     <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 lg:w-18 lg:h-18 xl:w-22 xl:h-22 rounded-full select-none">
                       <img
-                        src={str(img.src)}
+                        src={imgUrl(img.src)}
                         alt={str(img.alt)}
                         className="w-full h-full object-contain select-none pointer-events-none"
                       />
@@ -1398,7 +1402,7 @@ function LgExecutiveSummaryCmsView({
           <div className="flex gap-4">
             <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
               <img
-                src={str(driversBanner.icon, "/images/drivers-of-change-icon.svg")}
+                src={imgUrl(driversBanner.icon, "/images/drivers-of-change-icon.svg")}
                 alt={str(driversBanner.title, "Drivers of Change")}
                 className="h-7 object-contain"
               />
@@ -1447,7 +1451,7 @@ function LgExecutiveSummaryCmsView({
             <div className="flex gap-4">
               <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
                 <img
-                  src={str(themesHeader.icon, "/images/work-force.svg")}
+                  src={imgUrl(themesHeader.icon, "/images/work-force.svg")}
                   alt={str(themesHeader.title)}
                   className="h-7 object-contain"
                 />
@@ -1593,11 +1597,11 @@ function LgExecutiveSummaryCmsView({
       </EditableBlock>
       <LgCustomSectionSlot anchor="themes" placement="after" />
 
-      {/* Section 3: 2026 Proposed Strategies */}
+      {/* Section 3: Proposed Strategies */}
       <LgCustomSectionSlot anchor="strategies" placement="before" />
       <EditableBlock
         sectionId="strategies"
-        label="2026 Proposed Strategies"
+        label={`${data.report.year || 2026} Proposed Strategies`}
         interactive
       >
         <div
@@ -1608,7 +1612,7 @@ function LgExecutiveSummaryCmsView({
             <div className="flex gap-4">
               <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
                 <img
-                  src={str(strategiesHeader.icon, "/images/stratergies.svg")}
+                  src={imgUrl(strategiesHeader.icon, "/images/stratergies.svg")}
                   alt={str(strategiesHeader.title)}
                   className="h-6 object-contain"
                 />
@@ -1620,7 +1624,7 @@ function LgExecutiveSummaryCmsView({
                 >
                   {str(
                     strategiesHeader.title,
-                    "2026 Proposed Local Government Workforce Strategies"
+                    `${data.report.year || 2026} Proposed Local Government Workforce Strategies`
                   )}
                 </h3>
                 <p
@@ -1640,7 +1644,10 @@ function LgExecutiveSummaryCmsView({
               }
               className="bg-[#8AC900] text-gray800 font-bold text-xs px-5 py-2.5 rounded-full hidden md:flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              {str(strategiesHeader.buttonLabel, "Present 2026 Strategies")}{" "}
+              {str(
+                strategiesHeader.buttonLabel,
+                `Present ${data.report.year || 2026} Strategies`
+              )}{" "}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -1723,7 +1730,7 @@ function LgExecutiveSummaryCmsView({
       </EditableBlock>
       <LgCustomSectionSlot anchor="strategies" placement="after" />
 
-      {/* Section Banner 4: 2027 and Beyond */}
+      {/* Section Banner 4: Next Year and Beyond */}
       <LgCustomSectionSlot anchor="looking_forward" placement="before" />
       <EditableBlock sectionId="looking_forward" label="Looking Forward & Links">
         <div className="space-y-6">
@@ -1734,8 +1741,11 @@ function LgExecutiveSummaryCmsView({
             <div className="flex gap-4">
               <div className="w-12 h-12 rounded-full bg-[#E5E8DA] text-notes flex items-center justify-center shrink-0">
                 <img
-                  src={str(lookingForwardBanner.icon, "/images/2027-and-beyond.svg")}
-                  alt={str(lookingForwardBanner.title, "2027 and Beyond")}
+                  src={imgUrl(lookingForwardBanner.icon, "/images/2027-and-beyond.svg")}
+                  alt={str(
+                    lookingForwardBanner.title,
+                    `${(Number(data.report.year) || 2026) + 1} and Beyond`
+                  )}
                   className="h-6 object-contain"
                 />
               </div>
@@ -1744,7 +1754,10 @@ function LgExecutiveSummaryCmsView({
                   className="font-bold text-base text-gray800"
                   style={getLgHeadingStyle(lfBannerStyle)}
                 >
-                  {str(lookingForwardBanner.title, "2027 and Beyond")}
+                  {str(
+                    lookingForwardBanner.title,
+                    `${(Number(data.report.year) || 2026) + 1} and Beyond`
+                  )}
                 </h3>
                 <p
                   className="text-xs text-gray600 leading-relaxed max-w-3xl"
@@ -1761,7 +1774,10 @@ function LgExecutiveSummaryCmsView({
               }
               className="bg-[#8AC900] text-gray800 font-bold text-xs px-5 py-2.5 rounded-full hidden md:flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              {str(lookingForwardBanner.buttonLabel, "View 2027 and Beyond")}{" "}
+              {str(
+                lookingForwardBanner.buttonLabel,
+                `View ${(Number(data.report.year) || 2026) + 1} and Beyond`
+              )}{" "}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -1870,7 +1886,7 @@ function LgDriversOfChangeCmsView({
               }`}
             >
               <img
-                src={str(
+                src={imgUrl(
                   content.diagramImage,
                   "/images/reports/drivers-of-change-diagram.png"
                 )}
@@ -2046,7 +2062,9 @@ function LgDriversOfChangeCmsView({
                   >
                     <img
                       src={
-                        isActive ? iconPath.replace(".svg", "-active.svg") : iconPath
+                        isActive
+                          ? imgUrl(iconPath.replace(".svg", "-active.svg"))
+                          : imgUrl(iconPath)
                       }
                       alt={str(item.title)}
                       className="w-17 h-17 shrink-0 object-contain"
@@ -2193,7 +2211,7 @@ function LgIndustryOverviewCmsView({
 
             <div className="lg:col-span-4 flex justify-center lg:justify-end p-2">
               <img
-                src={str(
+                src={imgUrl(
                   content.heroImage,
                   "/images/reports/industry-overview/hero.svg"
                 )}
@@ -2220,7 +2238,7 @@ function LgIndustryOverviewCmsView({
                 className="animate-card-entrance bg-white border border-gray200 rounded-xl p-4 flex items-start gap-3.5 transition-all duration-300 hover:shadow-xs"
               >
                 <img
-                  src={str(st.icon)}
+                  src={imgUrl(st.icon)}
                   alt=""
                   className="w-14 h-14 shrink-0 object-contain"
                 />
@@ -2280,7 +2298,7 @@ function LgIndustryOverviewCmsView({
           className="bg-white rounded-2xl border border-gray200 p-6 space-y-4"
         >
           <img
-            src={str(
+            src={imgUrl(
               wf.icon,
               "/images/reports/industry-overview/multidisciplinary.svg"
             )}
@@ -4141,7 +4159,7 @@ function LgIndustryProfileCmsView({
 
           <div className="lg:col-span-4 flex items-center justify-center lg:justify-end p-2">
             <img
-              src={str(content.heroImage, "/images/reports/industry-profile/hero.png")}
+              src={imgUrl(content.heroImage, "/images/reports/industry-profile/hero.png")}
               alt="Industry Profile Illustration"
               className="h-auto max-h-36 object-contain select-none pointer-events-none animate-hero-pulse-settle"
             />
@@ -4298,7 +4316,7 @@ function LgIndustryProfileCmsView({
                 className="animate-card-entrance bg-white border border-gray200 rounded-xl p-5 flex items-center gap-4"
               >
                 <img
-                  src={str(c.icon)}
+                  src={imgUrl(c.icon)}
                   alt={str(c.alt)}
                   className="w-14 h-14 shrink-0 object-contain"
                 />
@@ -4412,7 +4430,7 @@ function LgWorkforceInsightsCmsView({
           </div>
           <div className="lg:col-span-4 flex items-center justify-center lg:justify-end p-2">
             <img
-              src={str(content.heroImage, "/images/reports/workforce-insights.png")}
+              src={imgUrl(content.heroImage, "/images/reports/workforce-insights.png")}
               alt="Workforce Insights"
               className="h-auto max-h-36 max-w-full object-contain select-none pointer-events-none animate-hero-pulse-settle"
             />
@@ -4591,7 +4609,7 @@ function LgInsightDetailCmsView({
           <div className="flex items-center gap-3">
             <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center shrink-0">
               <img
-                src={str(card.icon, "/images/frame-7.svg")}
+                src={imgUrl(card.icon, "/images/frame-7.svg")}
                 alt=""
                 className="w-8 h-8 object-contain animate-zoom-in"
               />
@@ -4739,7 +4757,7 @@ function LgInsightDetailCmsView({
                 <div className="space-y-4">
                   <div className="w-14 h-14 rounded-full bg-[#F0F5DF] flex items-center justify-center shrink-0">
                     <img
-                      src={str(left.icon, "/images/frame-6.svg")}
+                      src={imgUrl(left.icon, "/images/frame-6.svg")}
                       alt={str(left.title)}
                       className="w-8 h-8 object-contain animate-zoom-in"
                     />
@@ -5118,12 +5136,15 @@ function LgInsightDetailCmsView({
 
 /* ── 17. 2026 PROPOSED WORKFORCE STRATEGIES TEMPLATE ── */
 function LgWorkforceStrategiesCmsView({
+  data,
   content,
   onNavigate,
 }: {
+  data: PublicReportPageResponse;
   content: JsonObj;
   onNavigate: (pt: string) => void;
 }) {
+  const reportYear = Number(data.report.year) || 2026;
   const [openMap, setOpenMap] = useState<Record<number, boolean>>({});
   const prevCta = (content.prevCta || {}) as JsonObj;
   const nextCta = (content.nextCta || {}) as JsonObj;
@@ -5151,7 +5172,7 @@ function LgWorkforceStrategiesCmsView({
               }
               className="bg-[#8AC900] hover:bg-[#77A60D] text-gray800 font-bold text-xs px-5 py-2.5 rounded-full flex items-center gap-2 transition-colors cursor-pointer"
             >
-              {str(nextCta.label, "Next Section: Update on 2025 Strategies")}{" "}
+              {str(nextCta.label, `Next Section: Update on ${reportYear - 1} Strategies`)}{" "}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -5176,7 +5197,7 @@ function LgWorkforceStrategiesCmsView({
               style={getLgHeadingStyle(heroStyle)}
               className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up"
             >
-              {str(content.titleLine1, "2026 Proposed Local Government")}
+              {str(content.titleLine1, `${reportYear} Proposed Local Government`)}
               <br />
               {str(content.titleLine2, "Workforce Strategies")}
             </h1>
@@ -5193,8 +5214,8 @@ function LgWorkforceStrategiesCmsView({
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end">
             <img
-              src={str(content.heroImage, "/images/hero-graphic-2026.png")}
-              alt="2026 Proposed Strategies Diagram"
+              src={imgUrl(content.heroImage, "/images/hero-graphic-2026.png")}
+              alt={`${reportYear} Proposed Strategies Diagram`}
               className="w-full max-w-[340px] sm:max-w-[380px] object-contain animate-zoom-in"
             />
           </div>
@@ -5291,14 +5312,18 @@ function LgWorkforceStrategiesCmsView({
   );
 }
 
-/* ── 18. UPDATE ON 2025 STRATEGIES TEMPLATE ── */
+/* ── 18. UPDATE ON PRIOR YEAR STRATEGIES TEMPLATE ── */
 function LgUpdate2025StrategiesCmsView({
+  data,
   content,
   onNavigate,
 }: {
+  data: PublicReportPageResponse;
   content: JsonObj;
   onNavigate: (pt: string) => void;
 }) {
+  const reportYear = Number(data.report.year) || 2026;
+  const priorYear = reportYear - 1;
   const [openMap, setOpenMap] = useState<Record<number, boolean>>({});
   const prevCta = (content.prevCta || {}) as JsonObj;
   const nextCta = (content.nextCta || {}) as JsonObj;
@@ -5332,7 +5357,7 @@ function LgUpdate2025StrategiesCmsView({
 
       <LgCustomSectionSlot anchor="__top__" />
       <LgCustomSectionSlot anchor="hero" placement="before" />
-      <EditableBlock sectionId="hero" label="2025 Challenges & Intro">
+      <EditableBlock sectionId="hero" label={`${priorYear} Challenges & Intro`}>
         <div
           style={getLgBorderStyle(heroStyle, "all")}
           className="bg-white border border-gray200 rounded-2xl p-6 sm:p-8 space-y-6"
@@ -5342,7 +5367,7 @@ function LgUpdate2025StrategiesCmsView({
               style={getLgHeadingStyle(heroStyle)}
               className="text-2xl sm:text-3xl font-bold text-[#046D2A] animate-slide-up"
             >
-              {str(content.title, "Workforce Insights: Update on 2025 Strategies")}
+              {str(content.title, `Workforce Insights: Update on ${priorYear} Strategies`)}
             </h1>
             <p
               style={getLgTextStyle(heroStyle)}
@@ -5366,7 +5391,7 @@ function LgUpdate2025StrategiesCmsView({
               >
                 <div className="w-14 h-14 rounded-full bg-[#F0F5DF] flex items-center justify-center shrink-0 border border-gray200">
                   <img
-                    src={str(c.icon)}
+                    src={imgUrl(c.icon)}
                     alt={str(c.title)}
                     className="w-7 h-7 object-contain"
                   />
@@ -5405,7 +5430,7 @@ function LgUpdate2025StrategiesCmsView({
       <LgCustomSectionSlot anchor="hero" placement="after" />
 
       <LgCustomSectionSlot anchor="projects" placement="before" />
-      <EditableBlock sectionId="projects" label="2025 Project Cards" interactive>
+      <EditableBlock sectionId="projects" label={`${priorYear} Project Cards`} interactive>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {projects.map((proj, pi) => {
           const isOpen = !!openMap[pi];
@@ -5468,7 +5493,7 @@ function LgUpdate2025StrategiesCmsView({
 
                   <div className="space-y-2">
                     <h3 className="text-sm font-bold text-gray800">
-                      Ministerial Priority 2026
+                      {str(proj.ministerialPriorityLabel, `Ministerial Priority ${reportYear}`)}
                     </h3>
                     <p className="text-xs sm:text-sm text-gray600 leading-relaxed">
                       {str(proj.ministerialPriority)}
@@ -5612,7 +5637,7 @@ function LgExistingStrategiesCmsView({
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end">
             <img
-              src={str(content.heroImage, "/images/hero-graphic-existing.png")}
+              src={imgUrl(content.heroImage, "/images/hero-graphic-existing.png")}
               alt="Existing Industry-Sector Strategies Graphic"
               className="w-full max-w-[340px] sm:max-w-[420px] object-contain select-none pointer-events-none animate-hero-pulse-settle"
             />
@@ -5901,7 +5926,7 @@ function LgInitiativeDescription({ item }: { item: JsonObj }) {
       <div className="whitespace-pre-line">
         <LgInitiativeFormattedText
           text={desc}
-          pattern={/(2023–2030 Australian Cyber Security Strategy|2026 Local Government Workforce Insights Report)/g}
+          pattern={/(2023–2030 Australian Cyber Security Strategy|\d{4} Local Government Workforce Insights Report)/g}
         />
       </div>
     );
@@ -5921,7 +5946,7 @@ function LgInitiativeDescription({ item }: { item: JsonObj }) {
       <div className="whitespace-pre-line">
         <LgInitiativeFormattedText
           text={desc}
-          pattern={/(Working for Women Strategy|2026 Local Government Workforce Insights Report)/g}
+          pattern={/(Working for Women Strategy|\d{4} Local Government Workforce Insights Report)/g}
         />
       </div>
     );
@@ -5931,7 +5956,7 @@ function LgInitiativeDescription({ item }: { item: JsonObj }) {
       <div className="whitespace-pre-line">
         <LgInitiativeFormattedText
           text={desc}
-          pattern={/(Australian Government's Strategic Priorities|Australian Government Strategic Priorities|2026 Local Government Workforce Insights Report)/g}
+          pattern={/(Australian Government's Strategic Priorities|Australian Government Strategic Priorities|\d{4} Local Government Workforce Insights Report)/g}
         />
       </div>
     );
@@ -6061,7 +6086,7 @@ function LgInitiativeImpactDescription({ item }: { item: JsonObj }) {
     return (
       <LgInitiativeFormattedText
         text={text}
-        pattern={/(2026 Local Government Workforce Insights Report)/g}
+        pattern={/(\d{4} Local Government Workforce Insights Report)/g}
       />
     );
   }
@@ -6069,7 +6094,7 @@ function LgInitiativeImpactDescription({ item }: { item: JsonObj }) {
     return (
       <LgInitiativeFormattedText
         text={text}
-        pattern={/(2023–2030 Australian Cyber Security Strategy|2026 Local Government Workforce Insights Report)/g}
+        pattern={/(2023–2030 Australian Cyber Security Strategy|\d{4} Local Government Workforce Insights Report)/g}
       />
     );
   }
@@ -6085,7 +6110,7 @@ function LgInitiativeImpactDescription({ item }: { item: JsonObj }) {
     return (
       <LgInitiativeFormattedText
         text={text}
-        pattern={/(Working for Women Strategy|2026 Local Government Workforce Insights Report)/g}
+        pattern={/(Working for Women Strategy|\d{4} Local Government Workforce Insights Report)/g}
       />
     );
   }
@@ -6093,7 +6118,7 @@ function LgInitiativeImpactDescription({ item }: { item: JsonObj }) {
     return (
       <LgInitiativeFormattedText
         text={text}
-        pattern={/(Australian Government's Strategic Priorities|Australian Government Strategic Priorities|2026 Local Government Workforce Insights Report)/g}
+        pattern={/(Australian Government's Strategic Priorities|Australian Government Strategic Priorities|\d{4} Local Government Workforce Insights Report)/g}
       />
     );
   }
@@ -6186,7 +6211,7 @@ function LgFederalInitiativesCmsView({
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end">
             <img
-              src={str(content.heroImage, "/images/hero-graphic-federal.png")}
+              src={imgUrl(content.heroImage, "/images/hero-graphic-federal.png")}
               alt="Federal Government Initiatives Graphic"
               className="w-full max-w-[340px] sm:max-w-[420px] object-contain select-none pointer-events-none animate-hero-pulse-settle"
             />
@@ -6407,6 +6432,8 @@ function LgLookingForwardCmsView({
   content: JsonObj;
   onNavigate: (pt: string) => void;
 }) {
+  const reportYear = Number(data.report.year) || 2026;
+  const nextYear = reportYear + 1;
   const prevCta = (content.prevCta || {}) as JsonObj;
   const cards = arr<JsonObj>(content.cards);
   const heroStyle = getSectionStyleObj(content, "hero");
@@ -6432,7 +6459,7 @@ function LgLookingForwardCmsView({
 
       <LgCustomSectionSlot anchor="__top__" />
       <LgCustomSectionSlot anchor="hero" placement="before" />
-      <EditableBlock sectionId="hero" label="2027 & Beyond Hero">
+      <EditableBlock sectionId="hero" label={`${nextYear} & Beyond Hero`}>
         <div
           style={getLgBorderStyle(heroStyle, "all")}
           className="group bg-white border border-gray200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 transition-[border-color,box-shadow] duration-300 hover:border-[#B2DB79] hover:shadow-md"
@@ -6448,7 +6475,7 @@ function LgLookingForwardCmsView({
               style={getLgHeadingStyle(heroStyle)}
               className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#046D2A] leading-tight animate-slide-up"
             >
-              {str(content.title, "2027 and Beyond")}
+              {str(content.title, `${nextYear} and Beyond`)}
             </h1>
             <div className="space-y-3 animate-slide-up-delay">
               {arr<string>(content.introParagraphs).map((p, idx) => (
@@ -6471,11 +6498,11 @@ function LgLookingForwardCmsView({
           </div>
           <div className="shrink-0 w-full lg:w-auto flex justify-center lg:justify-end transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none">
             <img
-              src={str(
+              src={imgUrl(
                 content.heroImage,
                 "/images/hero-graphic-looking-forward.png"
               )}
-              alt="2027 and Beyond Diagram"
+              alt={`${nextYear} and Beyond Diagram`}
               className="w-full max-w-[340px] sm:max-w-[440px] object-contain select-none pointer-events-none animate-hero-pulse-settle"
             />
           </div>
@@ -6504,7 +6531,7 @@ function LgLookingForwardCmsView({
               <div className="space-y-4">
                 <div className="w-12 h-12 rounded-full bg-[#E5E8DA] flex items-center justify-center shrink-0 transition-[background-color,transform] duration-300 group-hover:scale-110 group-hover:bg-[#EAF1D6] motion-reduce:transform-none">
                   <img
-                    src={str(c.icon)}
+                    src={imgUrl(c.icon)}
                     alt={str(c.eyebrow)}
                     className="w-6 h-6 object-contain"
                   />
@@ -6600,15 +6627,29 @@ function LgLookingForwardCmsView({
 
 /* ── 22. DOWNLOADS & REFERENCES TEMPLATE ── */
 function LgDownloadsCmsView({
+  data,
   content,
   onNavigate,
 }: {
+  data: PublicReportPageResponse;
   content: JsonObj;
   onNavigate: (pt: string) => void;
 }) {
+  const reportYear = Number(data.report.year) || 2026;
   const prevCta = (content.prevCta || {}) as JsonObj;
   const full = (content.fullReport || {}) as JsonObj;
-  const previous = arr<JsonObj>(content.previousReports);
+  const rawFullUrl = str(full.url);
+  const resolvedFullUrl =
+    rawFullUrl && rawFullUrl !== "#" ? rawFullUrl : data.report.pdfFileUrl || "";
+  const contentPrev = arr<JsonObj>(content.previousReports);
+  const previous =
+    contentPrev.length > 0
+      ? contentPrev
+      : (data.report.previousPdfs || []).map((p) => ({
+          year: p.year,
+          title: p.title,
+          url: p.url,
+        }));
   const heroStyle = getSectionStyleObj(content, "hero");
   const fullStyle = mergeStyleProps(getSectionStyleObj(content, "full_report"), full);
   const prevSectionStyle = getSectionStyleObj(content, "previous_reports");
@@ -6657,7 +6698,7 @@ function LgDownloadsCmsView({
           </div>
           <div className="absolute right-0 top-0 bottom-0 h-full flex items-center justify-end pointer-events-none">
             <img
-              src={str(content.heroImage, "/images/hero-graphic-downloads.png")}
+              src={imgUrl(content.heroImage, "/images/hero-graphic-downloads.png")}
               alt="Downloads and reference Graphic"
               className="h-full w-auto object-contain object-right animate-zoom-in"
             />
@@ -6687,7 +6728,7 @@ function LgDownloadsCmsView({
               </span>
               <div className="w-16 h-16 flex items-center justify-center shrink-0">
                 <img
-                  src={str(full.icon, "/images/downloads-full-report-icon.png")}
+                  src={imgUrl(full.icon, "/images/downloads-full-report-icon.png")}
                   alt="Full Report Icon"
                   className="w-full h-full object-contain"
                 />
@@ -6710,13 +6751,13 @@ function LgDownloadsCmsView({
             <div>
               <a
                 href={sanitizeHref(
-                  resolveCmsAssetUrl(str(full.url, "#")) || "#"
+                  resolveCmsAssetUrl(resolvedFullUrl || "#") || "#"
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-sweep-white-notes text-gray800 font-bold text-xs px-6 py-3 rounded-full inline-flex items-center gap-2 cursor-pointer shadow-xs no-underline"
               >
-                <span>{str(full.buttonLabel, "Open 2026 PDF")}</span>
+                <span>{str(full.buttonLabel, `Open ${reportYear} PDF`)}</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>
@@ -6873,6 +6914,7 @@ export function LocalGovernmentCmsPageView({
       case "workforce_strategies":
         return (
           <LgWorkforceStrategiesCmsView
+            data={data}
             content={content}
             onNavigate={onNavigate}
           />
@@ -6880,6 +6922,7 @@ export function LocalGovernmentCmsPageView({
       case "update_2025_strategies":
         return (
           <LgUpdate2025StrategiesCmsView
+            data={data}
             content={content}
             onNavigate={onNavigate}
           />
@@ -6908,7 +6951,11 @@ export function LocalGovernmentCmsPageView({
         );
       case "downloads":
         return (
-          <LgDownloadsCmsView content={content} onNavigate={onNavigate} />
+          <LgDownloadsCmsView
+            data={data}
+            content={content}
+            onNavigate={onNavigate}
+          />
         );
       case "custom_page":
         return (

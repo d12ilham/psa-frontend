@@ -42,12 +42,14 @@ export default function AdminShell({
   subtitle,
   actions,
   fullWidth = false,
+  defaultSidebarOpen = true,
   children,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
   fullWidth?: boolean;
+  defaultSidebarOpen?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -55,7 +57,7 @@ export default function AdminShell({
   const [user, setUser] = useState<CmsUser | null>(null);
   const [checking, setChecking] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(defaultSidebarOpen);
 
   useEffect(() => {
     const token = getCmsToken();

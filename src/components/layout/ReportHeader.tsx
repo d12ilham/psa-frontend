@@ -1,13 +1,18 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Download } from "lucide-react";
+import { Download, Menu, X } from "lucide-react";
 
 import { resolveSector, SITE_SETTINGS } from "@/config/reports/sectors";
 import FederalStateReportHeader from "@/components/reports/federal-state/FederalStateReportHeader";
 import ReportHomeLink from "./ReportHomeLink";
+
+export interface CmsHeaderNavItem {
+  pageType: string;
+  title: string;
+}
 
 interface ReportHeaderProps {
   slug: string;
@@ -18,6 +23,7 @@ interface ReportHeaderProps {
   };
   currentPage?: string;
   sectorPalette?: boolean;
+  cmsNavPages?: CmsHeaderNavItem[];
 }
 
 export default function ReportHeader({
@@ -25,8 +31,10 @@ export default function ReportHeader({
   report,
   currentPage,
   sectorPalette = false,
+  cmsNavPages,
 }: ReportHeaderProps) {
   const router = useRouter();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const sector = resolveSector(report?.industry?.slug || report?.industry?.name, slug);
   const isLocalGovernment = sector.id === "local-government";
   const isCorrectionalServices = sector.id === "correctional-services";
@@ -41,6 +49,51 @@ export default function ReportHeader({
   if (sector.id === "federal-state") {
     return <FederalStateReportHeader slug={slug} year={report?.year?.label || sector.defaultYear} sectorPalette={sectorPalette} />;
   }
+
+  const useDynamicLgNav = Boolean(
+    isLocalGovernment && cmsNavPages && cmsNavPages.length > 0
+  );
+  const yearLabel = report?.year?.label || sector.defaultYear;
+  const navPages = cmsNavPages || [];
+  const findCmsNav = (pt: string) => navPages.find((p) => p.pageType === pt);
+
+  const lgAboutKeys = new Set(["introduction", "about", "methodology"]);
+  const lgOverviewKeys = new Set([
+    "industry_overview",
+    "state_territory",
+    "industry_profile",
+  ]);
+  const lgStrategyKeys = new Set([
+    "workforce_strategies",
+    "update_2025_strategies",
+    "existing_strategies",
+    "federal_initiatives",
+  ]);
+  const lgKnownKeys = new Set([
+    ...lgAboutKeys,
+    "executive_summary",
+    "drivers_of_change",
+    ...lgOverviewKeys,
+    "workforce_insights",
+    ...lgStrategyKeys,
+    "looking_forward",
+    "downloads",
+    "transition",
+    "workforce_insights_detail",
+  ]);
+
+  const lgAboutItems = navPages.filter((p) => lgAboutKeys.has(p.pageType));
+  const lgOverviewItems = navPages.filter((p) => lgOverviewKeys.has(p.pageType));
+  const lgStrategyItems = navPages.filter((p) => lgStrategyKeys.has(p.pageType));
+  const lgExtraItems = navPages.filter(
+    (p) =>
+      !lgKnownKeys.has(p.pageType) &&
+      !/^theme[12]_insight_\d+$/i.test(p.pageType)
+  );
+  const lgExecPage = findCmsNav("executive_summary");
+  const lgDriversPage = findCmsNav("drivers_of_change");
+  const lgInsightsPage = findCmsNav("workforce_insights");
+  const lgForwardPage = findCmsNav("looking_forward");
 
   return (
     <header
@@ -68,6 +121,184 @@ export default function ReportHeader({
         </div>
 
         <nav className="order-last hidden w-full items-center justify-center gap-4 text-xs font-semibold md:flex lg:gap-6 2xl:order-none 2xl:w-auto">
+          {useDynamicLgNav ? (
+            <>
+              {lgAboutItems.length > 0 && (
+                <div className="relative group py-1">
+                  <button
+                    className={`flex items-center gap-1 cursor-pointer ${
+                      lgAboutItems.some((p) => p.pageType === currentPage)
+                        ? activeNavClass
+                        : inactiveNavClass
+                    }`}
+                  >
+                    About <span>▾</span>
+                  </button>
+                  <div className={`${dropdownClass} min-w-52`}>
+                    {lgAboutItems.map((item) => (
+                      <button
+                        key={item.pageType}
+                        onClick={() => router.push(`/reports/${slug}/${item.pageType}`)}
+                        className={`w-full text-left px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
+                          currentPage === item.pageType
+                            ? `${activeNavClass} bg-white/10`
+                            : `${inactiveNavClass} hover:bg-white/10`
+                        }`}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {lgExecPage && (
+                <button
+                  onClick={() => router.push(`/reports/${slug}/${lgExecPage.pageType}`)}
+                  className={`transition-colors cursor-pointer ${
+                    currentPage === lgExecPage.pageType ? activeNavClass : inactiveNavClass
+                  }`}
+                >
+                  {lgExecPage.title}
+                </button>
+              )}
+
+              {lgDriversPage && (
+                <button
+                  onClick={() => router.push(`/reports/${slug}/${lgDriversPage.pageType}`)}
+                  className={`transition-colors cursor-pointer ${
+                    currentPage === lgDriversPage.pageType || currentPage === "megatrends"
+                      ? activeNavClass
+                      : inactiveNavClass
+                  }`}
+                >
+                  {lgDriversPage.title}
+                </button>
+              )}
+
+              {lgOverviewItems.length > 0 && (
+                <div className="relative group py-1">
+                  <button
+                    onClick={() =>
+                      router.push(`/reports/${slug}/${lgOverviewItems[0].pageType}`)
+                    }
+                    className={`flex items-center gap-1 cursor-pointer ${
+                      lgOverviewItems.some((p) => p.pageType === currentPage)
+                        ? activeNavClass
+                        : inactiveNavClass
+                    }`}
+                  >
+                    Industry Overview <span>▾</span>
+                  </button>
+                  <div className={`${dropdownClass} min-w-64`}>
+                    {lgOverviewItems.map((item) => (
+                      <button
+                        key={item.pageType}
+                        onClick={() => router.push(`/reports/${slug}/${item.pageType}`)}
+                        aria-current={currentPage === item.pageType ? "page" : undefined}
+                        className={`w-full text-left px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
+                          currentPage === item.pageType
+                            ? `${activeNavClass} bg-white/10`
+                            : item.pageType === "state_territory"
+                              ? "text-accent font-semibold hover:bg-white/10"
+                              : `${inactiveNavClass} hover:bg-white/10`
+                        }`}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {lgInsightsPage && (
+                <button
+                  onClick={() => router.push(`/reports/${slug}/${lgInsightsPage.pageType}`)}
+                  className={`transition-colors cursor-pointer ${
+                    currentPage === lgInsightsPage.pageType ||
+                    /^theme[12]_insight_\d+$/i.test(currentPage || "")
+                      ? activeNavClass
+                      : inactiveNavClass
+                  }`}
+                >
+                  {lgInsightsPage.title}
+                </button>
+              )}
+
+              {lgStrategyItems.length > 0 && (
+                <div className="relative group py-1">
+                  <button
+                    onClick={() =>
+                      router.push(`/reports/${slug}/${lgStrategyItems[0].pageType}`)
+                    }
+                    className={`flex items-center gap-1 cursor-pointer ${
+                      lgStrategyItems.some((p) => p.pageType === currentPage)
+                        ? activeNavClass
+                        : inactiveNavClass
+                    }`}
+                  >
+                    Workforce Strategies <span>▾</span>
+                  </button>
+                  <div className={`${dropdownClass} min-w-64`}>
+                    {lgStrategyItems.map((item) => (
+                      <button
+                        key={item.pageType}
+                        onClick={() => router.push(`/reports/${slug}/${item.pageType}`)}
+                        className={`w-full text-left px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
+                          currentPage === item.pageType
+                            ? `${activeNavClass} bg-white/10`
+                            : `${inactiveNavClass} hover:bg-white/10`
+                        }`}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {lgForwardPage && (
+                <button
+                  onClick={() => router.push(`/reports/${slug}/${lgForwardPage.pageType}`)}
+                  className={`transition-colors cursor-pointer ${
+                    currentPage === lgForwardPage.pageType ? activeNavClass : inactiveNavClass
+                  }`}
+                >
+                  {lgForwardPage.title}
+                </button>
+              )}
+
+              {lgExtraItems.length > 0 && (
+                <div className="relative group py-1">
+                  <button
+                    className={`flex items-center gap-1 cursor-pointer ${
+                      lgExtraItems.some((p) => p.pageType === currentPage)
+                        ? activeNavClass
+                        : inactiveNavClass
+                    }`}
+                  >
+                    More <span>▾</span>
+                  </button>
+                  <div className={`${dropdownClass} min-w-56`}>
+                    {lgExtraItems.map((item) => (
+                      <button
+                        key={item.pageType}
+                        onClick={() => router.push(`/reports/${slug}/${item.pageType}`)}
+                        className={`w-full text-left px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
+                          currentPage === item.pageType
+                            ? `${activeNavClass} bg-white/10`
+                            : `${inactiveNavClass} hover:bg-white/10`
+                        }`}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
           {/* 1. ABOUT DROPDOWN */}
           <div className="relative group py-1">
             <button className={`flex items-center gap-1 cursor-pointer ${currentPage === "about" || currentPage === "introduction" || currentPage === "methodology" ? activeNavClass : inactiveNavClass}`}>
@@ -238,20 +469,56 @@ export default function ReportHeader({
           >
             Looking Forward
           </button>
+            </>
+          )}
         </nav>
 
-        {/* 8. DOWNLOAD CTA */}
-        <div className="shrink-0">
+        {/* 8. DOWNLOAD CTA + MOBILE HAMBURGER (LG CMS) */}
+        <div className="shrink-0 flex items-center gap-2">
           <button
             onClick={() => router.push(`/reports/${slug}/downloads`)}
             className="text-white text-xs font-bold px-4 py-2 rounded-full flex items-center gap-2 transition-colors cursor-pointer"
             style={{ backgroundColor: isCorrectionalServices ? "#046D2A" : sector.theme.primaryColor }}
           >
-            <span className="sr-only sm:not-sr-only">Download {report?.year?.label || sector.defaultYear} PDF</span>
+            <span className="sr-only sm:not-sr-only">Download {yearLabel} PDF</span>
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
+          {useDynamicLgNav && (
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              className="md:hidden p-2 rounded-lg border border-white/20 text-white hover:bg-white/10 cursor-pointer"
+              aria-label={mobileOpen ? "Close chapter navigation" : "Open chapter navigation"}
+            >
+              {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          )}
         </div>
       </div>
+
+      {useDynamicLgNav && mobileOpen && (
+        <div className="md:hidden border-t border-white/15 bg-[#161b01] px-4 py-3 space-y-1 max-h-[70vh] overflow-y-auto">
+          {navPages
+            .filter((p) => p.pageType !== "transition" && !/^theme[12]_insight_\d+$/i.test(p.pageType))
+            .map((item) => (
+              <button
+                key={item.pageType}
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  router.push(`/reports/${slug}/${item.pageType}`);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  currentPage === item.pageType
+                    ? "bg-white/15 text-[#8AC900] font-bold"
+                    : "text-white/85 hover:bg-white/10"
+                }`}
+              >
+                {item.title}
+              </button>
+            ))}
+        </div>
+      )}
     </header>
   );
 }

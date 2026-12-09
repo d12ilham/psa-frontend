@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Columns2,
   Eye,
   EyeOff,
   ExternalLink,
@@ -15,6 +14,7 @@ import {
   History,
   ListChecks,
   Monitor,
+  MoreHorizontal,
   MousePointerClick,
   Palette,
   PanelLeft,
@@ -46,6 +46,7 @@ import {
   FriendlyColorPresetPicker,
   FriendlyImagePicker,
   FriendlyPageLinkSelect,
+  FriendlyPdfPicker,
   FriendlyThemeColorPicker,
   SimpleRichTextTip,
 } from "@/components/admin/LgVisualPickers";
@@ -90,7 +91,11 @@ import {
   type PublicReportPageResponse,
   type ResolvedThemeTokens,
 } from "@/lib/cmsApi";
-import { ConfirmModal, RichTextArea } from "@/components/admin/AdminUiHelpers";
+import {
+  ConfirmModal,
+  RichTextArea,
+  RichTextFootnotesContext,
+} from "@/components/admin/AdminUiHelpers";
 import { CsvTableImportModal } from "@/components/admin/CsvTableImportModal";
 
 const FALLBACK_CTA_COLOURS: CtaColours = {
@@ -103,7 +108,7 @@ const FALLBACK_CTA_COLOURS: CtaColours = {
 };
 
 type JsonObj = Record<string, unknown>;
-type ViewMode = "visual" | "split" | "form";
+type ViewMode = "visual" | "form";
 
 export interface LgSectionDef {
   id: string;
@@ -122,31 +127,39 @@ function num(v: unknown, fallback = 0): number {
   return typeof v === "number" ? v : fallback;
 }
 
-const TEMPLATE_DISPLAY_NAMES: Record<string, string> = {
-  transition: "Landing / Transition Page",
-  introduction: "Introduction & Report Structure",
-  about: "About Public Skills Australia",
-  methodology: "Methodology & Governance",
-  executive_summary: "Executive Summary",
-  drivers_of_change: "Drivers of Change & Megatrends",
-  industry_overview: "Industry-Sector Overview",
-  state_territory: "State & Territory Workforce Profile",
-  industry_profile: "Industry Profile & Charts",
-  workforce_insights: "Workforce Insights Overview",
-  insight_detail: "Workforce Insight Detail",
-  workforce_strategies: "2026 Proposed Workforce Strategies",
-  update_2025_strategies: "Update on 2025 Strategies",
-  existing_strategies: "Existing Industry-Sector Strategies",
-  federal_initiatives: "Federal Government Initiatives",
-  looking_forward: "Looking Forward (2027 & Beyond)",
-  downloads: "Downloads & Previous Reports",
-  custom_page: "Custom Visual Page",
-};
+function getTemplateDisplayName(key: string, reportYear = 2026): string {
+  const prevYear = reportYear - 1;
+  const nextYear = reportYear + 1;
+  const names: Record<string, string> = {
+    transition: "Landing / Transition Page",
+    introduction: "Introduction & Report Structure",
+    about: "About Public Skills Australia",
+    methodology: "Methodology & Governance",
+    executive_summary: "Executive Summary",
+    drivers_of_change: "Drivers of Change & Megatrends",
+    industry_overview: "Industry-Sector Overview",
+    state_territory: "State & Territory Workforce Profile",
+    industry_profile: "Industry Profile & Charts",
+    workforce_insights: "Workforce Insights Overview",
+    insight_detail: "Workforce Insight Detail",
+    workforce_strategies: `${reportYear} Proposed Workforce Strategies`,
+    update_2025_strategies: `Update on ${prevYear} Strategies`,
+    existing_strategies: "Existing Industry-Sector Strategies",
+    federal_initiatives: "Federal Government Initiatives",
+    looking_forward: `Looking Forward (${nextYear} & Beyond)`,
+    downloads: "Downloads & Previous Reports",
+    custom_page: "Custom Visual Page",
+  };
+  return names[key] || "";
+}
 
 export function getLgSectionsForPage(
   pageType: string,
-  lgTemplate?: string
+  lgTemplate?: string,
+  reportYear = 2026
 ): LgSectionDef[] {
+  const prevYear = reportYear - 1;
+  const nextYear = reportYear + 1;
   const key = pageType === "transition" ? "transition" : lgTemplate || pageType;
   switch (key) {
     case "transition":
@@ -183,7 +196,7 @@ export function getLgSectionsForPage(
         { id: "hero", label: "Hero & Flow Graphics" },
         { id: "drivers_banner", label: "Drivers of Change Banner" },
         { id: "themes", label: "Workforce Themes & Insights" },
-        { id: "strategies", label: "2026 Proposed Strategies" },
+        { id: "strategies", label: `${reportYear} Proposed Strategies` },
         { id: "looking_forward", label: "Looking Forward & Links" },
         { id: "footnotes", label: "Footnotes & Sources" },
       ];
@@ -237,8 +250,8 @@ export function getLgSectionsForPage(
     case "update_2025_strategies":
       return [
         { id: "nav_ctas", label: "Top Back/Next Buttons" },
-        { id: "hero", label: "2025 Challenges & Intro" },
-        { id: "projects", label: "2025 Project Cards" },
+        { id: "hero", label: `${prevYear} Challenges & Intro` },
+        { id: "projects", label: `${prevYear} Project Cards` },
       ];
     case "existing_strategies":
       return [
@@ -255,7 +268,7 @@ export function getLgSectionsForPage(
     case "looking_forward":
       return [
         { id: "nav_ctas", label: "Top Back Button" },
-        { id: "hero", label: "2027 & Beyond Hero" },
+        { id: "hero", label: `${nextYear} & Beyond Hero` },
         { id: "cards", label: "Line of Inquiry Cards" },
         { id: "summary_box", label: "Summary Callout & Actions" },
       ];
@@ -1567,6 +1580,7 @@ export function LgSectionForm({
             sectionId={sectionId}
             page={page}
             pages={pages}
+            reportYear={report?.year}
             advancedMode={advancedMode}
             onChangePage={onChangePage}
           />
@@ -1628,15 +1642,18 @@ function LgSectionFormFields({
   sectionId,
   page,
   pages,
+  reportYear = 2026,
   advancedMode,
   onChangePage,
 }: {
   sectionId: string;
   page: CmsChapterPage;
   pages: CmsChapterPage[];
+  reportYear?: number;
   advancedMode: boolean;
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
 }) {
+  const prevYear = reportYear - 1;
   const [activeStateCode, setActiveStateCode] = useState("NSW");
   const content = (page.content || {}) as JsonObj;
   const tpl =
@@ -4546,7 +4563,9 @@ function LgSectionFormFields({
       return (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <FLabel>2025 Projects ({projects.length})</FLabel>
+            <FLabel>
+              {prevYear} Projects ({projects.length})
+            </FLabel>
             <button
               type="button"
               onClick={() =>
@@ -4556,7 +4575,7 @@ function LgSectionFormFields({
                     {
                       badge: `PROJECT ${projects.length + 1}`,
                       borderColor: projects.length % 2 === 0 ? "#9CAA54" : "#046D2A",
-                      title: "New 2025 Project",
+                      title: `New ${prevYear} Project`,
                       introParagraphs: [""],
                       ministerialPriority: "",
                       strategicPlan: "",
@@ -4617,7 +4636,7 @@ function LgSectionFormFields({
                   addLabel="Add Paragraph"
                 />
                 <div>
-                  <FLabel>Ministerial Priority 2026</FLabel>
+                  <FLabel>Ministerial Priority {reportYear}</FLabel>
                   <TextArea
                     rows={2}
                     value={str(p.ministerialPriority)}
@@ -5234,10 +5253,11 @@ function LgSectionFormFields({
               patch({ fullReport: { ...full, buttonLabel: v } })
             }
           />
-          <TextInput
+          <FriendlyPdfPicker
+            label="Full Report PDF File / Link"
             value={str(full.url)}
             onChange={(v) => patch({ fullReport: { ...full, url: v } })}
-            placeholder="PDF URL"
+            placeholder="Upload or paste Full Report PDF URL..."
           />
         </div>
       );
@@ -5306,14 +5326,15 @@ function LgSectionFormFields({
                 }}
                 placeholder="Report Title"
               />
-              <TextInput
+              <FriendlyPdfPicker
+                label="Report PDF File / Link"
                 value={str(pr.url)}
                 onChange={(v) => {
                   const n = [...prev];
                   n[pi] = { ...pr, url: v };
                   patch({ previousReports: n });
                 }}
-                placeholder="PDF Link"
+                placeholder="Upload or paste PDF URL..."
               />
               <CardStyleControl
                 value={pr}
@@ -5414,7 +5435,12 @@ export default function LgVisualPageEditor({
   const [viewMode, setViewMode] = useState<ViewMode>("visual");
   const [editorTab, setEditorTab] = useState<"content" | "style">("content");
   const [advancedMode, setAdvancedMode] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
+  const [addSectionContext, setAddSectionContext] = useState<{
+    anchorId: string;
+    placement: "before" | "after";
+  } | null>(null);
   const [previewViewport, setPreviewViewport] = useState<
     "desktop" | "tablet" | "mobile"
   >("desktop");
@@ -5602,8 +5628,8 @@ export default function LgVisualPageEditor({
 
   const lgTemplate = str(page.content?.lgTemplate);
   const builtInSections = useMemo(
-    () => getLgSectionsForPage(page.pageType, lgTemplate),
-    [page.pageType, lgTemplate]
+    () => getLgSectionsForPage(page.pageType, lgTemplate, report.year),
+    [page.pageType, lgTemplate, report.year]
   );
   const hiddenSections = useMemo(
     () => getHiddenSections(page.content),
@@ -5612,6 +5638,41 @@ export default function LgVisualPageEditor({
   const customSections = useMemo(
     () => getCustomSections(page.content),
     [page.content]
+  );
+  const openAddSection = useCallback(
+    (anchorId?: string, placement: "before" | "after" = "after") => {
+      if (readOnly) return;
+      setAddSectionContext(anchorId ? { anchorId, placement } : null);
+      setAddSectionOpen(true);
+    },
+    [readOnly]
+  );
+  const handleHideSectionFromCanvas = useCallback(
+    (secId: string) => {
+      if (readOnly) return;
+      const isCustom = customSections.some((cs) => cs.id === secId);
+      if (isCustom) {
+        applyPageChange({
+          content: {
+            ...(page.content || {}),
+            customSections: customSections.filter((cs) => cs.id !== secId),
+          },
+        });
+      } else {
+        const nextHidden = Array.from(new Set([...hiddenSections, secId]));
+        applyPageChange({
+          content: { ...(page.content || {}), hiddenSections: nextHidden },
+        });
+      }
+      setActiveSectionId((prev) => (prev === secId ? null : prev));
+    },
+    [
+      readOnly,
+      customSections,
+      hiddenSections,
+      page.content,
+      applyPageChange,
+    ]
   );
   const sections = useMemo(() => {
     const out: Array<LgSectionDef & { isCustom?: boolean }> = [];
@@ -5660,11 +5721,8 @@ export default function LgVisualPageEditor({
     if (activeSectionId && sections.some((s) => s.id === activeSectionId)) {
       return activeSectionId;
     }
-    if (viewMode === "split" && sections.length > 0) {
-      return sections[0].id;
-    }
     return null;
-  }, [activeSectionId, sections, viewMode]);
+  }, [activeSectionId, sections]);
 
   const handleSelectSection = (id: string) => {
     setShowRawJson(false);
@@ -5692,8 +5750,10 @@ export default function LgVisualPageEditor({
       if (e.key === "Escape") {
         if (restoreConfirmRev) setRestoreConfirmRev(null);
         else if (historyOpen) setHistoryOpen(false);
-        else if (addSectionOpen) setAddSectionOpen(false);
-        else if (viewMode === "visual" && activeSectionId) {
+        else if (addSectionOpen) {
+          setAddSectionOpen(false);
+          setAddSectionContext(null);
+        } else if (activeSectionId) {
           setActiveSectionId(null);
         }
         return;
@@ -5723,7 +5783,6 @@ export default function LgVisualPageEditor({
     restoreConfirmRev,
     historyOpen,
     addSectionOpen,
-    viewMode,
     activeSectionId,
     handleUndo,
     handleRedo,
@@ -5821,9 +5880,10 @@ export default function LgVisualPageEditor({
   }, [report, page, pages, siteSettings]);
 
   const friendlyTemplateTitle =
-    TEMPLATE_DISPLAY_NAMES[
-      page.pageType === "transition" ? "transition" : lgTemplate || page.pageType
-    ] || page.title;
+    getTemplateDisplayName(
+      page.pageType === "transition" ? "transition" : lgTemplate || page.pageType,
+      report.year
+    ) || page.title;
 
   const previewHref =
     page.pageType !== "transition"
@@ -5831,7 +5891,8 @@ export default function LgVisualPageEditor({
       : `/reports/cms/${report.slug}?preview=1`;
 
   return (
-    <div className="space-y-4">
+    <RichTextFootnotesContext.Provider value={page.footnotes || []}>
+    <div className="space-y-3">
       {recoverableDraft && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
           <span>
@@ -5928,72 +5989,127 @@ export default function LgVisualPageEditor({
               </div>
             )}
 
-            {/* 3-Way View Mode Toggle */}
-            <div className="inline-flex items-center bg-[#FAFAF0] p-1 rounded-full border border-[#E5E8DA]">
-              {(
-                [
-                  ["visual", "Visual Canvas", MousePointerClick],
-                  ["split", "Split Screen", Columns2],
-                  ["form", "Form Only", ListChecks],
-                ] as const
-              ).map(([mode, lbl, Icon]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    setViewMode(mode);
-                    if (mode === "visual") {
-                      setActiveSectionId(null);
-                    } else if (mode === "split" && !activeSectionId && sections[0]) {
-                      setActiveSectionId(sections[0].id);
-                    }
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
-                    viewMode === mode
-                      ? "bg-[#8AC900] text-[#252D02]"
-                      : "text-[#535862] hover:text-[#252D02]"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{lbl}</span>
-                </button>
-              ))}
+            {/* View Mode Switch (only shown in toolbar when switched to Form View) */}
+            {viewMode === "form" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("visual");
+                  setActiveSectionId(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+              >
+                <MousePointerClick className="w-3.5 h-3.5" />
+                <span>Back to Visual Canvas</span>
+              </button>
+            )}
+
+            {/* More Tools Menu (History, All Fields View, Simple/Advanced, Raw JSON) */}
+            <div className="relative">
+              {moreMenuOpen && (
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setMoreMenuOpen(false)}
+                  aria-hidden="true"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-xs font-bold text-[#252D02] cursor-pointer relative z-40"
+                title="More page tools"
+              >
+                <MoreHorizontal className="w-3.5 h-3.5 text-[#598303]" />
+                <span>More</span>
+              </button>
+              {moreMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 rounded-2xl border border-[#E5E8DA] bg-white shadow-xl py-1.5 z-40 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      openHistoryModal();
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 hover:bg-[#F7F8F0] text-[#252D02] font-semibold cursor-pointer"
+                  >
+                    <History className="w-3.5 h-3.5 text-[#598303]" />
+                    <span>Revision History</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setShowRawJson(false);
+                      if (viewMode === "visual") {
+                        setViewMode("form");
+                      } else {
+                        setViewMode("visual");
+                        setActiveSectionId(null);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center gap-2 hover:bg-[#F7F8F0] text-[#252D02] font-semibold cursor-pointer"
+                  >
+                    {viewMode === "visual" ? (
+                      <>
+                        <ListChecks className="w-3.5 h-3.5 text-[#598303]" />
+                        <span>All Fields View</span>
+                      </>
+                    ) : (
+                      <>
+                        <MousePointerClick className="w-3.5 h-3.5 text-[#598303]" />
+                        <span>Visual Canvas View</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextAdv = !advancedMode;
+                      setAdvancedMode(nextAdv);
+                      if (!nextAdv) setShowRawJson(false);
+                      setMoreMenuOpen(false);
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 hover:bg-[#F7F8F0] text-[#252D02] font-semibold cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#598303]" />
+                      <span>Advanced Mode</span>
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        advancedMode
+                          ? "bg-[#252D02] text-white"
+                          : "bg-[#F7F8F0] text-[#535862]"
+                      }`}
+                    >
+                      {advancedMode ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                  {advancedMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        setRawText(JSON.stringify(page.content || {}, null, 2));
+                        setRawError(null);
+                        setShowRawJson((v) => !v);
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center gap-2 hover:bg-[#F7F8F0] text-[#252D02] font-semibold cursor-pointer border-t border-[#E5E8DA] mt-1 pt-2"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#598303]" />
+                      <span>
+                        {showRawJson ? "Exit Raw JSON" : "Edit Raw JSON"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-
-            {/* Revision History */}
-            <button
-              type="button"
-              onClick={openHistoryModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-xs font-bold text-[#252D02] cursor-pointer"
-              title="View past saved versions"
-            >
-              <History className="w-3.5 h-3.5 text-[#598303]" />
-              <span>History</span>
-            </button>
-
-            {/* Simple vs Advanced Mode */}
-            <button
-              type="button"
-              onClick={() => {
-                const nextAdv = !advancedMode;
-                setAdvancedMode(nextAdv);
-                if (!nextAdv) setShowRawJson(false);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${
-                advancedMode
-                  ? "bg-[#252D02] text-white border-[#252D02]"
-                  : "bg-white text-[#535862] border-[#E5E8DA] hover:border-[#8AC900]"
-              }`}
-              title="Toggle technical fields & Raw JSON"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{advancedMode ? "Advanced" : "Simple"}</span>
-            </button>
 
             <Link
               href={previewHref}
               target="_blank"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#FAFAF0] text-xs font-bold text-[#252D02] no-underline"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#E5E8DA] bg-white hover:bg-[#F7F8F0] text-xs font-bold text-[#252D02] no-underline"
             >
               <span>Full Preview</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -6044,27 +6160,10 @@ export default function LgVisualPageEditor({
           {!readOnly && (
             <button
               type="button"
-              onClick={() => setAddSectionOpen(true)}
+              onClick={() => openAddSection()}
               className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#8AC900] hover:bg-[#77A60D] text-[#252D02] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add Section
-            </button>
-          )}
-          {advancedMode && (
-            <button
-              type="button"
-              onClick={() => {
-                setRawText(JSON.stringify(page.content || {}, null, 2));
-                setRawError(null);
-                setShowRawJson((v) => !v);
-              }}
-              className={`ml-auto px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                showRawJson
-                  ? "bg-[#252D02] text-white border-[#252D02]"
-                  : "bg-white text-[#535862] border-[#E5E8DA]"
-              }`}
-            >
-              {showRawJson ? "Back to Fields" : "Raw JSON"}
             </button>
           )}
         </div>
@@ -6278,6 +6377,8 @@ export default function LgVisualPageEditor({
                 enabled={!readOnly}
                 activeSectionId={resolvedActiveSection}
                 onSelectSection={handleSelectSection}
+                onHideSection={readOnly ? undefined : handleHideSectionFromCanvas}
+                onRequestAddSection={readOnly ? undefined : openAddSection}
               >
                 {page.pageType === "transition" ? (
                   <LgTransitionVisualPreview
@@ -6301,7 +6402,7 @@ export default function LgVisualPageEditor({
           </div>
 
           {/* Click-to-Edit Backdrop (Visual Canvas Drawer Mode) */}
-          {viewMode === "visual" && resolvedActiveSection && activeDef && (
+          {resolvedActiveSection && activeDef && (
             <div
               onClick={() => setActiveSectionId(null)}
               className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px]"
@@ -6309,23 +6410,15 @@ export default function LgVisualPageEditor({
             />
           )}
 
-          {/* Slide-Over Drawer (Visual Canvas) OR Docked Inspector Panel (Split Screen) */}
-          {(viewMode === "split" || resolvedActiveSection) && activeDef && (
+          {/* Slide-Over Block Editor Drawer */}
+          {resolvedActiveSection && activeDef && (
             <div
               role="complementary"
               aria-label="Block Editor"
               data-admin-ui="true"
-              className={
-                viewMode === "visual"
-                  ? "fixed inset-y-0 right-0 z-50 w-full max-w-[460px] bg-white shadow-2xl border-l border-[#E5E8DA] flex flex-col"
-                  : "w-full xl:w-[440px] xl:shrink-0 bg-white rounded-2xl border border-[#E5E8DA] shadow-sm flex flex-col xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]"
-              }
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-[460px] bg-white shadow-2xl border-l border-[#E5E8DA] flex flex-col"
             >
-              <div
-                className={`px-5 py-4 border-b border-[#E5E8DA] flex items-center justify-between gap-2 bg-[#FAFAF0] ${
-                  viewMode === "split" ? "rounded-t-2xl" : ""
-                }`}
-              >
+              <div className="px-5 py-4 border-b border-[#E5E8DA] flex items-center justify-between gap-2 bg-[#FAFAF0]">
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#598303]">
                     Editing Block {activeIdx + 1} of {sections.length}
@@ -6358,16 +6451,14 @@ export default function LgVisualPageEditor({
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
-                  {viewMode === "visual" && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveSectionId(null)}
-                      className="p-1.5 rounded-lg border border-[#E5E8DA] bg-white text-[#535862] hover:text-[#252D02] cursor-pointer ml-1"
-                      title="Close editor"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveSectionId(null)}
+                    className="p-1.5 rounded-lg border border-[#E5E8DA] bg-white text-[#535862] hover:text-[#252D02] cursor-pointer ml-1"
+                    title="Close editor"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
@@ -6426,24 +6517,14 @@ export default function LgVisualPageEditor({
                 </fieldset>
               </div>
 
-              <div
-                className={`px-5 py-3 border-t border-[#E5E8DA] bg-[#FAFAF0] flex items-center justify-between gap-2 ${
-                  viewMode === "split" ? "rounded-b-2xl" : ""
-                }`}
-              >
-                {viewMode === "visual" ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveSectionId(null)}
-                    className="px-4 py-2 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02] cursor-pointer"
-                  >
-                    Done Editing Block
-                  </button>
-                ) : (
-                  <span className="text-[11px] text-[#535862] font-medium">
-                    Changes preview live on left
-                  </span>
-                )}
+              <div className="px-5 py-3 border-t border-[#E5E8DA] bg-[#FAFAF0] flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveSectionId(null)}
+                  className="px-4 py-2 rounded-full border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02] cursor-pointer"
+                >
+                  Done Editing Block
+                </button>
                 {!readOnly && (
                   <button
                     type="button"
@@ -6464,7 +6545,12 @@ export default function LgVisualPageEditor({
       <LgAddSectionModal
         open={addSectionOpen && !readOnly}
         existingSections={builtInSections}
-        onClose={() => setAddSectionOpen(false)}
+        initialAnchor={addSectionContext?.anchorId}
+        initialPlacement={addSectionContext?.placement}
+        onClose={() => {
+          setAddSectionOpen(false);
+          setAddSectionContext(null);
+        }}
         onAdd={(newSec) => {
           const nextList = [...customSections, newSec];
           applyPageChange({
@@ -6560,5 +6646,6 @@ export default function LgVisualPageEditor({
         onConfirm={confirmRestoreRevision}
       />
     </div>
+    </RichTextFootnotesContext.Provider>
   );
 }

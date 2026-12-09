@@ -1682,6 +1682,11 @@ export default function CmsReportRenderer({
         report={shellReport}
         currentPage={page.pageType}
         sectorPalette={tokens.isFederalState && resolvedTheme.paletteMode !== "GLOBAL_PSA"}
+        cmsNavPages={
+          tokens.isLocalGovernment
+            ? navPagesOrder.map((n) => ({ pageType: n.key, title: n.label }))
+            : undefined
+        }
       />
 
       <main className="max-w-360 mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6 flex-1">

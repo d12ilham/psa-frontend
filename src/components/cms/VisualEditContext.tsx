@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext } from "react";
-import { Pencil } from "lucide-react";
+import { EyeOff, Pencil } from "lucide-react";
 import { useLgBuilderContent } from "@/components/cms/LgBuilderContext";
 import { getHiddenSections } from "@/lib/lgCustomBlocks";
 
@@ -9,6 +9,8 @@ export interface VisualEditContextValue {
   enabled: boolean;
   activeSectionId: string | null;
   onSelectSection: (sectionId: string) => void;
+  onHideSection?: (sectionId: string) => void;
+  onRequestAddSection?: (anchorId: string, placement: "before" | "after") => void;
 }
 
 export const VisualEditContext = createContext<VisualEditContextValue>({
@@ -25,16 +27,26 @@ export function VisualEditProvider({
   enabled = true,
   activeSectionId,
   onSelectSection,
+  onHideSection,
+  onRequestAddSection,
   children,
 }: {
   enabled?: boolean;
   activeSectionId: string | null;
   onSelectSection: (sectionId: string) => void;
+  onHideSection?: (sectionId: string) => void;
+  onRequestAddSection?: (anchorId: string, placement: "before" | "after") => void;
   children: React.ReactNode;
 }) {
   return (
     <VisualEditContext.Provider
-      value={{ enabled, activeSectionId, onSelectSection }}
+      value={{
+        enabled,
+        activeSectionId,
+        onSelectSection,
+        onHideSection,
+        onRequestAddSection,
+      }}
     >
       {children}
     </VisualEditContext.Provider>
@@ -54,7 +66,8 @@ export function EditableBlock({
   className?: string;
   children: React.ReactNode;
 }) {
-  const { enabled, activeSectionId, onSelectSection } = useVisualEdit();
+  const { enabled, activeSectionId, onSelectSection, onHideSection } =
+    useVisualEdit();
   const { content, renderSectionExtras } = useLgBuilderContent();
 
   if (getHiddenSections(content).includes(sectionId)) {
@@ -62,6 +75,10 @@ export function EditableBlock({
   }
 
   const extras = renderSectionExtras ? renderSectionExtras(sectionId) : null;
+  const canHide =
+    Boolean(onHideSection) &&
+    sectionId !== "footnotes" &&
+    sectionId !== "nav_ctas";
 
   if (!enabled) {
     return className ? (
@@ -99,25 +116,47 @@ export function EditableBlock({
           : "hover:ring-2 hover:ring-[#8AC900] hover:ring-offset-2 hover:ring-offset-[#FAF8F4]"
       } ${className}`}
     >
-      <button
-        type="button"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onSelectSection(sectionId);
-        }}
-        className={`absolute top-2.5 right-2.5 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold shadow-md transition-all cursor-pointer ${
+      <div
+        className={`absolute top-2.5 right-2.5 z-30 flex items-center gap-1 transition-all ${
           isActive
-            ? "bg-[#046D2A] text-white opacity-100 scale-100"
+            ? "opacity-100 scale-100"
             : interactive
-              ? "bg-[#252D02]/90 text-white hover:bg-[#046D2A] opacity-95 group-hover/vblock:opacity-100"
-              : "bg-[#252D02]/90 text-white hover:bg-[#046D2A] opacity-0 group-hover/vblock:opacity-100"
+              ? "opacity-95 group-hover/vblock:opacity-100"
+              : "opacity-0 group-hover/vblock:opacity-100"
         }`}
-        title={`Edit ${label}`}
       >
-        <Pencil className="w-3 h-3" />
-        <span>{isActive ? `Editing: ${label}` : `Edit ${label}`}</span>
-      </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectSection(sectionId);
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold shadow-md transition-colors cursor-pointer ${
+            isActive
+              ? "bg-[#046D2A] text-white"
+              : "bg-[#252D02]/90 text-white hover:bg-[#046D2A]"
+          }`}
+          title={`Edit ${label}`}
+        >
+          <Pencil className="w-3 h-3" />
+          <span>{isActive ? `Editing: ${label}` : `Edit ${label}`}</span>
+        </button>
+        {canHide && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onHideSection?.(sectionId);
+            }}
+            className="p-1.5 rounded-full bg-[#252D02]/85 hover:bg-red-700 text-white shadow-md transition-colors cursor-pointer"
+            title={`Hide or remove ${label}`}
+          >
+            <EyeOff className="w-3 h-3" />
+          </button>
+        )}
+      </div>
       {children}
       {extras}
     </div>

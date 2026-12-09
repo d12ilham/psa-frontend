@@ -9,6 +9,8 @@ import styles from "./sector-cards.module.css";
 import { SITE_SETTINGS, STATIC_REPORTS } from "@/config/reports/sectors";
 import {
   getPublicReports,
+  resolveCmsAssetUrl,
+  sanitizeHref,
   STATIC_2026_SLUGS,
   type CmsReport,
 } from "@/lib/cmsApi";
@@ -449,23 +451,41 @@ export default function ReportsArchivePage() {
                 <Link
                   key={rep.id}
                   href={`/reports/${rep.slug}`}
-                  className="bg-white rounded-2xl border border-[#E5E8DA] border-t-4 p-5 flex flex-col justify-between gap-3 no-underline hover:shadow-md transition-shadow"
+                  className="bg-white rounded-2xl border border-[#E5E8DA] border-t-4 overflow-hidden flex flex-col justify-between no-underline hover:shadow-md transition-shadow"
                   style={{ borderTopColor: rep.sector?.primaryColor || "#046D2A" }}
                 >
-                  <div>
-                    <span
-                      className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white"
-                      style={{ backgroundColor: rep.sector?.primaryColor || "#046D2A" }}
-                    >
-                      {rep.year} · {rep.sector?.shortCode || rep.sector?.name}
+                  {rep.coverImageUrl && (
+                    <div className="h-32 w-full bg-[#F7F8F0] border-b border-[#E5E8DA] overflow-hidden">
+                      <img
+                        src={resolveCmsAssetUrl(rep.coverImageUrl)}
+                        alt={rep.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white"
+                          style={{ backgroundColor: rep.sector?.primaryColor || "#046D2A" }}
+                        >
+                          {rep.year} · {rep.sector?.shortCode || rep.sector?.name}
+                        </span>
+                        {rep.isFeatured && (
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-[#F0F5DF] text-[#416102] text-[10px] font-bold border border-[#B2DB79]">
+                            Featured
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-sm font-extrabold text-[#252D02] mt-2">
+                        {rep.title}
+                      </h3>
+                    </div>
+                    <span className="text-xs font-bold text-[#598303]">
+                      Open Report →
                     </span>
-                    <h3 className="text-sm font-extrabold text-[#252D02] mt-2">
-                      {rep.title}
-                    </h3>
                   </div>
-                  <span className="text-xs font-bold text-[#598303]">
-                    Open Report →
-                  </span>
                 </Link>
               ))}
             </div>
@@ -569,6 +589,35 @@ export default function ReportsArchivePage() {
                   </div>
                   );
                 })}
+                {cmsFutureReports
+                  .filter((rep) => Boolean(rep.pdfFileUrl))
+                  .map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="p-3.5 rounded-xl border border-[#E2DFD4] bg-[#F4F3EA]/50 flex items-center justify-between gap-3 hover:border-[#38761D] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <FileText className="w-5 h-5 text-[#38761D] shrink-0" />
+                        <div className="min-w-0">
+                          <h4 className="font-extrabold text-xs text-[#1B240E] truncate">
+                            {rep.title}
+                          </h4>
+                          <span className="text-[10px] text-[#6B755E]">
+                            {rep.year} · PDF document
+                          </span>
+                        </div>
+                      </div>
+                      <a
+                        href={sanitizeHref(resolveCmsAssetUrl(rep.pdfFileUrl))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-[#85CC00] text-[#1B240E] font-extrabold text-[11px] px-3 py-1.5 rounded-full hover:bg-[#78B800] transition-colors flex items-center gap-1 shrink-0 no-underline"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Download</span>
+                      </a>
+                    </div>
+                  ))}
               </div>
             </div>
 

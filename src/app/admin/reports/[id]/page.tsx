@@ -1,9 +1,13 @@
 "use client";
 
-import React, { use, useEffect, useState } from "react";
+import React, { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { ConfirmModal, ToastBanner } from "@/components/admin/AdminUiHelpers";
+import {
+  FriendlyImagePicker,
+  FriendlyPdfPicker,
+} from "@/components/admin/LgVisualPickers";
 import TemplateEditor from "@/components/admin/TemplateEditors";
 import LgVisualPageEditor from "@/components/admin/LgVisualPageEditor";
 import FootnotesSourcesEditor from "@/components/admin/FootnotesSourcesEditor";
@@ -11,6 +15,7 @@ import {
   createChapterPage,
   createReportPreviewToken,
   deleteChapterPage,
+  duplicateChapterPage,
   getAdminReport,
   getCmsUser,
   getPublicSiteSettings,
@@ -23,19 +28,91 @@ import {
   type CmsSiteSettings,
 } from "@/lib/cmsApi";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUp,
   ArrowDown,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Copy,
   Eye,
   EyeOff,
   GripVertical,
   Plus,
   Save,
+  Search,
   Settings,
   Share2,
   Trash2,
   ExternalLink,
+  X,
 } from "lucide-react";
+
+const LG_GROUP_ORDER = [
+  "Front Matter",
+  "Industry & States",
+  "Workforce Insights",
+  "Workforce Strategies",
+  "Forward & Downloads",
+  "Custom Pages",
+] as const;
+
+function getLgChapterGroup(p: CmsChapterPage): (typeof LG_GROUP_ORDER)[number] {
+  const tpl =
+    typeof p.content?.lgTemplate === "string" ? p.content.lgTemplate : "";
+  if (
+    [
+      "transition",
+      "introduction",
+      "about",
+      "methodology",
+      "executive_summary",
+      "drivers_of_change",
+    ].includes(p.pageType)
+  ) {
+    return "Front Matter";
+  }
+  if (
+    ["industry_overview", "state_territory", "industry_profile"].includes(
+      p.pageType
+    ) ||
+    ["industry_overview", "state_territory", "industry_profile"].includes(tpl)
+  ) {
+    return "Industry & States";
+  }
+  if (
+    p.pageType === "workforce_insights" ||
+    p.pageType.startsWith("theme1_") ||
+    p.pageType.startsWith("theme2_") ||
+    tpl === "insight_detail"
+  ) {
+    return "Workforce Insights";
+  }
+  if (
+    [
+      "workforce_strategies",
+      "update_2025_strategies",
+      "existing_strategies",
+      "federal_initiatives",
+    ].includes(p.pageType) ||
+    [
+      "workforce_strategies",
+      "update_2025_strategies",
+      "existing_strategies",
+      "federal_initiatives",
+    ].includes(tpl)
+  ) {
+    return "Workforce Strategies";
+  }
+  if (
+    ["looking_forward", "downloads"].includes(p.pageType) ||
+    ["looking_forward", "downloads"].includes(tpl)
+  ) {
+    return "Forward & Downloads";
+  }
+  return "Custom Pages";
+}
 
 export default function EditReportPage({
   params,
@@ -62,6 +139,17 @@ export default function EditReportPage({
   const [deletingPage, setDeletingPage] = useState(false);
   const [dragChapterIdx, setDragChapterIdx] = useState<number | null>(null);
   const [dropChapterIdx, setDropChapterIdx] = useState<number | null>(null);
+  const [chapterSearch, setChapterSearch] = useState("");
+  const [collapsedGroups, setCollapsedGroups] = useState<
+    Record<string, boolean>
+  >({});
+  const [duplicatingPageId, setDuplicatingPageId] = useState<string | null>(
+    null
+  );
+  const [togglingVisibilityId, setTogglingVisibilityId] = useState<
+    string | null
+  >(null);
+  const initialTabSetRef = useRef(false);
 
   // New page modal
   const [showAddPage, setShowAddPage] = useState(false);
@@ -76,11 +164,23 @@ export default function EditReportPage({
         getAdminReport(id),
         getPublicSiteSettings().catch(() => null),
       ]);
+      const loadedPages = data.pages || [];
       setReport(data);
-      setPages(data.pages || []);
+      setPages(loadedPages);
       setNewPageType(
         data.sector?.code === "local-government" ? "custom_page" : "one_off_page"
       );
+      if (!initialTabSetRef.current) {
+        initialTabSetRef.current = true;
+        if (data.sector?.code === "local-government" && loadedPages.length > 0) {
+          const introPage =
+            loadedPages.find((p) => p.pageType === "introduction") ||
+            loadedPages[0];
+          if (introPage) {
+            setSelectedTab(introPage.id);
+          }
+        }
+      }
       setDirtyPageIds(new Set());
       setSettingsDirty(false);
       if (settings) setSiteSettings(settings);
@@ -90,6 +190,7 @@ export default function EditReportPage({
   };
 
   useEffect(() => {
+    initialTabSetRef.current = false;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -137,6 +238,7 @@ export default function EditReportPage({
         year: report.year,
         slug: report.slug,
         shortDescription: report.shortDescription,
+        coverImageUrl: report.coverImageUrl,
         pdfFileUrl: report.pdfFileUrl,
         previousPdfs: report.previousPdfs,
         psaSectorPageUrl: report.psaSectorPageUrl,
@@ -199,6 +301,7 @@ export default function EditReportPage({
           year: report.year,
           slug: report.slug,
           shortDescription: report.shortDescription,
+          coverImageUrl: report.coverImageUrl,
           pdfFileUrl: report.pdfFileUrl,
           previousPdfs: report.previousPdfs,
           psaSectorPageUrl: report.psaSectorPageUrl,
@@ -351,8 +454,231 @@ export default function EditReportPage({
     });
   };
 
+  const handleToggleChapterVisibility = async (p: CmsChapterPage) => {
+    if (isReviewer || togglingVisibilityId) return;
+    setTogglingVisibilityId(p.id);
+    try {
+      const updated = await updateChapterPage(p.id, {
+        isVisible: !p.isVisible,
+      });
+      setPages((prev) =>
+        prev.map((x) => (x.id === updated.id ? { ...x, isVisible: updated.isVisible } : x))
+      );
+      showToast(
+        updated.isVisible
+          ? `"${p.title}" is now visible in the report`
+          : `"${p.title}" hidden from navigation`
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to update visibility",
+        "error"
+      );
+    } finally {
+      setTogglingVisibilityId(null);
+    }
+  };
+
+  const handleDuplicateChapter = async (p: CmsChapterPage) => {
+    if (isReviewer || duplicatingPageId) return;
+    setDuplicatingPageId(p.id);
+    try {
+      const created = await duplicateChapterPage(p.id);
+      setPages((prev) => {
+        const idx = prev.findIndex((x) => x.id === p.id);
+        if (idx === -1) return [...prev, created];
+        const next = [
+          ...prev.slice(0, idx + 1).map((item) => item),
+          created,
+          ...prev.slice(idx + 1).map((item) => ({
+            ...item,
+            sortOrder: item.sortOrder + 1,
+          })),
+        ];
+        return next;
+      });
+      setSelectedTab(created.id);
+      showToast(`Duplicated "${p.title}"`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to duplicate chapter",
+        "error"
+      );
+    } finally {
+      setDuplicatingPageId(null);
+    }
+  };
+
+  const readinessChecks = useMemo(() => {
+    if (!report) return [];
+    const yrStr = String(report.year);
+    const prevYrStr = String(report.year - 1);
+
+    const hasFullPdf = Boolean(report.pdfFileUrl?.trim());
+    const metaMatchesYear =
+      report.title.includes(yrStr) && report.slug.includes(yrStr);
+
+    const downloadsPage = pages.find(
+      (p) =>
+        p.pageType === "downloads" || p.content?.lgTemplate === "downloads"
+    );
+    const downloadsFullReport = (downloadsPage?.content?.fullReport ||
+      {}) as Record<string, unknown>;
+    const downloadsPdfUrl =
+      typeof downloadsFullReport.url === "string"
+        ? downloadsFullReport.url.trim()
+        : "";
+    const downloadsPdfOk = !downloadsPage
+      ? true
+      : Boolean(
+          (downloadsPdfUrl &&
+            downloadsPdfUrl !== "#" &&
+            !downloadsPdfUrl.includes(prevYrStr)) ||
+            (!downloadsPdfUrl && hasFullPdf)
+        );
+
+    const keyYearPageTypes = new Set([
+      "transition",
+      "introduction",
+      "executive_summary",
+      "workforce_strategies",
+      "looking_forward",
+    ]);
+    const staleYearPages = pages.filter((p) => {
+      if (!keyYearPageTypes.has(p.pageType)) return false;
+      const texts = [
+        p.title,
+        typeof p.content?.title === "string" ? p.content.title : "",
+        typeof p.content?.heroTitle === "string" ? p.content.heroTitle : "",
+        typeof p.content?.titleLine1 === "string" ? p.content.titleLine1 : "",
+      ];
+      return texts.some((t) => t.includes(prevYrStr));
+    });
+
+    const emptyCustomPages = pages.filter((p) => {
+      const list = Array.isArray(p.content?.customSections)
+        ? (p.content.customSections as Array<{ elements?: unknown[] }>)
+        : [];
+      return list.some(
+        (cs) => !Array.isArray(cs.elements) || cs.elements.length === 0
+      );
+    });
+
+    return [
+      {
+        id: "full-pdf",
+        ok: hasFullPdf,
+        label: hasFullPdf
+          ? "Full report PDF uploaded / linked"
+          : `No ${report.year} Full Report PDF attached yet`,
+        detail: hasFullPdf
+          ? report.pdfFileUrl
+          : "Upload or paste the PDF URL below before publishing.",
+        actionLabel: hasFullPdf ? undefined : "Upload PDF",
+        onFix: () =>
+          document
+            .getElementById("settings-full-pdf")
+            ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      },
+      {
+        id: "year-meta",
+        ok: metaMatchesYear,
+        label: metaMatchesYear
+          ? `Report Title & URL Slug match ${report.year}`
+          : `Report Title or Slug does not mention ${report.year}`,
+        detail: metaMatchesYear
+          ? `${report.title} (/reports/${report.slug})`
+          : "Verify the title and URL slug for this year's edition.",
+        actionLabel: metaMatchesYear ? undefined : "Review Title",
+        onFix: () =>
+          document
+            .getElementById("settings-report-title")
+            ?.focus(),
+      },
+      {
+        id: "downloads-pdf",
+        ok: downloadsPdfOk,
+        label: downloadsPdfOk
+          ? "Downloads page PDF link is ready"
+          : `Downloads page full report URL needs ${report.year} update`,
+        detail: downloadsPage
+          ? downloadsPdfUrl || "Falls back to Current Year Full PDF above"
+          : "No Downloads page found.",
+        actionLabel:
+          !downloadsPdfOk && downloadsPage ? "Open Downloads Page" : undefined,
+        onFix: downloadsPage
+          ? () => setSelectedTab(downloadsPage.id)
+          : undefined,
+      },
+      {
+        id: "stale-year",
+        ok: staleYearPages.length === 0,
+        label:
+          staleYearPages.length === 0
+            ? `No leftover ${prevYrStr} titles in main chapters`
+            : `${staleYearPages.length} chapter title(s) still mention ${prevYrStr}`,
+        detail:
+          staleYearPages.length === 0
+            ? `Key headings checked (excluding Update on ${prevYrStr} Strategies).`
+            : staleYearPages.map((p) => p.title).join(", "),
+        actionLabel:
+          staleYearPages.length > 0
+            ? `Fix "${staleYearPages[0].title.slice(0, 22)}"`
+            : undefined,
+        onFix:
+          staleYearPages.length > 0
+            ? () => setSelectedTab(staleYearPages[0].id)
+            : undefined,
+      },
+      {
+        id: "empty-custom",
+        ok: emptyCustomPages.length === 0,
+        label:
+          emptyCustomPages.length === 0
+            ? "No empty blank custom sections"
+            : `${emptyCustomPages.length} chapter(s) contain an empty custom section`,
+        detail:
+          emptyCustomPages.length === 0
+            ? "All custom sections contain content or elements."
+            : emptyCustomPages.map((p) => p.title).join(", "),
+        actionLabel:
+          emptyCustomPages.length > 0
+            ? `Open "${emptyCustomPages[0].title.slice(0, 22)}"`
+            : undefined,
+        onFix:
+          emptyCustomPages.length > 0
+            ? () => setSelectedTab(emptyCustomPages[0].id)
+            : undefined,
+      },
+    ];
+  }, [report, pages]);
+
+  const groupedLgPages = useMemo(() => {
+    const map = new Map<string, CmsChapterPage[]>();
+    LG_GROUP_ORDER.forEach((g) => map.set(g, []));
+    pages.forEach((p) => {
+      const grp = getLgChapterGroup(p);
+      map.get(grp)?.push(p);
+    });
+    return LG_GROUP_ORDER.map((label) => ({
+      label,
+      items: map.get(label) || [],
+    })).filter((g) => g.items.length > 0);
+  }, [pages]);
+
+  const filteredPages = useMemo(() => {
+    const q = chapterSearch.trim().toLowerCase();
+    if (!q) return pages;
+    return pages.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.pageType.toLowerCase().includes(q)
+    );
+  }, [pages, chapterSearch]);
+
   return (
     <AdminShell
+      defaultSidebarOpen={false}
       fullWidth={isLgVisualEditable}
       title={report ? report.title : "Edit Report"}
       subtitle={
@@ -431,7 +757,7 @@ export default function EditReportPage({
                 className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left text-sm font-bold cursor-pointer ${
                   selectedTab === "settings"
                     ? "bg-[#252D02] text-white border-[#252D02]"
-                    : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#FAFAF0]"
+                    : "bg-white text-[#252D02] border-[#E5E8DA] hover:bg-[#F7F8F0]"
                 }`}
               >
                 <Settings className="w-4 h-4" />
@@ -444,7 +770,7 @@ export default function EditReportPage({
                 )}
               </button>
 
-              <div className="bg-white rounded-xl border border-[#E5E8DA] p-3 space-y-1.5">
+              <div className="bg-white rounded-xl border border-[#E5E8DA] p-3 space-y-2">
                 <div className="flex items-center justify-between px-1 pb-2 border-b border-[#E5E8DA]">
                   <span className="text-xs font-extrabold uppercase text-[#535862]">
                     Chapters ({pages.length})
@@ -460,94 +786,221 @@ export default function EditReportPage({
                   )}
                 </div>
 
-                <div className="space-y-1 max-h-[calc(100vh-14rem)] overflow-y-auto pr-1">
-                  {pages.map((p, idx) => (
-                    <div
-                      key={p.id}
-                      draggable={!isReviewer}
-                      onDragStart={(e) => {
-                        if (isReviewer) return;
-                        setDragChapterIdx(idx);
-                        e.dataTransfer.effectAllowed = "move";
-                      }}
-                      onDragOver={(e) => {
-                        if (isReviewer || dragChapterIdx === null) return;
-                        e.preventDefault();
-                        if (dropChapterIdx !== idx) setDropChapterIdx(idx);
-                      }}
-                      onDrop={(e) => {
-                        if (isReviewer || dragChapterIdx === null) return;
-                        e.preventDefault();
-                        reorderChapters(dragChapterIdx, idx);
-                        setDragChapterIdx(null);
-                        setDropChapterIdx(null);
-                      }}
-                      onDragEnd={() => {
-                        setDragChapterIdx(null);
-                        setDropChapterIdx(null);
-                      }}
-                      className={`group flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs border transition-colors ${
-                        dropChapterIdx === idx && dragChapterIdx !== idx
-                          ? "border-[#046D2A] ring-2 ring-[#8AC900] bg-[#F0F5DF]"
-                          : selectedTab === p.id
-                            ? "bg-[#F0F5DF] border-[#8AC900] font-bold text-[#252D02]"
-                            : "bg-white border-transparent hover:bg-[#FAFAF0] text-[#535862]"
-                      }`}
+                {/* Chapter Search Filter */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={chapterSearch}
+                    onChange={(e) => setChapterSearch(e.target.value)}
+                    placeholder="Filter chapters..."
+                    className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-[#E5E8DA] bg-[#F7F8F0] text-xs text-[#252D02] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
+                  />
+                  {chapterSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setChapterSearch("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#252D02] cursor-pointer"
+                      aria-label="Clear search"
                     >
-                      {!isReviewer && (
-                        <span
-                          className="text-[#98A2B3] hover:text-[#252D02] cursor-grab active:cursor-grabbing shrink-0"
-                          title="Drag to reorder chapter"
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-1 max-h-[calc(100vh-17rem)] overflow-y-auto pr-1">
+                  {(() => {
+                    const renderChapterRow = (p: CmsChapterPage) => {
+                      const globalIdx = pages.findIndex((x) => x.id === p.id);
+                      return (
+                        <div
+                          key={p.id}
+                          draggable={!isReviewer && !chapterSearch}
+                          onDragStart={(e) => {
+                            if (isReviewer || chapterSearch) return;
+                            setDragChapterIdx(globalIdx);
+                            e.dataTransfer.effectAllowed = "move";
+                          }}
+                          onDragOver={(e) => {
+                            if (
+                              isReviewer ||
+                              dragChapterIdx === null ||
+                              chapterSearch
+                            )
+                              return;
+                            e.preventDefault();
+                            if (dropChapterIdx !== globalIdx) {
+                              setDropChapterIdx(globalIdx);
+                            }
+                          }}
+                          onDrop={(e) => {
+                            if (
+                              isReviewer ||
+                              dragChapterIdx === null ||
+                              chapterSearch
+                            )
+                              return;
+                            e.preventDefault();
+                            reorderChapters(dragChapterIdx, globalIdx);
+                            setDragChapterIdx(null);
+                            setDropChapterIdx(null);
+                          }}
+                          onDragEnd={() => {
+                            setDragChapterIdx(null);
+                            setDropChapterIdx(null);
+                          }}
+                          title={`${p.title} (${p.pageType} · ${p.paletteMode})`}
+                          className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs border transition-colors ${
+                            dropChapterIdx === globalIdx &&
+                            dragChapterIdx !== globalIdx
+                              ? "border-[#046D2A] ring-2 ring-[#8AC900] bg-[#F0F5DF]"
+                              : selectedTab === p.id
+                                ? "bg-[#F0F5DF] border-[#8AC900] font-bold text-[#252D02]"
+                                : "bg-white border-transparent hover:bg-[#F7F8F0] text-[#535862]"
+                          } ${!p.isVisible ? "opacity-65" : ""}`}
                         >
-                          <GripVertical className="w-3.5 h-3.5" />
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTab(p.id)}
-                        className="flex-1 text-left truncate cursor-pointer"
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="truncate">{p.title}</span>
-                          {dirtyPageIds.has(p.id) && (
+                          {!isReviewer && !chapterSearch && (
                             <span
-                              className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
-                              title="Unsaved changes"
-                            />
+                              className="text-[#98A2B3] hover:text-[#252D02] cursor-grab active:cursor-grabbing shrink-0"
+                              title="Drag to reorder chapter"
+                            >
+                              <GripVertical className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTab(p.id)}
+                            className="flex-1 text-left truncate cursor-pointer min-w-0"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="truncate">{p.title}</span>
+                              {dirtyPageIds.has(p.id) && (
+                                <span
+                                  className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
+                                  title="Unsaved changes"
+                                />
+                              )}
+                            </div>
+                            {chapterSearch.trim() !== "" && (
+                              <div className="text-[10px] opacity-75 truncate">
+                                {p.pageType} · {p.paletteMode}
+                              </div>
+                            )}
+                          </button>
+
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            {!isReviewer && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={togglingVisibilityId === p.id}
+                                  onClick={() => handleToggleChapterVisibility(p)}
+                                  className={`p-1 rounded hover:bg-white cursor-pointer transition-opacity ${
+                                    p.isVisible
+                                      ? "opacity-0 group-hover:opacity-100 focus:opacity-100 text-[#535862]"
+                                      : "opacity-100 text-amber-600"
+                                  }`}
+                                  title={
+                                    p.isVisible
+                                      ? "Hide from navigation"
+                                      : "Hidden — click to show"
+                                  }
+                                >
+                                  {p.isVisible ? (
+                                    <Eye className="w-3 h-3" />
+                                  ) : (
+                                    <EyeOff className="w-3 h-3" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={duplicatingPageId === p.id}
+                                  onClick={() => handleDuplicateChapter(p)}
+                                  className="p-1 rounded hover:bg-white text-[#535862] hover:text-[#046D2A] opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer disabled:opacity-30"
+                                  title="Duplicate page"
+                                >
+                                  <Copy className="w-3 h-3" />
+                                </button>
+                                {!chapterSearch.trim() && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMovePage(globalIdx, -1)}
+                                      disabled={globalIdx <= 0}
+                                      className="p-0.5 opacity-0 group-hover:opacity-75 hover:!opacity-100 disabled:opacity-20 cursor-pointer"
+                                      title="Move up"
+                                    >
+                                      <ArrowUp className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMovePage(globalIdx, 1)}
+                                      disabled={globalIdx >= pages.length - 1}
+                                      className="p-0.5 opacity-0 group-hover:opacity-75 hover:!opacity-100 disabled:opacity-20 cursor-pointer"
+                                      title="Move down"
+                                    >
+                                      <ArrowDown className="w-3 h-3" />
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )}
+                            {isReviewer && !p.isVisible && (
+                              <EyeOff className="w-3 h-3 text-amber-600" />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    };
+
+                    if (
+                      chapterSearch.trim() !== "" ||
+                      report.sector?.code !== "local-government"
+                    ) {
+                      return filteredPages.length === 0 ? (
+                        <p className="text-[11px] text-[#535862] text-center py-4">
+                          No chapters match &ldquo;{chapterSearch}&rdquo;.
+                        </p>
+                      ) : (
+                        filteredPages.map((p) => renderChapterRow(p))
+                      );
+                    }
+
+                    return groupedLgPages.map((group) => {
+                      const collapsed = Boolean(collapsedGroups[group.label]);
+                      return (
+                        <div key={group.label} className="pt-1 first:pt-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCollapsedGroups((prev) => ({
+                                ...prev,
+                                [group.label]: !prev[group.label],
+                              }))
+                            }
+                            className="w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider text-[#535862] hover:bg-[#F7F8F0] cursor-pointer"
+                          >
+                            <span className="flex items-center gap-1">
+                              {collapsed ? (
+                                <ChevronRight className="w-3 h-3" />
+                              ) : (
+                                <ChevronDown className="w-3 h-3" />
+                              )}
+                              <span>{group.label}</span>
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded-full bg-[#F7F8F0] border border-[#E5E8DA] text-[9px] text-[#535862]">
+                              {group.items.length}
+                            </span>
+                          </button>
+                          {!collapsed && (
+                            <div className="mt-0.5 space-y-0.5">
+                              {group.items.map((p) => renderChapterRow(p))}
+                            </div>
                           )}
                         </div>
-                        <div className="text-[10px] opacity-75">
-                          {p.pageType} · {p.paletteMode}
-                        </div>
-                      </button>
-
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        {!isReviewer && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleMovePage(idx, -1)}
-                              disabled={idx === 0}
-                              className="p-1 opacity-50 hover:opacity-100 disabled:opacity-20 cursor-pointer"
-                              title="Move up"
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMovePage(idx, 1)}
-                              disabled={idx === pages.length - 1}
-                              className="p-1 opacity-50 hover:opacity-100 disabled:opacity-20 cursor-pointer"
-                              title="Move down"
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </button>
-                          </>
-                        )}
-                        {!p.isVisible && <EyeOff className="w-3 h-3 text-amber-600" />}
-                      </div>
-                    </div>
-                  ))}
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             </div>
@@ -562,170 +1015,327 @@ export default function EditReportPage({
             }
           >
             {selectedTab === "settings" ? (
-              <div className="bg-white rounded-2xl border border-[#E5E8DA] p-6 space-y-5">
-                <div className="flex items-center justify-between border-b border-[#E5E8DA] pb-4">
-                  <h2 className="text-lg font-extrabold text-[#252D02]">
-                    Report Metadata &amp; PDF Archive
-                  </h2>
-                  {!isReviewer && (
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={handleSaveSettings}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-xs font-bold cursor-pointer"
-                    >
-                      <Save className="w-4 h-4" />
-                      <span>{saving ? "Saving..." : "Save Settings"}</span>
-                    </button>
-                  )}
-                </div>
-
-                <fieldset disabled={isReviewer} className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
-                      Report Title
-                    </label>
-                    <input
-                      type="text"
-                      value={report.title}
-                      onChange={(e) => updateReportSettings({ title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
-                    />
+              <div className="space-y-5">
+                {/* Publish Readiness Checklist */}
+                <div className="bg-white rounded-2xl border border-[#E5E8DA] p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#252D02]">
+                        Publish Readiness Checklist
+                      </h2>
+                      <p className="text-xs text-[#535862]">
+                        Quick pre-flight checks before switching Status to{" "}
+                        <strong>PUBLISHED</strong>.
+                      </p>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-[#F0F5DF] border border-[#B2DB79] text-[#416102] text-xs font-bold">
+                      {readinessChecks.filter((c) => c.ok).length} /{" "}
+                      {readinessChecks.length} Passed
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
-                      Year
-                    </label>
-                    <input
-                      type="number"
-                      value={report.year}
-                      onChange={(e) =>
-                        updateReportSettings({ year: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
-                      URL Slug
-                    </label>
-                    <input
-                      type="text"
-                      value={report.slug}
-                      onChange={(e) => updateReportSettings({ slug: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
-                      Publication Status
-                    </label>
-                    <select
-                      value={report.status}
-                      onChange={(e) =>
-                        updateReportSettings({
-                          status: e.target.value as CmsReport["status"],
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm bg-white"
-                    >
-                      <option value="DRAFT">DRAFT</option>
-                      <option value="IN_REVIEW">IN_REVIEW</option>
-                      <option value="PUBLISHED">PUBLISHED</option>
-                      <option value="ARCHIVED">ARCHIVED</option>
-                    </select>
+                  <div className="divide-y divide-[#E5E8DA] border border-[#E5E8DA] rounded-xl overflow-hidden">
+                    {readinessChecks.map((chk) => (
+                      <div
+                        key={chk.id}
+                        className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-white text-xs"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {chk.ok ? (
+                            <CheckCircle2 className="w-4 h-4 text-[#046D2A] shrink-0 mt-0.5" />
+                          ) : (
+                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#252D02]">
+                              {chk.label}
+                            </div>
+                            <div className="text-[11px] text-[#535862] truncate">
+                              {chk.detail}
+                            </div>
+                          </div>
+                        </div>
+                        {!chk.ok && chk.onFix && chk.actionLabel && (
+                          <button
+                            type="button"
+                            onClick={chk.onFix}
+                            className="px-3 py-1 rounded-full border border-[#B2DB79] bg-[#F7F8F0] hover:bg-[#F0F5DF] text-[#416102] text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            {chk.actionLabel}
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
-                    Current Year Full PDF URL
-                  </label>
-                  <input
-                    type="text"
-                    value={report.pdfFileUrl}
-                    onChange={(e) =>
-                      updateReportSettings({ pdfFileUrl: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
-                  />
-                </div>
-
-                {/* Previous Reports PDFs */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <label className="text-[11px] font-bold uppercase text-[#535862]">
-                      Previous Reports PDFs (Shown on Download PDFs Page)
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateReportSettings({
-                          previousPdfs: [
-                            ...(report.previousPdfs || []),
-                            { year: String(report.year - 1), title: "Previous Report", url: "" },
-                          ],
-                        })
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" /> Add Previous PDF
-                    </button>
-                  </div>
-                  {(report.previousPdfs || []).map((pdf, i) => (
-                    <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                      <input
-                        type="text"
-                        value={pdf.year}
-                        onChange={(e) => {
-                          const next = [...report.previousPdfs];
-                          next[i] = { ...pdf, year: e.target.value };
-                          updateReportSettings({ previousPdfs: next });
-                        }}
-                        placeholder="Year"
-                        className="px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
-                      />
-                      <input
-                        type="text"
-                        value={pdf.title}
-                        onChange={(e) => {
-                          const next = [...report.previousPdfs];
-                          next[i] = { ...pdf, title: e.target.value };
-                          updateReportSettings({ previousPdfs: next });
-                        }}
-                        placeholder="Title"
-                        className="px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
-                      />
-                      <input
-                        type="text"
-                        value={pdf.url}
-                        onChange={(e) => {
-                          const next = [...report.previousPdfs];
-                          next[i] = { ...pdf, url: e.target.value };
-                          updateReportSettings({ previousPdfs: next });
-                        }}
-                        placeholder="PDF URL"
-                        className="px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
-                      />
+                <div className="bg-white rounded-2xl border border-[#E5E8DA] p-6 space-y-5">
+                  <div className="flex items-center justify-between border-b border-[#E5E8DA] pb-4">
+                    <h2 className="text-lg font-extrabold text-[#252D02]">
+                      Report Metadata &amp; PDF Archive
+                    </h2>
+                    {!isReviewer && (
                       <button
                         type="button"
-                        onClick={() =>
+                        disabled={saving}
+                        onClick={handleSaveSettings}
+                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-xs font-bold cursor-pointer"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{saving ? "Saving..." : "Save Settings"}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <fieldset disabled={isReviewer} className="space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="settings-report-title"
+                          className="block text-[11px] font-bold uppercase text-[#535862] mb-1"
+                        >
+                          Report Title
+                        </label>
+                        <input
+                          id="settings-report-title"
+                          type="text"
+                          value={report.title}
+                          onChange={(e) =>
+                            updateReportSettings({ title: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+                          Year
+                        </label>
+                        <input
+                          type="number"
+                          value={report.year}
+                          onChange={(e) =>
+                            updateReportSettings({
+                              year: Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+                          URL Slug
+                        </label>
+                        <input
+                          type="text"
+                          value={report.slug}
+                          onChange={(e) =>
+                            updateReportSettings({ slug: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+                          Publication Status
+                        </label>
+                        <select
+                          value={report.status}
+                          onChange={(e) =>
+                            updateReportSettings({
+                              status: e.target.value as CmsReport["status"],
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm bg-white"
+                        >
+                          <option value="DRAFT">DRAFT</option>
+                          <option value="IN_REVIEW">IN_REVIEW</option>
+                          <option value="PUBLISHED">PUBLISHED</option>
+                          <option value="ARCHIVED">ARCHIVED</option>
+                        </select>
+                      </div>
+                      <div className="flex items-end pb-1.5">
+                        <label className="inline-flex items-center gap-2 text-xs font-bold text-[#252D02] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(report.isFeatured)}
+                            onChange={(e) =>
+                              updateReportSettings({
+                                isFeatured: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-[#046D2A] rounded"
+                          />
+                          <span>Featured Report on Hub</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+                        Short Description (Shown on Reports Hub Card)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={report.shortDescription || ""}
+                        onChange={(e) =>
                           updateReportSettings({
-                            previousPdfs: report.previousPdfs.filter((_, idx) => idx !== i),
+                            shortDescription: e.target.value,
                           })
                         }
-                        className="text-red-600 text-xs font-bold cursor-pointer"
-                      >
-                        Remove
-                      </button>
+                        placeholder="Brief summary for the /reports archive card..."
+                        className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
+                      />
                     </div>
-                  ))}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#F7F8F0]">
+                        <FriendlyImagePicker
+                          label="Report Cover Image (Archive Card)"
+                          value={report.coverImageUrl || ""}
+                          advancedMode={false}
+                          onChange={(v) =>
+                            updateReportSettings({ coverImageUrl: v })
+                          }
+                        />
+                      </div>
+                      <div
+                        id="settings-full-pdf"
+                        className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#F7F8F0]"
+                      >
+                        <FriendlyPdfPicker
+                          label={`Current Year (${report.year}) Full Report PDF`}
+                          value={report.pdfFileUrl || ""}
+                          disabled={isReviewer}
+                          onChange={(v) =>
+                            updateReportSettings({ pdfFileUrl: v })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {/* Previous Reports PDFs */}
+                    <div className="space-y-2.5 pt-1">
+                      <div className="flex justify-between items-center">
+                        <label className="text-[11px] font-bold uppercase text-[#535862]">
+                          Previous Reports PDFs (Shown on Download PDFs Page)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateReportSettings({
+                              previousPdfs: [
+                                ...(report.previousPdfs || []),
+                                {
+                                  year: String(report.year - 1),
+                                  title: `${report.year - 1} ${report.sector?.name || "Local Government"} Workforce Insights Report`,
+                                  url: "",
+                                },
+                              ],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#8AC900] text-[#252D02] text-xs font-bold cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" /> Add Previous PDF
+                        </button>
+                      </div>
+                      {(report.previousPdfs || []).map((pdf, i) => (
+                        <div
+                          key={i}
+                          className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] space-y-2.5"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                            <div className="sm:col-span-3">
+                              <input
+                                type="text"
+                                value={pdf.year}
+                                onChange={(e) => {
+                                  const next = [...report.previousPdfs];
+                                  next[i] = { ...pdf, year: e.target.value };
+                                  updateReportSettings({ previousPdfs: next });
+                                }}
+                                placeholder="Year"
+                                className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-sm"
+                              />
+                            </div>
+                            <div className="sm:col-span-7">
+                              <input
+                                type="text"
+                                value={pdf.title}
+                                onChange={(e) => {
+                                  const next = [...report.previousPdfs];
+                                  next[i] = { ...pdf, title: e.target.value };
+                                  updateReportSettings({ previousPdfs: next });
+                                }}
+                                placeholder="Report Title"
+                                className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] bg-white text-sm"
+                              />
+                            </div>
+                            <div className="sm:col-span-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateReportSettings({
+                                    previousPdfs: report.previousPdfs.filter(
+                                      (_, idx) => idx !== i
+                                    ),
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-bold cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                          <FriendlyPdfPicker
+                            label="Previous Report PDF File / Link"
+                            value={pdf.url}
+                            disabled={isReviewer}
+                            onChange={(v) => {
+                              const next = [...report.previousPdfs];
+                              next[i] = { ...pdf, url: v };
+                              updateReportSettings({ previousPdfs: next });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E5E8DA]">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+                          PSA Sector Page URL
+                        </label>
+                        <input
+                          type="text"
+                          value={report.psaSectorPageUrl || ""}
+                          onChange={(e) =>
+                            updateReportSettings({
+                              psaSectorPageUrl: e.target.value,
+                            })
+                          }
+                          placeholder="https://publicskillsaustralia.org.au"
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase text-[#535862] mb-1">
+                          Contact Us URL
+                        </label>
+                        <input
+                          type="text"
+                          value={report.contactUrl || ""}
+                          onChange={(e) =>
+                            updateReportSettings({ contactUrl: e.target.value })
+                          }
+                          placeholder="https://publicskillsaustralia.org.au/contact"
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm"
+                        />
+                      </div>
+                    </div>
+                  </fieldset>
                 </div>
-                </fieldset>
               </div>
             ) : selectedPage && isLgVisualEditable ? (
               <LgVisualPageEditor
@@ -906,16 +1516,49 @@ export default function EditReportPage({
                 onChange={(e) => setNewPageType(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-[#E5E8DA] text-sm bg-white"
               >
-                {report?.sector?.code === "local-government" && (
-                  <option value="custom_page">
-                    Custom Visual Page (Blank + Sections)
-                  </option>
+                {report?.sector?.code === "local-government" ? (
+                  <>
+                    <option value="custom_page">
+                      Custom Visual Page (Blank + Sections)
+                    </option>
+                    <option value="theme1_insight_1">
+                      Workforce Insight Detail (2-Column Narrative + Shortages)
+                    </option>
+                    <option value="workforce_strategies">
+                      Proposed Workforce Strategies Page
+                    </option>
+                    <option value="industry_overview">
+                      Industry-Sector Overview Page
+                    </option>
+                    <option value="industry_profile">
+                      Industry Profile &amp; Charts Page
+                    </option>
+                    <option value="state_territory">
+                      State &amp; Territory Profile Page
+                    </option>
+                    <option value="downloads">
+                      Downloads &amp; Previous Reports Page
+                    </option>
+                  </>
+                ) : (
+                  <>
+                    <option value="one_off_page">
+                      One-Off Page (Custom Sector Feature)
+                    </option>
+                    <option value="cross_sector_analysis">
+                      Cross-Sector Analysis (Public Safety)
+                    </option>
+                    <option value="industry_overview">
+                      Additional Industry Overview
+                    </option>
+                    <option value="industry_profile">
+                      Additional Industry Profile
+                    </option>
+                    <option value="workforce_insights_detail">
+                      Supporting Details Page
+                    </option>
+                  </>
                 )}
-                <option value="one_off_page">One-Off Page (Custom Sector Feature)</option>
-                <option value="cross_sector_analysis">Cross-Sector Analysis (Public Safety)</option>
-                <option value="industry_overview">Additional Industry Overview</option>
-                <option value="industry_profile">Additional Industry Profile</option>
-                <option value="workforce_insights_detail">Supporting Details Page</option>
               </select>
             </div>
             <div>

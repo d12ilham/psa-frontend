@@ -4,11 +4,13 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
+import { ConfirmModal, ToastBanner } from "@/components/admin/AdminUiHelpers";
 import {
   cloneAdminReport,
   deleteAdminReport,
   getAdminReports,
   getAdminSectors,
+  getCmsUser,
   updateAdminReport,
   type CmsReport,
   type CmsSector,
@@ -42,6 +44,22 @@ export default function AdminDashboardPage() {
   const [cloningReport, setCloningReport] = useState<CmsReport | null>(null);
   const [cloneYear, setCloneYear] = useState<number>(2027);
   const [cloneBusy, setCloneBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CmsReport | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState<{
+    message: string;
+    type?: "success" | "error" | "info";
+  } | null>(null);
+
+  const isReviewer = getCmsUser()?.role === "REVIEWER";
+
+  const showToast = (
+    message: string,
+    type: "success" | "error" | "info" = "success"
+  ) => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -75,7 +93,7 @@ export default function AdminDashboardPage() {
   });
 
   const handleQuickClone = async () => {
-    if (!cloningReport) return;
+    if (!cloningReport || isReviewer) return;
     setCloneBusy(true);
     try {
       const created = await cloneAdminReport(cloningReport.id, {
@@ -85,31 +103,42 @@ export default function AdminDashboardPage() {
       setCloningReport(null);
       router.push(`/admin/reports/${created.id}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Clone failed");
+      showToast(err instanceof Error ? err.message : "Clone failed", "error");
     } finally {
       setCloneBusy(false);
     }
   };
 
   const handleTogglePublish = async (report: CmsReport) => {
-    const nextStatus = report.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
-    await updateAdminReport(report.id, { status: nextStatus });
-    await loadData();
-  };
-
-  const handleDelete = async (report: CmsReport) => {
-    if (
-      !confirm(
-        `Delete "${report.title}" (${report.year})? This removes all its CMS chapter pages.`
-      )
-    ) {
-      return;
-    }
+    if (isReviewer) return;
     try {
-      await deleteAdminReport(report.id);
+      const nextStatus = report.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+      await updateAdminReport(report.id, { status: nextStatus });
+      showToast(`Updated "${report.title}" status to ${nextStatus}`);
       await loadData();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not delete report");
+      showToast(
+        err instanceof Error ? err.message : "Failed to update status",
+        "error"
+      );
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isReviewer) return;
+    setDeleting(true);
+    try {
+      await deleteAdminReport(deleteTarget.id);
+      showToast(`Deleted "${deleteTarget.title}"`);
+      setDeleteTarget(null);
+      await loadData();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not delete report",
+        "error"
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -118,15 +147,20 @@ export default function AdminDashboardPage() {
       title="Workforce Insights Reports"
       subtitle="Create future-year reports from standardized DWIR templates, clone prior years, and edit chapter content."
       actions={
-        <Link
-          href="/admin/reports/new"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-sm font-bold no-underline transition-colors"
-        >
-          <FilePlus2 className="w-4 h-4" />
-          <span>Create Future Year Report</span>
-        </Link>
+        !isReviewer ? (
+          <Link
+            href="/admin/reports/new"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#8AC900] hover:bg-[#699A05] hover:text-white text-[#252D02] text-sm font-bold no-underline transition-colors"
+          >
+            <FilePlus2 className="w-4 h-4" />
+            <span>Create Future Year Report</span>
+          </Link>
+        ) : undefined
       }
     >
+      <div className="mb-4">
+        <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      </div>
       {/* Summary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div className="bg-white rounded-xl border border-[#E5E8DA] p-4">
@@ -262,16 +296,26 @@ export default function AdminDashboardPage() {
                       {rep.pagesCount ?? "—"} pages
                     </td>
                     <td className="py-3.5 px-4">
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePublish(rep)}
-                        title="Click to toggle Published/Draft"
-                        className={`px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer ${
-                          STATUS_BADGES[rep.status] || STATUS_BADGES.DRAFT
-                        }`}
-                      >
-                        {rep.status}
-                      </button>
+                      {isReviewer ? (
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full border text-xs font-bold ${
+                            STATUS_BADGES[rep.status] || STATUS_BADGES.DRAFT
+                          }`}
+                        >
+                          {rep.status}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublish(rep)}
+                          title="Click to toggle Published/Draft"
+                          className={`px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer ${
+                            STATUS_BADGES[rep.status] || STATUS_BADGES.DRAFT
+                          }`}
+                        >
+                          {rep.status}
+                        </button>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center justify-end gap-2">
@@ -280,20 +324,22 @@ export default function AdminDashboardPage() {
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#252D02] text-white text-xs font-semibold no-underline hover:bg-[#416102]"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
-                          <span>Edit Chapters</span>
+                          <span>{isReviewer ? "Inspect Chapters" : "Edit Chapters"}</span>
                         </Link>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCloningReport(rep);
-                            setCloneYear(rep.year + 1);
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#B2DB79] bg-[#F0F5DF] text-[#416102] text-xs font-semibold cursor-pointer hover:bg-[#E2ECC8]"
-                        >
-                          <CopyPlus className="w-3.5 h-3.5" />
-                          <span>Clone Year</span>
-                        </button>
+                        {!isReviewer && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCloningReport(rep);
+                              setCloneYear(rep.year + 1);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#B2DB79] bg-[#F0F5DF] text-[#416102] text-xs font-semibold cursor-pointer hover:bg-[#E2ECC8]"
+                          >
+                            <CopyPlus className="w-3.5 h-3.5" />
+                            <span>Clone Year</span>
+                          </button>
+                        )}
 
                         <Link
                           href={`/reports/cms/${rep.slug}?preview=1`}
@@ -304,14 +350,16 @@ export default function AdminDashboardPage() {
                           <Eye className="w-3.5 h-3.5" />
                         </Link>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(rep)}
-                          className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                          title="Delete Report"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!isReviewer && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(rep)}
+                            className="p-1.5 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                            title="Delete Report"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -367,6 +415,20 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        variant="danger"
+        loading={deleting}
+        title="Delete Report?"
+        message={
+          deleteTarget
+            ? `Delete "${deleteTarget.title}" (${deleteTarget.year})? This permanently removes all its CMS chapter pages.`
+            : ""
+        }
+        confirmLabel="Delete Report"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </AdminShell>
   );
 }

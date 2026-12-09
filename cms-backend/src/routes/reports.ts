@@ -43,6 +43,8 @@ const cloneReportSchema = z.object({
   targetYear: z.number().int().min(2020).max(2100),
   title: z.string().min(3).optional(),
   slug: z.string().min(3).optional(),
+  pdfFileUrl: z.string().optional(),
+  coverImageUrl: z.string().optional(),
   status: z.enum(["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"]).optional(),
 });
 
@@ -322,8 +324,8 @@ router.post(
             source.year,
             targetYear
           ),
-          coverImageUrl: source.coverImageUrl,
-          pdfFileUrl: "",
+          coverImageUrl: parsed.data.coverImageUrl || source.coverImageUrl,
+          pdfFileUrl: parsed.data.pdfFileUrl || "",
           previousPdfsJson: JSON.stringify(prevPdfs),
           psaSectorPageUrl: source.psaSectorPageUrl,
           contactUrl: source.contactUrl,
@@ -349,6 +351,31 @@ router.post(
                 p.footnotesJson,
                 []
               );
+              const nextContent = replaceYearInContent(
+                parsedContent,
+                source.year,
+                targetYear
+              ) as Record<string, unknown>;
+              if (
+                p.pageType === "downloads" ||
+                nextContent.lgTemplate === "downloads"
+              ) {
+                if (
+                  nextContent.fullReport &&
+                  typeof nextContent.fullReport === "object" &&
+                  !Array.isArray(nextContent.fullReport)
+                ) {
+                  nextContent.fullReport = {
+                    ...(nextContent.fullReport as Record<string, unknown>),
+                    url: parsed.data.pdfFileUrl || "",
+                  };
+                }
+                nextContent.previousReports = prevPdfs.map((item) => ({
+                  year: item.year,
+                  title: item.title,
+                  url: item.url,
+                }));
+              }
               return {
                 pageType: p.pageType,
                 title: replaceYearInContent(p.title, source.year, targetYear),
@@ -358,9 +385,7 @@ router.post(
                 paletteMode: p.paletteMode,
                 subSectorCode: p.subSectorCode,
                 layoutVariant: p.layoutVariant,
-                contentJson: JSON.stringify(
-                  replaceYearInContent(parsedContent, source.year, targetYear)
-                ),
+                contentJson: JSON.stringify(nextContent),
                 footnotesJson: JSON.stringify(
                   replaceYearInContent(parsedFootnotes, source.year, targetYear)
                 ),
