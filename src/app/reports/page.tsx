@@ -439,59 +439,6 @@ export default function ReportsArchivePage() {
           </div>
         </section>
 
-        {cmsFutureReports.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg sm:text-xl font-extrabold text-gray800">
-                Additional &amp; Future-Year Reports (CMS)
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {cmsFutureReports.map((rep) => (
-                <Link
-                  key={rep.id}
-                  href={`/reports/${rep.slug}`}
-                  className="bg-white rounded-2xl border border-[#E5E8DA] border-t-4 overflow-hidden flex flex-col justify-between no-underline hover:shadow-md transition-shadow"
-                  style={{ borderTopColor: rep.sector?.primaryColor || "#046D2A" }}
-                >
-                  {rep.coverImageUrl && (
-                    <div className="h-32 w-full bg-[#F7F8F0] border-b border-[#E5E8DA] overflow-hidden">
-                      <img
-                        src={resolveCmsAssetUrl(rep.coverImageUrl)}
-                        alt={rep.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                  <div className="p-5 flex-1 flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white"
-                          style={{ backgroundColor: rep.sector?.primaryColor || "#046D2A" }}
-                        >
-                          {rep.year} · {rep.sector?.shortCode || rep.sector?.name}
-                        </span>
-                        {rep.isFeatured && (
-                          <span className="inline-block px-2 py-0.5 rounded-full bg-[#F0F5DF] text-[#416102] text-[10px] font-bold border border-[#B2DB79]">
-                            Featured
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-sm font-extrabold text-[#252D02] mt-2">
-                        {rep.title}
-                      </h3>
-                    </div>
-                    <span className="text-xs font-bold text-[#598303]">
-                      Open Report →
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* ── 6. BOTTOM CTA BANNER ── */}
         <section
           id="contact"
