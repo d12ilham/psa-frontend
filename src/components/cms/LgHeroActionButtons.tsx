@@ -16,6 +16,32 @@ function renderPlainOrEm(text: string): React.ReactNode {
   });
 }
 
+function renderInlineEmphasis(text: string, boldClassName: string): React.ReactNode {
+  const parts = text.split(
+    /(\*\*\*[^*]+\*\*\*|\*\*(?:[^*]|\*(?!\*))+\*\*|\*[^*]+\*)/g
+  );
+  return parts.map((p, idx) => {
+    if (p.startsWith("***") && p.endsWith("***") && p.length > 6) {
+      return (
+        <span key={idx} className={boldClassName}>
+          <em>{p.slice(3, -3)}</em>
+        </span>
+      );
+    }
+    if (p.startsWith("**") && p.endsWith("**") && p.length > 4) {
+      return (
+        <span key={idx} className={boldClassName}>
+          {renderPlainOrEm(p.slice(2, -2))}
+        </span>
+      );
+    }
+    if (p.startsWith("*") && p.endsWith("*") && p.length > 2) {
+      return <em key={idx}>{p.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={idx}>{p}</React.Fragment>;
+  });
+}
+
 export function LgRichInline({
   text,
   boldClassName = "font-semibold text-[#728C28]",
@@ -27,24 +53,28 @@ export function LgRichInline({
 }) {
   if (!text) return null;
   const tokens = text.split(
-    /(\[[^\]]+\]\(https?:\/\/[^)]+\)|\[\[\d+\]\]|\*\*[^*]+\*\*|\*[^*]+\*|\n)/g
+    /(\[[^\]]+\]\((?:https?:\/\/[^)\s]+|\/[^)\s]*|#[^)\s]+|(?:mailto:|tel:)[^)\s]+)\)|\[\[\d+\]\]|\*\*\*[^*]+\*\*\*|\*\*(?:[^*]|\*(?!\*))+\*\*|\*[^*]+\*|\n)/g
   );
   return (
     <>
       {tokens.map((tok, i) => {
         if (!tok) return null;
         if (tok === "\n") return <br key={i} />;
-        const linkMatch = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(tok);
+        const linkMatch =
+          /^\[([^\]]+)\]\(((?:https?:\/\/[^)\s]+|\/[^)\s]*|#[^)\s]+|(?:mailto:|tel:)[^)\s]+))\)$/.exec(
+            tok
+          );
         if (linkMatch) {
+          const isExternal = /^https?:\/\//i.test(linkMatch[2]);
           return (
             <a
               key={i}
               href={sanitizeHref(linkMatch[2])}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={isExternal ? "_blank" : undefined}
+              rel={isExternal ? "noopener noreferrer" : undefined}
               className="text-active underline underline-offset-2 hover:text-lg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-active"
             >
-              {renderPlainOrEm(linkMatch[1])}
+              {renderInlineEmphasis(linkMatch[1], boldClassName)}
             </a>
           );
         }
@@ -62,10 +92,17 @@ export function LgRichInline({
             </sup>
           );
         }
+        if (tok.startsWith("***") && tok.endsWith("***") && tok.length > 6) {
+          return (
+            <span key={i} className={boldClassName}>
+              <em>{tok.slice(3, -3)}</em>
+            </span>
+          );
+        }
         if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
           return (
             <span key={i} className={boldClassName}>
-              {tok.slice(2, -2)}
+              {renderPlainOrEm(tok.slice(2, -2))}
             </span>
           );
         }
