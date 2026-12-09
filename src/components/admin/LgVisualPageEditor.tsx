@@ -41,6 +41,7 @@ import {
 import {
   EditableBlock,
   VisualEditProvider,
+  type StateEditorFocusTarget,
 } from "@/components/cms/VisualEditContext";
 import {
   FriendlyColorPresetPicker,
@@ -1401,6 +1402,7 @@ export function LgSectionForm({
   builtInSections,
   editorTab,
   focusColumn,
+  stateFocusTarget,
   onChangePage,
   onSectionRemoved,
 }: {
@@ -1412,6 +1414,7 @@ export function LgSectionForm({
   builtInSections?: LgSectionDef[];
   editorTab?: "content" | "style";
   focusColumn?: { colIndex: number; nonce: number } | null;
+  stateFocusTarget?: StateEditorFocusTarget | null;
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
   onSectionRemoved?: () => void;
 }) {
@@ -1593,6 +1596,7 @@ export function LgSectionForm({
             pages={pages}
             reportYear={report?.year}
             advancedMode={advancedMode}
+            stateFocusTarget={stateFocusTarget}
             onChangePage={onChangePage}
           />
           {sectionId === "hero" && (
@@ -1655,6 +1659,7 @@ function LgSectionFormFields({
   pages,
   reportYear = 2026,
   advancedMode,
+  stateFocusTarget,
   onChangePage,
 }: {
   sectionId: string;
@@ -1662,6 +1667,7 @@ function LgSectionFormFields({
   pages: CmsChapterPage[];
   reportYear?: number;
   advancedMode: boolean;
+  stateFocusTarget?: StateEditorFocusTarget | null;
   onChangePage: (patch: Partial<CmsChapterPage>) => void;
 }) {
   const prevYear = reportYear - 1;
@@ -3607,6 +3613,7 @@ function LgSectionFormFields({
           content={content}
           pages={pages}
           advancedMode={advancedMode}
+          focusTarget={stateFocusTarget}
           onChangeContent={(nextContent) =>
             onChangePage({ content: nextContent })
           }
@@ -5458,6 +5465,12 @@ export default function LgVisualPageEditor({
     colIndex: number;
     nonce: number;
   } | null>(null);
+  const stateCanvasContextRef = useRef<{
+    subTab: "national" | "state" | "compare";
+    stateCode?: string;
+  }>({ subTab: "national" });
+  const [stateFocusTarget, setStateFocusTarget] =
+    useState<StateEditorFocusTarget | null>(null);
   const [previewViewport, setPreviewViewport] = useState<
     "desktop" | "tablet" | "mobile"
   >("desktop");
@@ -5684,6 +5697,16 @@ export default function LgVisualPageEditor({
     },
     [readOnly]
   );
+  const handleFocusStateEditor = useCallback(
+    (target: StateEditorFocusTarget) => {
+      if (readOnly) return;
+      setShowRawJson(false);
+      setEditorTab("content");
+      setActiveSectionId("states");
+      setStateFocusTarget(target);
+    },
+    [readOnly]
+  );
   const handleHideSectionFromCanvas = useCallback(
     (secId: string) => {
       if (readOnly) return;
@@ -5764,6 +5787,12 @@ export default function LgVisualPageEditor({
   const handleSelectSection = (id: string) => {
     setShowRawJson(false);
     setActiveSectionId(id);
+    if (id === "states") {
+      setStateFocusTarget({
+        ...stateCanvasContextRef.current,
+        nonce: Date.now(),
+      });
+    }
     if (id === "footnotes" || id === "nav_ctas") {
       setEditorTab("content");
     }
@@ -6419,6 +6448,10 @@ export default function LgVisualPageEditor({
                 onHideSection={readOnly ? undefined : handleHideSectionFromCanvas}
                 onRequestAddSection={readOnly ? undefined : openAddSection}
                 onRequestAddElement={readOnly ? undefined : handleRequestAddElement}
+                onStateCanvasContextChange={(ctx) => {
+                  stateCanvasContextRef.current = ctx;
+                }}
+                onFocusStateEditor={readOnly ? undefined : handleFocusStateEditor}
               >
                 {page.pageType === "transition" ? (
                   <LgTransitionVisualPreview
@@ -6555,6 +6588,9 @@ export default function LgVisualPageEditor({
                       elementFocusRequest?.sectionId === activeDef.id
                         ? elementFocusRequest
                         : null
+                    }
+                    stateFocusTarget={
+                      activeDef.id === "states" ? stateFocusTarget : null
                     }
                     onChangePage={applyPageChange}
                     onSectionRemoved={() => setActiveSectionId(null)}

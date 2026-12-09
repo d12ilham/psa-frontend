@@ -5,6 +5,14 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useLgBuilderContent } from "@/components/cms/LgBuilderContext";
 import { getHiddenSections } from "@/lib/lgCustomBlocks";
 
+export interface StateEditorFocusTarget {
+  subTab: "national" | "state" | "compare" | "order";
+  stateCode?: string;
+  section?: string;
+  openSpreadsheet?: "national" | "osl" | "compare";
+  nonce: number;
+}
+
 export interface VisualEditContextValue {
   enabled: boolean;
   activeSectionId: string | null;
@@ -16,6 +24,11 @@ export interface VisualEditContextValue {
     insertBeforeSectionId?: string
   ) => void;
   onRequestAddElement?: (sectionId: string, colIndex?: number) => void;
+  onStateCanvasContextChange?: (ctx: {
+    subTab: "national" | "state" | "compare";
+    stateCode?: string;
+  }) => void;
+  onFocusStateEditor?: (target: StateEditorFocusTarget) => void;
 }
 
 export const VisualEditContext = createContext<VisualEditContextValue>({
@@ -35,6 +48,8 @@ export function VisualEditProvider({
   onHideSection,
   onRequestAddSection,
   onRequestAddElement,
+  onStateCanvasContextChange,
+  onFocusStateEditor,
   children,
 }: {
   enabled?: boolean;
@@ -47,6 +62,11 @@ export function VisualEditProvider({
     insertBeforeSectionId?: string
   ) => void;
   onRequestAddElement?: (sectionId: string, colIndex?: number) => void;
+  onStateCanvasContextChange?: (ctx: {
+    subTab: "national" | "state" | "compare";
+    stateCode?: string;
+  }) => void;
+  onFocusStateEditor?: (target: StateEditorFocusTarget) => void;
   children: React.ReactNode;
 }) {
   return (
@@ -58,6 +78,8 @@ export function VisualEditProvider({
         onHideSection,
         onRequestAddSection,
         onRequestAddElement,
+        onStateCanvasContextChange,
+        onFocusStateEditor,
       }}
     >
       {children}

@@ -1,20 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
+  ChevronRight,
   Download,
   Eye,
   EyeOff,
   Plus,
   Search,
+  Table2,
   Trash2,
   Upload,
 } from "lucide-react";
 import { FriendlyImagePicker } from "@/components/admin/LgVisualPickers";
 import { LgElementsListEditor } from "@/components/admin/LgCustomSectionEditor";
 import { CsvTableImportModal } from "@/components/admin/CsvTableImportModal";
+import { LgStateTableSpreadsheetModal } from "@/components/admin/LgStateTableSpreadsheetModal";
+import type { StateEditorFocusTarget } from "@/components/cms/VisualEditContext";
 import { toCsvText, triggerCsvDownload } from "@/lib/csvHelpers";
 import {
   getLgNationalKpiCards,
@@ -91,6 +96,45 @@ function TextArea({
       placeholder={placeholder}
       className="w-full px-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs sm:text-sm text-[#252D02] focus:outline-none focus:ring-2 focus:ring-[#8AC900]"
     />
+  );
+}
+
+function EditorAccordion({
+  title,
+  badge,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  badge?: string | number;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-[#E5E8DA] bg-white overflow-hidden">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#F7F8F0] hover:bg-[#F0F5DF] text-left cursor-pointer transition-colors"
+      >
+        <span className="flex items-center gap-2 text-xs font-extrabold text-[#252D02]">
+          {open ? (
+            <ChevronDown className="w-4 h-4 text-[#598303] shrink-0" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-[#598303] shrink-0" />
+          )}
+          <span>{title}</span>
+        </span>
+        {badge !== undefined && (
+          <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E8DA] text-[10px] font-bold text-[#535862] shrink-0">
+            {badge}
+          </span>
+        )}
+      </button>
+      {open && <div className="p-3.5 space-y-3 border-t border-[#E5E8DA]">{children}</div>}
+    </div>
   );
 }
 
@@ -213,14 +257,20 @@ export function LgStateTerritoryEditor({
   content,
   pages,
   advancedMode,
+  focusTarget,
   onChangeContent,
 }: {
   content: JsonObj;
   pages: CmsChapterPage[];
   advancedMode: boolean;
+  focusTarget?: StateEditorFocusTarget | null;
   onChangeContent: (nextContent: JsonObj) => void;
 }) {
   const [subTab, setSubTab] = useState<SubTab>("state");
+  const [openSection, setOpenSection] = useState<string>("overview");
+  const [spreadsheetMode, setSpreadsheetMode] = useState<
+    null | "national" | "osl" | "compare"
+  >(null);
   const [newStateCode, setNewStateCode] = useState("");
   const [newStateName, setNewStateName] = useState("");
   const [natSearch, setNatSearch] = useState("");
@@ -229,6 +279,32 @@ export function LgStateTerritoryEditor({
   const [csvModalTarget, setCsvModalTarget] = useState<
     null | "national" | "osl" | "compare"
   >(null);
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    setSubTab(focusTarget.subTab);
+    if (focusTarget.stateCode) {
+      setActiveStateCode(focusTarget.stateCode);
+    }
+    if (focusTarget.section) {
+      setOpenSection(focusTarget.section);
+    } else {
+      setOpenSection(
+        focusTarget.subTab === "national"
+          ? "kpis"
+          : focusTarget.subTab === "compare"
+            ? "charts"
+            : "overview"
+      );
+    }
+    if (focusTarget.openSpreadsheet) {
+      setSpreadsheetMode(focusTarget.openSpreadsheet);
+    }
+  }, [focusTarget]);
+
+  const toggleSection = (sec: string) => {
+    setOpenSection((prev) => (prev === sec ? "" : sec));
+  };
 
   const normalizeRating = (raw?: string): string => {
     const up = (raw || "").trim().toUpperCase();
@@ -401,7 +477,12 @@ export function LgStateTerritoryEditor({
             <button
               key={k}
               type="button"
-              onClick={() => setSubTab(k)}
+              onClick={() => {
+                setSubTab(k);
+                setOpenSection(
+                  k === "national" ? "kpis" : k === "compare" ? "charts" : "overview"
+                );
+              }}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer transition-colors ${
                 active
                   ? "bg-[#046D2A] text-white"
@@ -528,21 +609,16 @@ export function LgStateTerritoryEditor({
 
       {/* ── 2. NATIONAL TAB ── */}
       {subTab === "national" && (
-        <div className="space-y-4">
-          <TabVisibilityBar
-            blocks={[
-              { id: "kpi_cards", label: "3 National KPI Cards" },
-              { id: "map_card", label: "National Map Card" },
-              { id: "shortage_table", label: "National Shortage Table" },
-            ]}
-            hiddenBlocks={getLgTabHiddenBlocks(content, "NATIONAL")}
-            onToggle={(id) => toggleTabHidden("NATIONAL", id)}
-          />
-
-          {/* National KPI Cards */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <FLabel>National KPI Cards ({kpiCards.length})</FLabel>
+        <div className="space-y-3">
+          <EditorAccordion
+            title="National KPI Cards"
+            badge={kpiCards.length}
+            open={openSection === "kpis"}
+            onToggle={() => toggleSection("kpis")}
+          >
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <FLabel>National KPI Cards ({kpiCards.length})</FLabel>
               <button
                 type="button"
                 onClick={() =>
@@ -672,10 +748,15 @@ export function LgStateTerritoryEditor({
                 </div>
               );
             })}
-          </div>
+            </div>
+          </EditorAccordion>
 
-          {/* Map & Table Copy */}
-          <div className="p-3 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-2.5">
+          <EditorAccordion
+            title="Map & Table Copy"
+            open={openSection === "map"}
+            onToggle={() => toggleSection("map")}
+          >
+            <div className="space-y-2.5">
             <div>
               <FLabel>National Map Card Heading</FLabel>
               <TextInput
@@ -720,13 +801,25 @@ export function LgStateTerritoryEditor({
                 onChange={(v) => patchMetric("nationalTableSource", v)}
               />
             </div>
-          </div>
+            </div>
+          </EditorAccordion>
 
-          {/* National Occupation Shortage Table Editor */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <FLabel>National Shortage Table ({nationalOccs.length} rows)</FLabel>
-              <div className="flex flex-wrap items-center gap-1.5">
+          <EditorAccordion
+            title="National Shortage Table"
+            badge={`${nationalOccs.length} rows`}
+            open={openSection === "table"}
+            onToggle={() => toggleSection("table")}
+          >
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSpreadsheetMode("national")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <Table2 className="w-3.5 h-3.5" /> Edit Full-Screen
+                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleExportNationalCsv}
@@ -840,21 +933,38 @@ export function LgStateTerritoryEditor({
                   );
                 })}
             </div>
-          </div>
+            </div>
+          </EditorAccordion>
 
-          <LgElementsListEditor
-            elements={getLgTabExtras(content, "NATIONAL")}
-            pages={pages}
-            advancedMode={advancedMode}
-            emptyMessage="Add extra headings, charts, stat cards, or notes below the National dashboard."
-            onChange={(nextEls) => updateTabExtras("NATIONAL", nextEls)}
-          />
+          <EditorAccordion
+            title="Visibility & Extra Elements"
+            badge={getLgTabExtras(content, "NATIONAL").length || undefined}
+            open={openSection === "extras"}
+            onToggle={() => toggleSection("extras")}
+          >
+            <TabVisibilityBar
+              blocks={[
+                { id: "kpi_cards", label: "3 National KPI Cards" },
+                { id: "map_card", label: "National Map Card" },
+                { id: "shortage_table", label: "National Shortage Table" },
+              ]}
+              hiddenBlocks={getLgTabHiddenBlocks(content, "NATIONAL")}
+              onToggle={(id) => toggleTabHidden("NATIONAL", id)}
+            />
+            <LgElementsListEditor
+              elements={getLgTabExtras(content, "NATIONAL")}
+              pages={pages}
+              advancedMode={advancedMode}
+              emptyMessage="Add extra headings, charts, stat cards, or notes below the National dashboard."
+              onChange={(nextEls) => updateTabExtras("NATIONAL", nextEls)}
+            />
+          </EditorAccordion>
         </div>
       )}
 
       {/* ── 3. STATE TABS ── */}
       {subTab === "state" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div>
             <FLabel>Select State or Territory Tab to Edit</FLabel>
             <div className="flex flex-wrap gap-1.5">
@@ -875,19 +985,12 @@ export function LgStateTerritoryEditor({
             </div>
           </div>
 
-          <TabVisibilityBar
-            blocks={[
-              { id: "map_card", label: "Zoomed Map Card" },
-              { id: "state_kpis", label: "Employees & Councils" },
-              { id: "skills_audit", label: "1. Skills Audit" },
-              { id: "osl_table", label: "2. OSL Table" },
-              { id: "lg_specific", label: "3. LG Specific" },
-            ]}
-            hiddenBlocks={getLgTabHiddenBlocks(content, activeCode)}
-            onToggle={(id) => toggleTabHidden(activeCode, id)}
-          />
-
-          <div className="p-3.5 rounded-xl border border-[#E5E8DA] bg-[#F7F8F0] space-y-3">
+          <EditorAccordion
+            title={`${activeCode} Overview, Map & KPIs`}
+            open={openSection === "overview"}
+            onToggle={() => toggleSection("overview")}
+          >
+            <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <FLabel>Jurisdiction Name</FLabel>
@@ -1042,9 +1145,21 @@ export function LgStateTerritoryEditor({
                 placeholder="https://..."
               />
             </div>
+            </div>
+          </EditorAccordion>
 
-            {/* Section 1 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <EditorAccordion
+            title="Top Shortages & LG-Specific Lists"
+            badge={
+              arr<string>(activeState.topShortages).length +
+              arr<string>(activeState.lgSpecificShortages).length
+            }
+            open={openSection === "shortages"}
+            onToggle={() => toggleSection("shortages")}
+          >
+            <div className="space-y-3">
+              {/* Section 1 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <FLabel>Section 1 Heading</FLabel>
                 <TextInput
@@ -1078,18 +1193,55 @@ export function LgStateTerritoryEditor({
               }
             />
 
+              {/* Section 3 (LG Specific Shortages) */}
+              <div className="pt-2 border-t border-[#E5E8DA] space-y-2">
+                <FLabel>Section 3 Heading</FLabel>
+                <TextInput
+                  value={metrics.section3Title}
+                  onChange={(v) => patchMetric("section3Title", v)}
+                />
+                <StringListField
+                  label={`${activeCode} LG Specific Shortages`}
+                  items={arr<string>(activeState.lgSpecificShortages)}
+                  addLabel="Add Shortage"
+                  onChange={(nextList) =>
+                    patch({
+                      statesData: {
+                        ...statesMap,
+                        [activeCode]: {
+                          ...activeState,
+                          code: activeCode,
+                          lgSpecificShortages: nextList,
+                        },
+                      },
+                    })
+                  }
+                />
+              </div>
+            </div>
+          </EditorAccordion>
+
+          <EditorAccordion
+            title={`${activeCode} OSL Validation Table`}
+            badge={`${arr<JsonObj>(activeState.oslTable).length} rows`}
+            open={openSection === "table"}
+            onToggle={() => toggleSection("table")}
+          >
             {/* Section 2: OSL Validation Table */}
-            <div className="pt-2 border-t border-[#E5E8DA] space-y-2">
+            <div className="space-y-2">
               <FLabel>Section 2 Heading</FLabel>
               <TextInput
                 value={metrics.section2Title}
                 onChange={(v) => patchMetric("section2Title", v)}
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <FLabel>
-                  {activeCode} OSL Validation Table (
-                  {arr<JsonObj>(activeState.oslTable).length} rows)
-                </FLabel>
+                <button
+                  type="button"
+                  onClick={() => setSpreadsheetMode("osl")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <Table2 className="w-3.5 h-3.5" /> Edit Full-Screen
+                </button>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
@@ -1245,60 +1397,46 @@ export function LgStateTerritoryEditor({
                   })}
               </div>
             </div>
+          </EditorAccordion>
 
-            {/* Section 3 */}
-            <div className="pt-2 border-t border-[#E5E8DA] space-y-2">
-              <FLabel>Section 3 Heading</FLabel>
-              <TextInput
-                value={metrics.section3Title}
-                onChange={(v) => patchMetric("section3Title", v)}
-              />
-              <StringListField
-                label={`${activeCode} LG Specific Shortages`}
-                items={arr<string>(activeState.lgSpecificShortages)}
-                addLabel="Add Shortage"
-                onChange={(nextList) =>
-                  patch({
-                    statesData: {
-                      ...statesMap,
-                      [activeCode]: {
-                        ...activeState,
-                        code: activeCode,
-                        lgSpecificShortages: nextList,
-                      },
-                    },
-                  })
-                }
-              />
-            </div>
-          </div>
-
-          <LgElementsListEditor
-            elements={getLgTabExtras(content, activeCode)}
-            pages={pages}
-            advancedMode={advancedMode}
-            emptyMessage={`Add extra headings, charts, stat boxes, cards, or notes on the ${activeCode} tab.`}
-            onChange={(nextEls) => updateTabExtras(activeCode, nextEls)}
-          />
+          <EditorAccordion
+            title={`${activeCode} Visibility & Extra Elements`}
+            badge={getLgTabExtras(content, activeCode).length || undefined}
+            open={openSection === "extras"}
+            onToggle={() => toggleSection("extras")}
+          >
+            <TabVisibilityBar
+              blocks={[
+                { id: "map_card", label: "Zoomed Map Card" },
+                { id: "state_kpis", label: "Employees & Councils" },
+                { id: "skills_audit", label: "1. Skills Audit" },
+                { id: "osl_table", label: "2. OSL Table" },
+                { id: "lg_specific", label: "3. LG Specific" },
+              ]}
+              hiddenBlocks={getLgTabHiddenBlocks(content, activeCode)}
+              onToggle={(id) => toggleTabHidden(activeCode, id)}
+            />
+            <LgElementsListEditor
+              elements={getLgTabExtras(content, activeCode)}
+              pages={pages}
+              advancedMode={advancedMode}
+              emptyMessage={`Add extra headings, charts, stat boxes, cards, or notes on the ${activeCode} tab.`}
+              onChange={(nextEls) => updateTabExtras(activeCode, nextEls)}
+            />
+          </EditorAccordion>
         </div>
       )}
 
       {/* ── 4. COMPARE TAB ── */}
       {subTab === "compare" && (
-        <div className="space-y-4">
-          <TabVisibilityBar
-            blocks={[
-              { id: "national_sidebar", label: "National Sidebar Card" },
-              { id: "employees_chart", label: "Employees Bar Chart" },
-              { id: "councils_chart", label: "Councils Bar Chart" },
-              { id: "compare_table", label: "Compare Rankings Table" },
-            ]}
-            hiddenBlocks={getLgTabHiddenBlocks(content, "COMPARE")}
-            onToggle={(id) => toggleTabHidden("COMPARE", id)}
-          />
-
-          <div className="p-3.5 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-2.5">
-            <FLabel>Compare National Sidebar Card Metrics</FLabel>
+        <div className="space-y-3">
+          <EditorAccordion
+            title="National Sidebar Card & Metrics"
+            open={openSection === "overview"}
+            onToggle={() => toggleSection("overview")}
+          >
+            <div className="space-y-2.5">
+              <FLabel>Compare National Sidebar Card Metrics</FLabel>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <FLabel>National Employees</FLabel>
@@ -1351,10 +1489,15 @@ export function LgStateTerritoryEditor({
               advancedMode={advancedMode}
               onChange={(url) => patchMetric("compareSidebarIcon", url)}
             />
-          </div>
+            </div>
+          </EditorAccordion>
 
-          {/* Chart Titles & Sorting */}
-          <div className="p-3.5 rounded-xl bg-[#F7F8F0] border border-[#E5E8DA] space-y-2.5">
+          <EditorAccordion
+            title="Employees & Councils Bar Charts"
+            open={openSection === "charts"}
+            onToggle={() => toggleSection("charts")}
+          >
+            <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <FLabel>Employees Chart Title</FLabel>
@@ -1428,27 +1571,40 @@ export function LgStateTerritoryEditor({
                 onChange={(v) => patchMetric("councilsChartCaption", v)}
               />
             </div>
-          </div>
-
-          {/* Compare Table Copy & Rows */}
-          <div className="space-y-2.5">
-            <div>
-              <FLabel>Compare Table Heading</FLabel>
-              <TextInput
-                value={metrics.compareTableTitle}
-                onChange={(v) => patchMetric("compareTableTitle", v)}
-              />
             </div>
-            <StringListField
-              label="Compare Table Intro Paragraphs"
-              items={metrics.compareTableParagraphs}
-              addLabel="Add Paragraph"
-              onChange={(nextP) => patchMetric("compareTableParagraphs", nextP)}
-            />
+          </EditorAccordion>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <FLabel>Compare Table Rows ({compareOccs.length})</FLabel>
-              <div className="flex flex-wrap items-center gap-1.5">
+          <EditorAccordion
+            title="Compare All States Table"
+            badge={`${compareOccs.length} rows`}
+            open={openSection === "table"}
+            onToggle={() => toggleSection("table")}
+          >
+            {/* Compare Table Copy & Rows */}
+            <div className="space-y-2.5">
+              <div>
+                <FLabel>Compare Table Heading</FLabel>
+                <TextInput
+                  value={metrics.compareTableTitle}
+                  onChange={(v) => patchMetric("compareTableTitle", v)}
+                />
+              </div>
+              <StringListField
+                label="Compare Table Intro Paragraphs"
+                items={metrics.compareTableParagraphs}
+                addLabel="Add Paragraph"
+                onChange={(nextP) => patchMetric("compareTableParagraphs", nextP)}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSpreadsheetMode("compare")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#046D2A] hover:bg-[#035822] text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <Table2 className="w-3.5 h-3.5" /> Edit Full-Screen
+                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleExportCompareCsv}
@@ -1551,23 +1707,25 @@ export function LgStateTerritoryEditor({
                             rawCell &&
                             typeof rawCell === "object" &&
                             !Array.isArray(rawCell);
-                          const cellVal = isObj
-                            ? str((rawCell as JsonObj).val, "-")
-                            : str(rawCell, "-");
+                          const rawVal = isObj
+                            ? str((rawCell as JsonObj).val, "")
+                            : str(rawCell, "");
+                          const displayRank = rawVal === "-" ? "" : rawVal;
                           const cellType = isObj
                             ? str((rawCell as JsonObj).type, "S")
-                            : "NS";
+                            : "S";
                           return (
                             <div key={colKey} className="space-y-1">
                               <span className="block text-[10px] font-bold uppercase text-[#535862]">
-                                {code} Rank / Badge
+                                {code} Rank {displayRank !== "" ? "/ Badge" : ""}
                               </span>
                               <div className="flex gap-1">
                                 <input
                                   type="text"
-                                  value={cellVal}
+                                  value={displayRank}
+                                  placeholder="-"
                                   onChange={(e) => {
-                                    const v = e.target.value;
+                                    const v = e.target.value.trim();
                                     if (!v || v === "-") {
                                       updateRow({ ...row, [colKey]: "-" });
                                     } else {
@@ -1579,23 +1737,25 @@ export function LgStateTerritoryEditor({
                                   }}
                                   className="w-10 px-1.5 py-1 rounded border border-[#E5E8DA] bg-white text-xs text-center font-bold text-[#252D02]"
                                 />
-                                <select
-                                  value={cellType}
-                                  onChange={(e) =>
-                                    updateRow({
-                                      ...row,
-                                      [colKey]: {
-                                        val: cellVal === "-" ? "1" : cellVal,
-                                        type: e.target.value,
-                                      },
-                                    })
-                                  }
-                                  className="flex-1 px-1 py-1 rounded border border-[#E5E8DA] bg-white text-[11px] font-bold text-[#252D02]"
-                                >
-                                  <option value="S">S</option>
-                                  <option value="R">R</option>
-                                  <option value="NS">NS</option>
-                                </select>
+                                {displayRank !== "" && (
+                                  <select
+                                    value={cellType}
+                                    onChange={(e) =>
+                                      updateRow({
+                                        ...row,
+                                        [colKey]: {
+                                          val: displayRank,
+                                          type: e.target.value,
+                                        },
+                                      })
+                                    }
+                                    className="flex-1 px-1 py-1 rounded border border-[#E5E8DA] bg-white text-[11px] font-bold text-[#252D02]"
+                                  >
+                                    <option value="S">S</option>
+                                    <option value="R">R</option>
+                                    <option value="NS">NS</option>
+                                  </select>
+                                )}
                               </div>
                             </div>
                           );
@@ -1605,17 +1765,67 @@ export function LgStateTerritoryEditor({
                   );
                 })}
             </div>
-          </div>
+            </div>
+          </EditorAccordion>
 
-          <LgElementsListEditor
-            elements={getLgTabExtras(content, "COMPARE")}
-            pages={pages}
-            advancedMode={advancedMode}
-            emptyMessage="Add extra headings, charts, stat cards, or notes at the bottom of Compare All States."
-            onChange={(nextEls) => updateTabExtras("COMPARE", nextEls)}
-          />
+          <EditorAccordion
+            title="Compare Visibility & Extra Elements"
+            badge={getLgTabExtras(content, "COMPARE").length || undefined}
+            open={openSection === "extras"}
+            onToggle={() => toggleSection("extras")}
+          >
+            <TabVisibilityBar
+              blocks={[
+                { id: "national_sidebar", label: "National Sidebar Card" },
+                { id: "employees_chart", label: "Employees Bar Chart" },
+                { id: "councils_chart", label: "Councils Bar Chart" },
+                { id: "compare_table", label: "Compare Rankings Table" },
+              ]}
+              hiddenBlocks={getLgTabHiddenBlocks(content, "COMPARE")}
+              onToggle={(id) => toggleTabHidden("COMPARE", id)}
+            />
+            <LgElementsListEditor
+              elements={getLgTabExtras(content, "COMPARE")}
+              pages={pages}
+              advancedMode={advancedMode}
+              emptyMessage="Add extra headings, charts, stat cards, or notes at the bottom of Compare All States."
+              onChange={(nextEls) => updateTabExtras("COMPARE", nextEls)}
+            />
+          </EditorAccordion>
         </div>
       )}
+
+      <LgStateTableSpreadsheetModal
+        mode={spreadsheetMode}
+        stateOrder={stateOrder}
+        activeStateCode={activeCode}
+        nationalRows={nationalOccs}
+        oslRows={arr<JsonObj>(activeState.oslTable)}
+        compareRows={compareOccs}
+        onChangeNational={(rows) => patch({ nationalOccupations: rows })}
+        onChangeOsl={(rows) =>
+          patch({
+            statesData: {
+              ...statesMap,
+              [activeCode]: {
+                ...activeState,
+                code: activeCode,
+                oslTable: rows,
+              },
+            },
+          })
+        }
+        onChangeCompare={(rows) => patch({ compareOccupations: rows })}
+        onExportCsv={() => {
+          if (spreadsheetMode === "national") handleExportNationalCsv();
+          else if (spreadsheetMode === "osl") handleExportOslCsv();
+          else if (spreadsheetMode === "compare") handleExportCompareCsv();
+        }}
+        onOpenImportCsv={() => {
+          if (spreadsheetMode) setCsvModalTarget(spreadsheetMode);
+        }}
+        onClose={() => setSpreadsheetMode(null)}
+      />
 
       <CsvTableImportModal
         open={csvModalTarget !== null}

@@ -8,6 +8,8 @@ import {
   ArrowRight,
   Download,
   ExternalLink,
+  Pencil,
+  Table2,
 } from "lucide-react";
 import LocalGovernmentReportUtilityRow from "@/components/reports/local-government/LocalGovernmentReportUtilityRow";
 import ReportNavButtons from "@/components/layout/ReportNavButtons";
@@ -2622,7 +2624,59 @@ function LgStateTerritoryCmsView({
     );
   };
 
-  const { enabled: visualEditEnabled } = useVisualEdit();
+  const {
+    enabled: visualEditEnabled,
+    onStateCanvasContextChange,
+    onFocusStateEditor,
+  } = useVisualEdit();
+
+  useEffect(() => {
+    if (!visualEditEnabled || !onStateCanvasContextChange) return;
+    if (viewMode === "compare") {
+      onStateCanvasContextChange({ subTab: "compare" });
+    } else if (selectedState === "NATIONAL") {
+      onStateCanvasContextChange({ subTab: "national" });
+    } else {
+      onStateCanvasContextChange({
+        subTab: "state",
+        stateCode: activeStateKey,
+      });
+    }
+  }, [
+    visualEditEnabled,
+    viewMode,
+    selectedState,
+    activeStateKey,
+    onStateCanvasContextChange,
+  ]);
+
+  const renderQuickEdit = (
+    label: string,
+    target: {
+      subTab: "national" | "state" | "compare" | "order";
+      stateCode?: string;
+      section?: string;
+      openSpreadsheet?: "national" | "osl" | "compare";
+    },
+    isTable = false
+  ) => {
+    if (!visualEditEnabled || !onFocusStateEditor) return null;
+    const Icon = isTable ? Table2 : Pencil;
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onFocusStateEditor({ ...target, nonce: Date.now() });
+        }}
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#252D02]/85 hover:bg-[#046D2A] text-white text-[10px] font-bold shadow-xs cursor-pointer transition-colors shrink-0"
+      >
+        <Icon className="w-3 h-3" />
+        <span>{label}</span>
+      </button>
+    );
+  };
 
   const headerStyle = getSectionStyleObj(content, "header");
   const statesSectionStyle = getSectionStyleObj(content, "states");
@@ -2744,7 +2798,16 @@ function LgStateTerritoryCmsView({
           {selectedState === "NATIONAL" ? (
             <div key="NATIONAL" className="space-y-8 animate-fade-in">
               {!hiddenNational.includes("kpi_cards") && kpiCards.length > 0 && (
-                <div className={`grid ${kpiGridCols} gap-4`}>
+                <div className="space-y-2">
+                  {visualEditEnabled && (
+                    <div className="flex justify-end">
+                      {renderQuickEdit("Edit KPI Cards", {
+                        subTab: "national",
+                        section: "kpis",
+                      })}
+                    </div>
+                  )}
+                  <div className={`grid ${kpiGridCols} gap-4`}>
                   {kpiCards.map((kpi, idx) => {
                     const cardStyle = mergeStyleProps(
                       statesSectionStyle,
@@ -2846,6 +2909,7 @@ function LgStateTerritoryCmsView({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               )}
 
@@ -2875,6 +2939,10 @@ function LgStateTerritoryCmsView({
                       >
                         {metrics.nationalMapTitle}
                       </h3>
+                      {renderQuickEdit("Edit Map", {
+                        subTab: "national",
+                        section: "map",
+                      })}
                     </div>
 
                     <div className="w-full flex items-center justify-center p-0">
@@ -2925,12 +2993,23 @@ function LgStateTerritoryCmsView({
                           {metrics.nationalTableTitle}
                         </h3>
                       </div>
-                      <div className="text-right text-xs text-[#416102] shrink-0 pt-1">
-                        <div className="text-[#416102]">
-                          {filteredOccupations.length} of{" "}
-                          {nationalOccupations.length}
+                      <div className="flex items-start justify-end gap-2 shrink-0 pt-1">
+                        {renderQuickEdit(
+                          "Edit Table (Spreadsheet)",
+                          {
+                            subTab: "national",
+                            section: "table",
+                            openSpreadsheet: "national",
+                          },
+                          true
+                        )}
+                        <div className="text-right text-xs text-[#416102]">
+                          <div className="text-[#416102]">
+                            {filteredOccupations.length} of{" "}
+                            {nationalOccupations.length}
+                          </div>
+                          <div>occupations shown</div>
                         </div>
-                        <div>occupations shown</div>
                       </div>
                     </div>
                     <p
@@ -3199,18 +3278,25 @@ function LgStateTerritoryCmsView({
                       : "lg:col-span-7"
                   } space-y-6`}
                 >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h2
-                      style={getLgHeadingStyle(statesSectionStyle)}
-                      className="text-3xl sm:text-4xl font-bold text-gray800"
-                    >
-                      {str(currentState.name, activeStateKey)}
-                    </h2>
-                    {metrics.stateBadgeLabel && (
-                      <span className="bg-lg-dark text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase">
-                        {metrics.stateBadgeLabel}
-                      </span>
-                    )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h2
+                        style={getLgHeadingStyle(statesSectionStyle)}
+                        className="text-3xl sm:text-4xl font-bold text-gray800"
+                      >
+                        {str(currentState.name, activeStateKey)}
+                      </h2>
+                      {metrics.stateBadgeLabel && (
+                        <span className="bg-lg-dark text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase">
+                          {metrics.stateBadgeLabel}
+                        </span>
+                      )}
+                    </div>
+                    {renderQuickEdit(`Edit ${activeStateKey} Overview & KPIs`, {
+                      subTab: "state",
+                      stateCode: activeStateKey,
+                      section: "overview",
+                    })}
                   </div>
 
                   {!hiddenState.includes("state_kpis") && (
@@ -3288,16 +3374,23 @@ function LgStateTerritoryCmsView({
                       style={{ animationDelay: "0.30s" }}
                       className="animate-card-entrance space-y-5"
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="w-10 h-10 rounded-full bg-[#9CAA54] text-white font-bold text-xl flex items-center justify-center shrink-0">
-                          1
-                        </span>
-                        <h4
-                          style={getLgHeadingStyle(statesSectionStyle)}
-                          className="font-bold text-xl text-[#9CAA54]"
-                        >
-                          {metrics.section1Title}
-                        </h4>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <span className="w-10 h-10 rounded-full bg-[#9CAA54] text-white font-bold text-xl flex items-center justify-center shrink-0">
+                            1
+                          </span>
+                          <h4
+                            style={getLgHeadingStyle(statesSectionStyle)}
+                            className="font-bold text-xl text-[#9CAA54]"
+                          >
+                            {metrics.section1Title}
+                          </h4>
+                        </div>
+                        {renderQuickEdit("Edit Shortages", {
+                          subTab: "state",
+                          stateCode: activeStateKey,
+                          section: "shortages",
+                        })}
                       </div>
 
                       <div
@@ -3335,16 +3428,28 @@ function LgStateTerritoryCmsView({
                       style={{ animationDelay: "0.42s" }}
                       className="animate-card-entrance space-y-3"
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="w-10 h-10 rounded-full bg-[#9CAA54] text-white font-bold text-xl flex items-center justify-center shrink-0">
-                          2
-                        </span>
-                        <h4
-                          style={getLgHeadingStyle(statesSectionStyle)}
-                          className="font-bold text-xl text-[#9CAA54]"
-                        >
-                          {metrics.section2Title}
-                        </h4>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <span className="w-10 h-10 rounded-full bg-[#9CAA54] text-white font-bold text-xl flex items-center justify-center shrink-0">
+                            2
+                          </span>
+                          <h4
+                            style={getLgHeadingStyle(statesSectionStyle)}
+                            className="font-bold text-xl text-[#9CAA54]"
+                          >
+                            {metrics.section2Title}
+                          </h4>
+                        </div>
+                        {renderQuickEdit(
+                          "Edit OSL Table (Spreadsheet)",
+                          {
+                            subTab: "state",
+                            stateCode: activeStateKey,
+                            section: "table",
+                            openSpreadsheet: "osl",
+                          },
+                          true
+                        )}
                       </div>
 
                       <div className="bg-white border border-gray200 rounded-2xl p-6 space-y-6">
@@ -3555,9 +3660,15 @@ function LgStateTerritoryCmsView({
                 className="w-full lg:w-[330px] lg:min-w-[330px] lg:max-w-[330px] bg-lg-dark text-white rounded-2xl p-6 flex flex-col justify-between space-y-6 shrink-0"
               >
                 <div className="space-y-4">
-                  <span className="text-sm font-semibold text-white/90 block">
-                    {metrics.nationalMapTitle}
-                  </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold text-white/90 block">
+                      {metrics.nationalMapTitle}
+                    </span>
+                    {renderQuickEdit("Edit Sidebar", {
+                      subTab: "compare",
+                      section: "overview",
+                    })}
+                  </div>
                   <div className="w-14 h-14 sm:w-16 sm:h-16">
                     <img
                       src={metrics.compareSidebarIcon}
@@ -3693,9 +3804,15 @@ function LgStateTerritoryCmsView({
                     className="animate-card-entrance bg-white border border-gray200 rounded-2xl p-6 flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-2">
-                      <span className="text-xs text-notes uppercase block">
-                        {metrics.employeesChartSource}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-notes uppercase block">
+                          {metrics.employeesChartSource}
+                        </span>
+                        {renderQuickEdit("Edit Charts", {
+                          subTab: "compare",
+                          section: "charts",
+                        })}
+                      </div>
                       <h3
                         style={getLgHeadingStyle(statesSectionStyle)}
                         className="font-bold text-base text-gray800"
@@ -3818,12 +3935,23 @@ function LgStateTerritoryCmsView({
               {!hiddenCompare.includes("compare_table") && (
                 <>
                   <div className="space-y-3">
-                    <h3
-                      style={getLgHeadingStyle(statesSectionStyle)}
-                      className="text-xl font-bold text-foreground"
-                    >
-                      {metrics.compareTableTitle}
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3
+                        style={getLgHeadingStyle(statesSectionStyle)}
+                        className="text-xl font-bold text-foreground"
+                      >
+                        {metrics.compareTableTitle}
+                      </h3>
+                      {renderQuickEdit(
+                        "Edit Compare Table (Spreadsheet)",
+                        {
+                          subTab: "compare",
+                          section: "table",
+                          openSpreadsheet: "compare",
+                        },
+                        true
+                      )}
+                    </div>
                     <div
                       style={getLgTextStyle(statesSectionStyle)}
                       className="space-y-2 text-xs text-gray600 leading-relaxed"
