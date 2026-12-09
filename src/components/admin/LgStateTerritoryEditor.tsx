@@ -889,6 +889,9 @@ export function LgStateTerritoryEditor({
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs text-[#252D02]"
               />
             </div>
+            <p className="text-[11px] text-[#535862]">
+              Click any rating badge to cycle <strong>- / S / R / NS</strong>.
+            </p>
             <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
               {nationalOccs
                 .map((row, idx) => ({ row, idx }))
@@ -931,28 +934,33 @@ export function LgStateTerritoryEditor({
                         onChange={(v) => updateRow({ ...row, lgSpecific: v })}
                         placeholder="Optional LG-specific note (e.g. LG-specific in WA)"
                       />
-                      <div className="grid grid-cols-4 gap-1.5">
+                      <div className="grid grid-cols-4 gap-2 items-end">
                         {["aus", ...stateOrder.map((c) => c.toLowerCase())].map(
-                          (colKey) => (
-                            <div key={colKey}>
-                              <span className="block text-[10px] font-bold uppercase text-[#535862]">
-                                {colKey}
-                              </span>
-                              <select
-                                value={str(row[colKey], "-")}
-                                onChange={(e) =>
-                                  updateRow({ ...row, [colKey]: e.target.value })
-                                }
-                                className="w-full px-1.5 py-1 rounded border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02]"
-                              >
-                                {RATINGS.map((r) => (
-                                  <option key={r} value={r}>
-                                    {r}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )
+                          (colKey) => {
+                            const val = str(row[colKey], "-");
+                            return (
+                              <div key={colKey} className="space-y-1">
+                                <span className="block text-[10px] font-bold uppercase text-[#535862] leading-none whitespace-nowrap">
+                                  {colKey}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateRow({
+                                      ...row,
+                                      [colKey]: cycleFullRating(val),
+                                    })
+                                  }
+                                  className={`w-full h-7 px-1.5 rounded border text-xs font-extrabold cursor-pointer transition-colors ${ratingBadgeClass(
+                                    val
+                                  )}`}
+                                  title={`${colKey.toUpperCase()}: click to cycle rating`}
+                                >
+                                  {val}
+                                </button>
+                              </div>
+                            );
+                          }
                         )}
                       </div>
                     </div>
@@ -1321,7 +1329,10 @@ export function LgStateTerritoryEditor({
                   className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E5E8DA] bg-white text-xs text-[#252D02]"
                 />
               </div>
-              <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+              <p className="text-[11px] text-[#535862]">
+                Click any rating badge to cycle <strong>- / S / R / NS</strong>.
+              </p>
+              <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
                 {arr<JsonObj>(activeState.oslTable)
                   .map((row, idx) => ({ row, idx }))
                   .filter(({ row }) =>
@@ -1345,10 +1356,12 @@ export function LgStateTerritoryEditor({
                         },
                       });
                     };
+                    const stVal = str(row.stateShortage, "-");
+                    const natVal = str(row.nationalShortage, "-");
                     return (
                       <div
                         key={idx}
-                        className="p-2 rounded-lg bg-white border border-[#E5E8DA] space-y-1.5"
+                        className="p-2.5 rounded-xl bg-white border border-[#E5E8DA] space-y-2"
                       >
                         <div className="flex items-center gap-1.5">
                           <TextInput
@@ -1377,45 +1390,46 @@ export function LgStateTerritoryEditor({
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <span className="block text-[10px] font-bold uppercase text-[#535862]">
+                        <div className="grid grid-cols-2 gap-2 items-end">
+                          <div className="space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-[#535862] leading-none whitespace-nowrap">
                               {activeCode} Rating
                             </span>
-                            <select
-                              value={str(row.stateShortage, "-")}
-                              onChange={(e) =>
-                                updateOsl({ ...row, stateShortage: e.target.value })
-                              }
-                              className="w-full px-2 py-1 rounded border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02]"
-                            >
-                              {RATINGS.map((r) => (
-                                <option key={r} value={r}>
-                                  {r}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] font-bold uppercase text-[#535862]">
-                              National Rating
-                            </span>
-                            <select
-                              value={str(row.nationalShortage, "-")}
-                              onChange={(e) =>
+                            <button
+                              type="button"
+                              onClick={() =>
                                 updateOsl({
                                   ...row,
-                                  nationalShortage: e.target.value,
+                                  stateShortage: cycleFullRating(stVal),
                                 })
                               }
-                              className="w-full px-2 py-1 rounded border border-[#E5E8DA] bg-white text-xs font-bold text-[#252D02]"
+                              className={`w-full h-7 px-2 rounded border text-xs font-extrabold cursor-pointer transition-colors ${ratingBadgeClass(
+                                stVal
+                              )}`}
+                              title={`${activeCode}: click to cycle rating`}
                             >
-                              {RATINGS.map((r) => (
-                                <option key={r} value={r}>
-                                  {r}
-                                </option>
-                              ))}
-                            </select>
+                              {stVal}
+                            </button>
+                          </div>
+                          <div className="space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-[#535862] leading-none whitespace-nowrap">
+                              National Rating
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOsl({
+                                  ...row,
+                                  nationalShortage: cycleFullRating(natVal),
+                                })
+                              }
+                              className={`w-full h-7 px-2 rounded border text-xs font-extrabold cursor-pointer transition-colors ${ratingBadgeClass(
+                                natVal
+                              )}`}
+                              title="National: click to cycle rating"
+                            >
+                              {natVal}
+                            </button>
                           </div>
                         </div>
                       </div>
